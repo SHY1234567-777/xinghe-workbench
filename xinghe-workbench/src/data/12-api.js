@@ -204,33 +204,39 @@
     if (WX_SHARE) return WX_SHARE;
     try { return sessionStorage.getItem('cici_share') || ''; } catch (e) { return ''; }
   }
-  var WX_ENDPOINT = (function () {
-    if (typeof location === 'undefined') return 'http://127.0.0.1:8848/api/wechat';
+  /* 微信数据只存在老师自己那台电脑上，所以地址分两种：
+   * - 页面就在本机（localhost / file://）：同源，直接找本机服务
+   * - 页面在服务器：跨域找她本机的「小助手」（127.0.0.1:8848）。
+   *   https 页面访问 http://127.0.0.1 不算混合内容 —— 浏览器把 localhost 当可信源，
+   *   所以这条路在多老师部署下是通的。前提是老师电脑上装了本地助手。 */
+  function isLocalHost() {
+    if (typeof location === 'undefined') return false;
     var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/api/wechat';
-    if (location.protocol === 'file:') return 'http://127.0.0.1:8848/api/wechat';  /* 双击打开本地文件 */
-    return 'api/wechat';   /* 线上同源 */
-  })();
+    return h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:';
+  }
+  /* 微信数据永远只能来自老师自己那台电脑，所以一律打本机小助手 8848。
+   * 不再区分「页面在哪」—— 容器部署也好、服务器部署也好，路径都一样，
+   * 少一条分支就少一类「为什么本机能用、别人不能用」的怪问题。 */
+  var WX_ENDPOINT = 'http://127.0.0.1:8848/api/wechat';
 
   /* 模板解读端点：和 /api/wechat 同 server、同 token，只是路径不同。 */
   var TMPL_ENDPOINT = (function () {
     if (typeof location === 'undefined') return 'http://127.0.0.1:8848/api/template/parse';
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/api/template/parse';
     if (location.protocol === 'file:') return 'http://127.0.0.1:8848/api/template/parse';
-    return 'api/template/parse';
+    return 'api/template/parse';   /* 纯 AI，服务端就能做，不需要本机微信 */
   })();
 
-  /* 微信拉取只能在本地版用：本机微信读的是「这台电脑」微信里的数据，云端沙箱里没有微信 */
-  var WX_LOCAL = (function () {
-    if (typeof location === 'undefined') return true;   /* Node 测试环境当作可用 */
-    var h = location.hostname;
-    return h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:';
-  })();
+  /* 微信拉取靠老师电脑上的「本地小助手」（见 local-agent）。
+   * 以前这里按域名直接禁用，多老师部署下等于把功能砍掉；
+   * 现在一律允许尝试，连不上再给「装/启动小助手」的提示。 */
+  var WX_LOCAL = true;
 
   async function wxPost(body) {
     var sc = wxShareCode();
-    var url = WX_ENDPOINT + (sc ? ((WX_ENDPOINT.indexOf('?') >= 0 ? '&' : '?') +
+    /* refine 是「把原文交给模型精修」，不需要本机微信数据，走服务器更稳；
+     * 其余动作都要读老师电脑上的微信，必须打到本地小助手。 */
+    var base = (String((body && body.action) || '') === 'refine') ? 'api/wechat' : WX_ENDPOINT;
+    var url = base + (sc ? ((base.indexOf('?') >= 0 ? '&' : '?') +
       'sharecode=' + encodeURIComponent(sc)) : '');
     try {
       var res = await fetch(url, {
@@ -243,8 +249,8 @@
       if (!j) return { ok: false, message: '微信数据服务没返回内容（' + res.status + '）' };
       return j;
     } catch (e) {
-      return { ok: false, code: 'Network', message: '连不上微信数据服务（' + String(e && e.message || e) +
-        '）。请确认本地服务已启动：双击项目里的「启动工作台.bat」，或用浏览器打开 http://127.0.0.1:8848' };
+      return { ok: false, code: 'Network', message: '连不上本地小助手（' + String(e && e.message || e) +
+        '）。请在你自己的电脑上双击「启动本地助手.bat」，然后再试一次。' };
     }
   }
 

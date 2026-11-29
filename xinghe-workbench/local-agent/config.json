@@ -1,0 +1,7 @@
+{
+  "_说明": "复制成 config.json 再改。allowedOrigins 里写允许调用本助手的页面地址（带协议，不带结尾斜杠）。",
+  "_默认已放行": "http://localhost:5173 / http://127.0.0.1:5173",
+  "allowedOrigins": [
+    "https://c6o9ex2w.singho-global.com"
+  ]
+}

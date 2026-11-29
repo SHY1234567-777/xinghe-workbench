@@ -17,7 +17,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # SDK 从 vendor 装；星使的 pyproject 把天关钉在 0.10.x，我们用的是 0.14（同样支持委派验签），
 # 所以 --no-deps，由上面的 requirements.txt 统一管依赖版本。
 COPY platform/gateway/vendor ./vendor
-RUN pip install --no-cache-dir -e "./vendor/tianguan[fastapi]" \
+# redis 这个 extra 是多实例部署必需的：TIANGUAN_SESSION_STORE=redis:// 时要用它
+RUN pip install --no-cache-dir -e "./vendor/tianguan[fastapi,redis]" \
  && pip install --no-cache-dir --no-deps -e ./vendor/xingshi-connector
 
 COPY platform/gateway/app ./app

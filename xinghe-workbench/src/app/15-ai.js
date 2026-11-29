@@ -3,11 +3,9 @@
    * 服务端只做模型代理；工具全部在本地执行。
    * 读工具直接跑；写工具先出提案，老师确认后才落库并记审计。
    * ============================================================ */
-  var AI_CHAT_ENDPOINT = (function () {
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/ai';
-    return 'ai';
-  })();
+  /* 同 11-show.js：只有 file:// 才连本机 8848，其余同源 */
+  var AI_CHAT_ENDPOINT = (location.protocol === 'file:')
+    ? 'http://127.0.0.1:8848/ai' : 'ai';
 
   var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday',
     'gaokao_english', 'self_drive', 'english_history', 'why_oral', 'college_plan', 'stage2_expect',

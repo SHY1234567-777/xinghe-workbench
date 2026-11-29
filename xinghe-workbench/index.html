@@ -7,7 +7,7 @@
 <title>星禾教师工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261129.1832">
+<meta name="app-build" content="20261129.2007">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -10374,33 +10374,39 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     if (WX_SHARE) return WX_SHARE;
     try { return sessionStorage.getItem('cici_share') || ''; } catch (e) { return ''; }
   }
-  var WX_ENDPOINT = (function () {
-    if (typeof location === 'undefined') return 'http://127.0.0.1:8848/api/wechat';
+  /* 微信数据只存在老师自己那台电脑上，所以地址分两种：
+   * - 页面就在本机（localhost / file://）：同源，直接找本机服务
+   * - 页面在服务器：跨域找她本机的「小助手」（127.0.0.1:8848）。
+   *   https 页面访问 http://127.0.0.1 不算混合内容 —— 浏览器把 localhost 当可信源，
+   *   所以这条路在多老师部署下是通的。前提是老师电脑上装了本地助手。 */
+  function isLocalHost() {
+    if (typeof location === 'undefined') return false;
     var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/api/wechat';
-    if (location.protocol === 'file:') return 'http://127.0.0.1:8848/api/wechat';  /* 双击打开本地文件 */
-    return 'api/wechat';   /* 线上同源 */
-  })();
+    return h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:';
+  }
+  /* 微信数据永远只能来自老师自己那台电脑，所以一律打本机小助手 8848。
+   * 不再区分「页面在哪」—— 容器部署也好、服务器部署也好，路径都一样，
+   * 少一条分支就少一类「为什么本机能用、别人不能用」的怪问题。 */
+  var WX_ENDPOINT = 'http://127.0.0.1:8848/api/wechat';
 
   /* 模板解读端点：和 /api/wechat 同 server、同 token，只是路径不同。 */
   var TMPL_ENDPOINT = (function () {
     if (typeof location === 'undefined') return 'http://127.0.0.1:8848/api/template/parse';
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/api/template/parse';
     if (location.protocol === 'file:') return 'http://127.0.0.1:8848/api/template/parse';
-    return 'api/template/parse';
+    return 'api/template/parse';   /* 纯 AI，服务端就能做，不需要本机微信 */
   })();
 
-  /* 微信拉取只能在本地版用：本机微信读的是「这台电脑」微信里的数据，云端沙箱里没有微信 */
-  var WX_LOCAL = (function () {
-    if (typeof location === 'undefined') return true;   /* Node 测试环境当作可用 */
-    var h = location.hostname;
-    return h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:';
-  })();
+  /* 微信拉取靠老师电脑上的「本地小助手」（见 local-agent）。
+   * 以前这里按域名直接禁用，多老师部署下等于把功能砍掉；
+   * 现在一律允许尝试，连不上再给「装/启动小助手」的提示。 */
+  var WX_LOCAL = true;
 
   async function wxPost(body) {
     var sc = wxShareCode();
-    var url = WX_ENDPOINT + (sc ? ((WX_ENDPOINT.indexOf('?') >= 0 ? '&' : '?') +
+    /* refine 是「把原文交给模型精修」，不需要本机微信数据，走服务器更稳；
+     * 其余动作都要读老师电脑上的微信，必须打到本地小助手。 */
+    var base = (String((body && body.action) || '') === 'refine') ? 'api/wechat' : WX_ENDPOINT;
+    var url = base + (sc ? ((base.indexOf('?') >= 0 ? '&' : '?') +
       'sharecode=' + encodeURIComponent(sc)) : '');
     try {
       var res = await fetch(url, {
@@ -10413,8 +10419,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       if (!j) return { ok: false, message: '微信数据服务没返回内容（' + res.status + '）' };
       return j;
     } catch (e) {
-      return { ok: false, code: 'Network', message: '连不上微信数据服务（' + String(e && e.message || e) +
-        '）。请确认本地服务已启动：双击项目里的「启动工作台.bat」，或用浏览器打开 http://127.0.0.1:8848' };
+      return { ok: false, code: 'Network', message: '连不上本地小助手（' + String(e && e.message || e) +
+        '）。请在你自己的电脑上双击「启动本地助手.bat」，然后再试一次。' };
     }
   }
 
@@ -20983,18 +20989,15 @@ async function tdNavWeek(delta) {
    * ============================================================ */
 
   /* 中转服务地址：本地开发走本机，线上走部署好的服务 */
-  var ASR_ENDPOINT = (function () {
-    var h = location.hostname;
-    /* 本地调试：页面跑在 8830，转写服务单独跑在 8848 */
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/asr';
-    /* 线上：页面和接口在同一个服务里，同源调用，连跨域都不用 */
-    return 'asr';
-  })();
-  var AI_ENDPOINT = (function () {
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/analyze';
-    return 'analyze';
-  })();
+  /* 2026-11-29 改：只按协议判断，不再看主机名。
+   * 原来「localhost 就去连 8848」的规则，在网关部署下会把请求甩到不存在的端口
+   * （页面在 5173，8848 没起），AI / 转写 / 微信抓取全部 Failed to fetch。
+   * 现在：file:// 双击打开才用绝对地址；其余（网关 5173、本地版 8848）页面与接口同源。 */
+  function svcBase(absPath) {
+    return location.protocol === 'file:' ? ('http://127.0.0.1:8848' + absPath) : absPath.slice(1);
+  }
+  var ASR_ENDPOINT = svcBase('/asr');
+  var AI_ENDPOINT = svcBase('/analyze');
   var ASR_TOKEN = 'tk_cfa84e25526639c20c93e5cb7f472af4';
   /* 平台要求所有请求带分享码，取当前页面的那个拼给接口。
    * 首次拿到就存一份到 sessionStorage —— 页面里导航会把地址栏的 query 抹掉，
@@ -21576,8 +21579,7 @@ async function tdNavWeek(delta) {
   /* 展示墙导出反馈单：把一条考核记录交给服务端，按模板渲染出 docx 下载。
    * 数据按记录 id 从库里取，不从 DOM 反读 —— DOM 里那点字不够填反馈单。 */
   function showExportUrl() {
-    var base = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-      ? 'http://127.0.0.1:8848/export/feedback' : 'export/feedback';
+    var base = svcBase('/export/feedback');
     var sc = shareCode();
     return sc ? (base + (base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc)) : base;
   }
@@ -22386,11 +22388,9 @@ async function tdNavWeek(delta) {
    * 服务端只做模型代理；工具全部在本地执行。
    * 读工具直接跑；写工具先出提案，老师确认后才落库并记审计。
    * ============================================================ */
-  var AI_CHAT_ENDPOINT = (function () {
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/ai';
-    return 'ai';
-  })();
+  /* 同 11-show.js：只有 file:// 才连本机 8848，其余同源 */
+  var AI_CHAT_ENDPOINT = (location.protocol === 'file:')
+    ? 'http://127.0.0.1:8848/ai' : 'ai';
 
   var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday',
     'gaokao_english', 'self_drive', 'english_history', 'why_oral', 'college_plan', 'stage2_expect',

@@ -25,18 +25,15 @@
    * ============================================================ */
 
   /* 中转服务地址：本地开发走本机，线上走部署好的服务 */
-  var ASR_ENDPOINT = (function () {
-    var h = location.hostname;
-    /* 本地调试：页面跑在 8830，转写服务单独跑在 8848 */
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/asr';
-    /* 线上：页面和接口在同一个服务里，同源调用，连跨域都不用 */
-    return 'asr';
-  })();
-  var AI_ENDPOINT = (function () {
-    var h = location.hostname;
-    if (h === '127.0.0.1' || h === 'localhost') return 'http://127.0.0.1:8848/analyze';
-    return 'analyze';
-  })();
+  /* 2026-11-29 改：只按协议判断，不再看主机名。
+   * 原来「localhost 就去连 8848」的规则，在网关部署下会把请求甩到不存在的端口
+   * （页面在 5173，8848 没起），AI / 转写 / 微信抓取全部 Failed to fetch。
+   * 现在：file:// 双击打开才用绝对地址；其余（网关 5173、本地版 8848）页面与接口同源。 */
+  function svcBase(absPath) {
+    return location.protocol === 'file:' ? ('http://127.0.0.1:8848' + absPath) : absPath.slice(1);
+  }
+  var ASR_ENDPOINT = svcBase('/asr');
+  var AI_ENDPOINT = svcBase('/analyze');
   var ASR_TOKEN = 'tk_cfa84e25526639c20c93e5cb7f472af4';
   /* 平台要求所有请求带分享码，取当前页面的那个拼给接口。
    * 首次拿到就存一份到 sessionStorage —— 页面里导航会把地址栏的 query 抹掉，
@@ -618,8 +615,7 @@
   /* 展示墙导出反馈单：把一条考核记录交给服务端，按模板渲染出 docx 下载。
    * 数据按记录 id 从库里取，不从 DOM 反读 —— DOM 里那点字不够填反馈单。 */
   function showExportUrl() {
-    var base = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
-      ? 'http://127.0.0.1:8848/export/feedback' : 'export/feedback';
+    var base = svcBase('/export/feedback');
     var sc = shareCode();
     return sc ? (base + (base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(sc)) : base;
   }
