@@ -1,0 +1,47 @@
+/* ============================================================
+ * AI 悬浮入口
+ *
+ * 为什么从侧栏移到悬浮：AI 是「随时问一句」的工具，不是目的地。
+ * 占一个导航位会让侧栏更像功能清单，而不是工作流。
+ * 但必须显眼，所以带文字「问小星」，不做纯图标。
+ * ============================================================ */
+
+.ai-fab{
+  position:fixed;
+  right:26px;
+  bottom:26px;
+  z-index:60;
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:9px 15px 9px 11px;
+  border:1px solid var(--brand-line);
+  border-radius:999px;
+  background:var(--brand);
+  color:#fff;
+  font-family:inherit;
+  font-size:15px;
+  line-height:1;
+  cursor:pointer;
+  box-shadow:0 2px 10px rgba(85,112,78,.22);
+  transition:transform .12s, background .12s;
+}
+
+.ai-fab:hover{background:var(--brand-deep); transform:translateY(-1px)}
+.ai-fab:active{transform:none}
+
+.ai-fab .fab-ic{
+  width:20px; height:20px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:50%;
+  background:rgba(255,255,255,.22);
+  font-size:13px;
+}
+
+/* 登录页不放悬浮球 */
+body.login-mode .ai-fab{display:none}
+
+@media (max-width:860px){
+  /* 手机上侧栏变成底部 tab，悬浮球要抬到 tab 之上，否则会压住最右边那项 */
+  .ai-fab{right:14px; bottom:calc(64px + env(safe-area-inset-bottom)); padding:8px 13px 8px 9px; font-size:14.5px}
+}

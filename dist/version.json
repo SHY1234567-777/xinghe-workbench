@@ -1,0 +1,9 @@
+{
+  "versionCode": 30,
+  "versionName": "1.2.18",
+  "apkUrl": "https://wb.luisclaw.cloud/xinghe-app/xinghe-workbench-1.2.18.apk",
+  "size": 62912984,
+  "publishedAt": "2026-11-28",
+  "notes": "同步线上 20261128.1849：删除每课资料、新增校区与管理员候选、跨老师学生交接、升学待办线上入口、跟进提醒口径对齐",
+  "force": false
+}

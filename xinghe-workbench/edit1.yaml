@@ -1,0 +1,103 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic "点一下改老师姓名" [ref=e4] [cursor=pointer]: 星禾教师工作台
+      - generic [ref=e7]: 升学期工作台
+      - navigation [ref=e8]:
+        - link "今天" [ref=e9] [cursor=pointer]:
+          - /url: "#/"
+        - link "教学" [ref=e13] [cursor=pointer]:
+          - /url: "#/teach"
+        - link "学生" [ref=e17] [cursor=pointer]:
+          - /url: "#/students"
+        - link "升学" [ref=e21] [cursor=pointer]:
+          - /url: "#/promo"
+        - link "问卷" [ref=e24] [cursor=pointer]:
+          - /url: "#/forms"
+        - link "作业" [ref=e28] [cursor=pointer]:
+          - /url: "#/homework"
+        - link "复盘" [ref=e32] [cursor=pointer]:
+          - /url: "#/report"
+        - link "提醒" [ref=e35] [cursor=pointer]:
+          - /url: "#/remindpush"
+      - generic [ref=e39]:
+        - button "搜索 Ctrl K" [ref=e40] [cursor=pointer]:
+          - text: 搜索
+          - generic [ref=e44]: Ctrl K
+        - button "设置与数据" [ref=e45] [cursor=pointer]
+        - generic [ref=e50]: 未登录
+    - main [ref=e54]:
+      - link "← 问卷" [ref=e67] [cursor=pointer]:
+        - /url: "#/forms"
+      - generic [ref=e68]:
+        - heading "升学时间统计" [level=1] [ref=e69]
+        - generic [ref=e70]: 草稿
+        - button "二维码" [ref=e71] [cursor=pointer]
+        - button "删除" [ref=e72] [cursor=pointer]
+      - generic [ref=e73]:
+        - button "编辑问卷" [ref=e74] [cursor=pointer]
+        - button "填写结果" [ref=e75] [cursor=pointer]
+      - generic [ref=e77]:
+        - generic [ref=e78]:
+          - generic [ref=e79]: 标题
+          - textbox "比如：升学时间统计" [ref=e80]: 升学时间统计
+        - generic [ref=e81]:
+          - generic [ref=e82]: 说明 显示在学生填写页顶部
+          - textbox "告诉学生这份问卷是干什么的、什么时候截止" [ref=e83]: 选择你下阶段方便上课的时间，老师按这个安排分班。
+        - generic [ref=e84]:
+          - generic [ref=e85]: 发给哪些班 学生页按这个列出班级；单班不显示班级选择
+          - generic [ref=e86]: 还没有班级，先去建班
+        - generic [ref=e88]:
+          - generic [ref=e89]: 应填范围 用于算「还没填」的名单
+          - generic [ref=e90]:
+            - button "全班在读（不含退款）" [ref=e91] [cursor=pointer]
+            - button "只算已报名的（单报 / 连报 / 市场连报）" [ref=e92] [cursor=pointer]
+        - generic [ref=e93]: 题目 姓名和班级是固定收集项，不用加题
+        - generic [ref=e94]:
+          - generic [ref=e95]:
+            - generic [ref=e96]:
+              - generic [ref=e97]: 多选
+              - generic [ref=e98] [cursor=pointer]:
+                - checkbox "必填" [checked] [ref=e99]
+                - text: 必填
+              - button "↑" [ref=e100] [cursor=pointer]
+              - button "↓" [ref=e101] [cursor=pointer]
+              - button "删除" [ref=e102] [cursor=pointer]
+            - textbox "题干，比如：新阶段可以上课的时间" [ref=e103]: 新阶段可以上课的时间（可多选）
+            - generic [ref=e104]:
+              - generic [ref=e105]:
+                - textbox "选项文字" [ref=e106]: 周六 09:00-11:00
+                - button "×" [ref=e107] [cursor=pointer]
+              - generic [ref=e108]:
+                - textbox "选项文字" [ref=e109]: 周六 14:00-16:00
+                - button "×" [ref=e110] [cursor=pointer]
+              - generic [ref=e111]:
+                - textbox "选项文字" [ref=e112]: 周日 09:00-11:00
+                - button "×" [ref=e113] [cursor=pointer]
+              - generic [ref=e114]:
+                - textbox "选项文字" [ref=e115]: 周三晚 18:30-20:30
+                - button "×" [ref=e116] [cursor=pointer]
+              - button "+ 选项" [ref=e117] [cursor=pointer]
+          - generic [ref=e118]:
+            - generic [ref=e119]:
+              - generic [ref=e120]: 多行
+              - generic [ref=e121] [cursor=pointer]:
+                - checkbox "必填" [ref=e122]
+                - text: 必填
+              - button "↑" [ref=e123] [cursor=pointer]
+              - button "↓" [ref=e124] [cursor=pointer]
+              - button "删除" [ref=e125] [cursor=pointer]
+            - textbox "题干，比如：新阶段可以上课的时间" [ref=e126]: 特殊情况说明（实习、课程冲突等，可不填）
+            - textbox "填写提示（可不填）" [ref=e127]
+        - generic [ref=e128]:
+          - generic [ref=e129]: 加一题：
+          - button "填空" [ref=e130] [cursor=pointer]
+          - button "多行" [ref=e131] [cursor=pointer]
+          - button "单选" [ref=e132] [cursor=pointer]
+          - button "多选" [ref=e133] [cursor=pointer]
+        - generic [ref=e134]:
+          - button "保存" [ref=e135] [cursor=pointer]
+          - button "保存并发布" [ref=e136] [cursor=pointer]
+  - button "星 问小星" [ref=e63] [cursor=pointer]:
+    - generic [ref=e137]: 星
+    - generic [ref=e138]: 问小星

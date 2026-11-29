@@ -1,0 +1,40 @@
+# 构建上下文是仓库根目录。这些东西不进镜像：密钥、依赖、产物、备份、大文件。
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/*.pyc
+
+# 密钥
+**/.env
+xinghe-workbench/lib/config.local.js
+xinghe-workbench/clawbot.config.json
+xinghe-workbench/session.json
+platform/gateway/data/
+
+# 不属于运行时的东西
+_入包解压/
+dist/
+design/
+docs/
+tools/
+.git/
+.playwright-cli/
+**/*.bak*
+**/*.tar.gz
+**/*.zip
+**/*.apk
+**/*.m4a
+**/*.pptx
+**/*.docx
+# 反馈单模板是运行时依赖，不能排除
+!xinghe-workbench/templates/*.docx
+**/_baseline_index.html
+**/星禾工作台-新版预览.html
+xinghe-workbench/data/
+xinghe-workbench/tests
+xinghe-workbench/.cloudfn
+xinghe-workbench/*.md
+xinghe-workbench/*.yaml
+xinghe-workbench/*.html.bak*

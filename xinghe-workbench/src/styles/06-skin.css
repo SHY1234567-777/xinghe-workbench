@@ -1,0 +1,340 @@
+/* ============================================================
+ * 鼠尾草 × 米白 —— 唯一主题（2026-11-15 重做）
+ *
+ * 设计基调来自老师给的布纹图：上半柔和鼠尾草绿、下半暖米白，
+ * 低饱和、低对比、大面积留白靠内容自己呼吸，不再靠彩色装饰。
+ *
+ * 原则：
+ *   1. 全站只有一种强调色（鼠尾草绿），语义色全部压灰压暗；
+ *   2. 没有渐变、没有玻璃拟态、没有动画背景；
+ *   3. 字号下限 12.5px（全局已上调一档），正文 15px；
+ *   4. 本文件最后加载，覆盖前面所有层的颜色与间距。
+ * ============================================================ */
+
+/* ---------- 1. 色板 ---------- */
+:root{
+  /* 品牌：鼠尾草绿（取自图上半，压深到可读） */
+  --brand:#6E8C66;
+  --brand-light:#9DB694;
+  --brand-deep:#55704E;
+  --brand-rgb:110,140,102;
+  --accent-rgb:110,140,102;
+  --pink-rgb:136,148,128;
+  --ok-rgb:95,138,90;
+  --brand-soft:rgba(var(--brand-rgb),.11);
+  --brand-line:rgba(var(--brand-rgb),.26);
+  --brand-grad:#6E8C66;              /* 不用渐变 */
+
+  /* 页面底色：上绿下米的布纹图直译 */
+  --bg-a:#E9EFE2;
+  --bg-b:#F4F0E6;
+  --bg-c:#F7F3EA;
+  --bg:#F4F1E8;
+
+  /* 实底卡片（去玻璃） */
+  --glass:#FDFCF9;
+  --glass-hi:#FFFFFF;
+  --glass-soft:#FDFCF9;
+  --glass-line:rgba(112,106,88,.14);
+  --glass-inset:none;
+
+  --card:#FDFCF9;
+  --side-bg:#F1EDE2;
+  --line:rgba(112,106,88,.18);
+  --line-soft:rgba(112,106,88,.10);
+
+  /* 墨色：暖橄榄灰，不再偏红 */
+  --ink:#3A3D33;
+  --ink-2:#6B6E5F;
+  --ink-3:#96988A;
+  --ink-4:#BDBEAF;
+
+  --info:#6E8C66;
+  --info-soft:rgba(var(--brand-rgb),.11);
+  --accent:#6E8C66;
+  --accent-soft:rgba(var(--brand-rgb),.11);
+
+  /* 语义色：保留功能辨识度，全部压灰 */
+  --ok:#5E8557;      --ok-deep:#48683F;
+  --ok-soft:rgba(95,138,90,.13);   --ok-line:rgba(95,138,90,.30);
+  --warn:#A0803E;    --warn-deep:#7C6128;
+  --warn-soft:rgba(160,128,62,.13); --warn-line:rgba(160,128,62,.30);
+  --danger:#AC6A58;  --danger-deep:#8C5344;
+  --danger-soft:rgba(172,106,88,.12); --danger-line:rgba(172,106,88,.28);
+  --purple:#8A9478;  --purple-soft:rgba(136,148,128,.13);
+
+  /* 圆角与阴影：更收、更平 */
+  --radius:12px;
+  --radius-sm:8px;
+  --radius-btn:8px;
+  --radius-pill:999px;
+
+  --shadow:0 4px 18px rgba(74,70,54,.08);
+  --shadow-sm:0 1px 2px rgba(74,70,54,.05);
+  --shadow-md:0 3px 12px rgba(74,70,54,.08);
+  --shadow-hover:0 8px 24px rgba(74,70,54,.11);
+
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- 2. 页面底色：布纹图的上绿下米 ---------- */
+html{
+  background:#F4F1E8;
+}
+body{
+  background:linear-gradient(180deg,#DFE8D8 0%,#EDEADF 320px,#F4F1E8 620px) fixed !important;
+  color:var(--ink);
+  font-size:16.5px;
+  line-height:1.65;
+}
+body::before{display:none !important}
+
+/* ---------- 3. 排版密度：字更大、页更满 ---------- */
+.wrap{max-width:1360px;padding:20px 26px 64px}
+.pagehead{margin-bottom:16px}
+.pagehead h1{font-size:25px}
+h1{letter-spacing:-.01em}
+
+/* ---------- 4. 侧栏：米白纸面 + 鼠尾草选中 ---------- */
+.sidebar{
+  background:var(--side-bg) !important;
+  border-right:1px solid var(--line-soft);
+}
+.sidenav a{color:var(--ink-2)}
+.sidenav a:hover{background:rgba(255,255,255,.65);color:var(--ink)}
+.sidenav a.on{
+  background:rgba(var(--brand-rgb),.14) !important;
+  color:var(--brand-deep) !important;
+  font-weight:600;
+}
+.sidenav a.on .ic{opacity:1}
+.brand{color:var(--ink)}
+.brand .dot{background:var(--brand) !important;box-shadow:0 0 0 3px rgba(var(--brand-rgb),.15) !important}
+.side-sub{color:var(--ink-3)}
+.navgrp{color:var(--ink-3)}
+.sidebtn{background:transparent;color:var(--ink-2)}
+.sidebtn:hover{background:rgba(var(--brand-rgb),.10);color:var(--brand-deep)}
+.save-state{color:var(--ink-3)}
+
+/* ---------- 5. 卡片：实底、细边、平影 ---------- */
+.card,.lcard,.rcard,.panel,.wkview,.herocard,.hwcard,.pgroup,.slist,.clist,
+.roster,.kpis,.trend,.log,.schside,.schday,.pm-stats,.imp-sum,.recform,
+.ns-preview,.formbox,.impmodal,.pmodal,.login-card{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+
+/* 旧配色写死的暖橙边框，统一归入新线色 */
+.hero-main,.hero-stats,.hero-bar,
+.hstat:first-child::after,
+.pgroup,.roster td{
+  border-color:var(--line-soft) !important;
+}
+
+/* ---------- 6. 区块标题 ---------- */
+.sec-head h2{color:var(--ink)}
+.sec-head .note{color:var(--ink-3)}
+.phead{border-color:var(--line-soft) !important}
+.crumb{color:var(--ink-2)}
+
+/* ---------- 7. 按钮 ---------- */
+.btn-main,.btn-primary,.btn-save,.lgbtn,.primary{
+  background:var(--brand) !important;
+  background-image:none !important;
+  color:#fff !important;
+  border:none !important;
+}
+.btn-main:hover,.btn-primary:hover,.btn-save:hover,.lgbtn:hover,.primary:hover{
+  background:var(--brand-deep) !important;
+}
+.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn{
+  background:transparent !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+.btn-ghost:hover,.btn-edit:hover,.wkbtn:hover,.daybtn:hover,.modebtn:hover{
+  background:rgba(var(--brand-rgb),.09) !important;
+  border-color:rgba(var(--brand-rgb),.4) !important;
+}
+/* 改状态面板的 .sbtn 不套这套统一皮肤：它按阶段各自着色（一咨红 / 二咨橙 / 三咨绿），
+ * 一律刷成米白的话，八个按钮长得一模一样，扫视时看不出层级。 */
+
+/* ---------- 8. 输入框：填充式 ---------- */
+input[type="text"],input[type="password"],input[type="number"],
+input[type="date"],input[type="time"],input[type="search"],select,textarea{
+  background:rgba(255,255,255,.75) !important;
+  border-color:var(--line-soft) !important;
+  color:var(--ink);
+}
+input:focus,select:focus,textarea:focus{
+  background:#fff !important;
+  border-color:var(--brand) !important;
+  outline:none;
+}
+::placeholder{color:var(--ink-3)}
+
+/* ---------- 9. 表格 ---------- */
+table{color:var(--ink)}
+th{
+  color:var(--ink-3) !important;
+  background:transparent !important;
+  font-weight:600;
+}
+td{border-color:var(--line-soft) !important}
+tr:hover td{background:rgba(var(--brand-rgb),.05)}
+
+/* ---------- 10. 徽标 / 标签：统一压灰 ---------- */
+.pill,.chip,.tag,.badge{
+  background:rgba(var(--brand-rgb),.10) !important;
+  color:var(--brand-deep) !important;
+}
+
+/* ---------- 11. 弹层与提示 ---------- */
+.pmask{background:rgba(58,61,51,.38) !important;backdrop-filter:blur(3px)}
+.pmodal,.impmodal,.formbox,.toast,.pm-do{
+  box-shadow:var(--shadow-md) !important;
+}
+.toast{
+  background:var(--ink) !important;
+  color:#F4F1E8 !important;
+  border:none !important;
+}
+.imp-warn{
+  background:var(--warn-soft) !important;
+  border-color:var(--warn-line) !important;
+  color:var(--warn-deep) !important;
+}
+
+/* ---------- 12. 备份提醒条等旧橙块 ---------- */
+.bkbar{
+  background:var(--warn-soft) !important;
+  border-color:var(--warn-line) !important;
+}
+.bkbar .bk-ic{background:var(--warn) !important;box-shadow:none !important}
+.bkbar .bk-txt span{color:var(--warn-deep) !important}
+
+/* ---------- 13. 链接与强调 ---------- */
+a:hover{color:var(--brand-deep)}
+b,strong{color:var(--ink);font-weight:600}
+
+/* ---------- 14. 首页 hero：收紧行距 ---------- */
+.hero-main{padding:22px 26px !important}
+.hero-bar{padding:22px 26px !important}
+.hstat{padding:16px 26px !important}
+.hero-num{color:var(--brand-deep)}
+
+/* ---------- 15. 滚动条与选区 ---------- */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(112,106,88,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(112,106,88,.4);border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:rgba(110,140,102,.28)}
+
+/* ---------- 16. 去掉旧主题的玻璃残留（保险层） ---------- */
+.sidebar,.sidebtn,.fatal,.login-card,.pm-stats,.imp-sum,.imp-taskrow,
+.recform,.ns-preview,.bkbar,.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn,
+.editbar,.toast,.pm-do,.uhint,.hwcell,.pmodal,.impmodal,.formbox,
+.lcard,.rcard,.wkview{
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+
+/* ---------- 17. 排课页对齐待办页标准（2026-11-15） ----------
+ * 待办页的字号与排版是基准：任务文字 15px、次要 13px、日期 17px。
+ * 课程条从旧主题的三色渐变（橙/绿/棕 + 白字 + 文字阴影）改为
+ * 单一鼠尾草系：浅绿底 + 左竖条 + 深色字，与待办页同一安静度。 */
+.schwrap{gap:20px}
+.schsum{background:var(--brand-soft) !important;color:var(--brand-deep) !important;font-size:15.5px}
+.schsum b{color:var(--brand-deep) !important;font-size:16.5px}
+
+.sd-head{padding:14px 20px;font-size:16px;border-color:var(--line-soft) !important}
+.sd-date{font-size:18px}
+.sd-wd{font-size:15px}
+.sd-todaytag{font-size:14.5px;background:var(--brand-soft);color:var(--brand-deep)}
+.sd-cnt{font-size:14.5px;background:var(--line-soft) !important;color:var(--ink-2) !important}
+.sd-cnt.task{background:var(--warn-soft) !important;color:var(--warn-deep) !important}
+.sd-plus{font-size:15.5px}
+
+.schday{
+  border-color:var(--line-soft) !important;
+  background:var(--card) !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+.schday:hover{transform:none;box-shadow:var(--shadow-sm) !important}
+.schday.today{border-color:var(--brand) !important;box-shadow:0 0 0 1px var(--brand) !important}
+.schday.today::before{background:var(--brand)}
+.schday.none{background:transparent !important;border-color:var(--line-soft) !important}
+.schday.none .sd-date{font-size:16.5px}
+.sd-none{font-size:15px;color:var(--ink-3) !important}
+.sd-body{padding:12px 20px 14px}
+
+/* 课程条：去三色渐变，单一鼠尾草系 */
+.sd-lesson{
+  background:rgba(var(--brand-rgb),.10) !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  border:none;
+}
+.sd-lesson::before{background:var(--brand) !important;width:3px}
+.sd-lesson:hover{transform:none;box-shadow:var(--shadow-sm) !important;background:rgba(var(--brand-rgb),.16) !important}
+.sd-lesson .sl-time{color:var(--brand-deep) !important;text-shadow:none !important;font-size:16.5px;font-weight:700}
+.sd-lesson .sl-name{color:var(--ink) !important;text-shadow:none !important;font-size:16.5px;font-weight:600}
+.sd-lesson .sl-st{color:var(--ink-2) !important;text-shadow:none !important;font-size:15px}
+.sd-lesson .sl-st.ok{color:var(--brand-deep) !important}
+.sd-lesson .sl-btn{
+  background:var(--card) !important;border:1px solid var(--brand-line) !important;
+  color:var(--brand-deep) !important;font-size:15px;backdrop-filter:none !important;
+}
+.sd-lesson .sl-btn:hover{background:var(--brand) !important;color:#fff !important;border-color:var(--brand) !important}
+.sd-lesson .sl-btn.primary{background:var(--brand) !important;color:#fff !important;border-color:var(--brand) !important}
+/* 第 2、3 节课：同一色系，仅竖条加深一档区分 */
+.sd-lesson.lc-2{background:rgba(var(--brand-rgb),.10) !important;box-shadow:none !important}
+.sd-lesson.lc-2::before{background:var(--brand-deep) !important}
+.sd-lesson.lc-2:hover{box-shadow:var(--shadow-sm) !important}
+.sd-lesson.lc-3{background:rgba(var(--brand-rgb),.10) !important;box-shadow:none !important}
+.sd-lesson.lc-3:hover{box-shadow:var(--shadow-sm) !important}
+.sd-lesson.lc-3 .sl-btn:hover,.sd-lesson.lc-3 .sl-btn.primary{color:#fff !important}
+.sd-ab{font-size:15px}
+.sd-note{font-size:15px}
+
+/* 课表待办行与右栏 */
+.sd-task{background:var(--card) !important;border-color:var(--line-soft) !important}
+.sd-task:hover{border-color:var(--brand-line) !important;background:var(--card) !important}
+.sd-task .tk-box{border-color:var(--line) !important}
+.sd-task .tk-txt{font-size:16.5px}
+.sch-tip,.sch-empty{background:var(--card) !important;border-color:var(--line-soft) !important;box-shadow:var(--shadow-sm) !important}
+.sch-tip{border-style:dashed}
+.schside{background:var(--card) !important;border-color:var(--line-soft) !important;box-shadow:var(--shadow-sm) !important}
+
+/* 旧主题的暖橙硬编码线，排课页统一归入新线色 */
+.wkbtn,.td-item,.td-add #taskText,.td-add2 input[type=date],
+.sd-task .tk-box{border-color:var(--line) !important}
+.wkbtn:hover,.td-item:hover,.sd-task:hover{background:rgba(var(--brand-rgb),.06) !important;border-color:var(--brand-line) !important}
+.td-item.done .td-txt{color:var(--ink-3)}
+
+/* ---------- 名单表格：标记独立一列 + 备注右移 + 按钮内收 ----------
+ * 2026-11-27：市场连报 / 创客 从状态列里拆出来，单独一列，位置在姓名和状态之间。
+ * 最后一列 .padcol 是留白，把「改状态」从表格右边缘往里收，
+ * 否则按钮贴着屏幕边，鼠标要甩到角落才能点。 */
+.roster th.padcol,.roster td.padcol{width:44px;padding:0}
+.roster td.fcell{white-space:nowrap;padding-right:4px}
+.roster td.fcell .fx{margin-left:0;margin-right:5px}
+.roster td.notecell,.roster th.notecol{padding-left:40px}
+
+/* ---------- 学生信息页与前表共用的两列 ----------
+ * 「资料 1/19」和按班分组行。2026-11-27 把两个页面统一成一张表之后加的。 */
+.roster td.filcell{font-size:15px;color:var(--ink-3);white-space:nowrap}
+.roster td.filcell b{font-weight:700;font-size:16px;color:var(--warn)}
+.roster td.filcell.full b{color:var(--ok)}
+.roster td.filcell.low b{color:var(--danger)}
+.roster th.filcol{font-weight:600}
+.roster .grp-row td{background:#FFF8F3;font-size:14px;color:var(--ink-3);font-weight:650;padding-top:8px;padding-bottom:8px}
+
+/* 周自评列：填了几周 */
+.roster td.wkcell{font-size:15px;color:var(--ink-2);white-space:nowrap}
+.roster td.wkcell b{font-weight:700;font-size:16px;color:var(--ink)}
+.roster td.wkcell.zero{color:#C4B8B8}
+
+/* 资料 / 周自评是数字列，表头和数字都靠右，一眼能比大小 */
+.roster th.filcol,.roster td.filcell,.roster th.wkcount,.roster td.wkcell{text-align:right}

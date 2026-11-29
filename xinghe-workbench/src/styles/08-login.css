@@ -1,0 +1,177 @@
+/* ============================================================
+ * 登录页「整幅双栏」（2026-11-13）
+ *
+ * 上一版是 400px 白卡浮在一片空底上 —— 大屏下四周全是空白，
+ * 看着就「空、朴素」。改成整幅：
+ *   左：品牌区（大字号 + 三条能力说明 + 底部小字）
+ *   右：表单，直接铺在底色上，不再套白卡
+ *
+ * 同时修一个老毛病：登录页不该显示侧栏 —— 侧栏里每一项
+ * 点进去都会被门禁弹回来，等于给了一排点不动的按钮。
+ * ============================================================ */
+
+body.login-mode{overflow-x:hidden}
+body.login-mode .sidebar{display:none}
+body.login-mode .appmain{margin-left:0}
+
+.login-wrap{
+  min-height:100vh;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(440px,520px);
+  align-items:stretch;
+  padding:0;
+}
+
+/* ---------- 左：品牌区 ---------- */
+.lg-hero{
+  position:relative;
+  display:flex;flex-direction:column;justify-content:flex-start;
+  padding:clamp(40px,6vh,72px) clamp(36px,5vw,76px);
+}
+/* 内容垂直居中，脚注钉在底部 —— 比 space-between 少一块显眼的空洞 */
+.lg-hero > div:first-child{margin:auto 0}
+
+/* 极淡点阵：给大面积留白一点质地，不然整块就是一张空纸 */
+.lg-hero::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(circle,var(--line-6) .9px,transparent .9px);
+  background-size:24px 24px;
+  opacity:.55;
+  -webkit-mask-image:radial-gradient(62% 58% at 32% 42%,#000 10%,transparent 82%);
+  mask-image:radial-gradient(62% 58% at 32% 42%,#000 10%,transparent 82%);
+}
+.lg-hero::after{
+  content:"";position:absolute;right:0;top:12%;bottom:12%;width:1px;
+  background:linear-gradient(180deg,transparent,var(--line-6) 18%,var(--line-6) 82%,transparent);
+}
+.lg-eyebrow{
+  font-size:14px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--ink-11);font-weight:600;
+}
+.lg-title{
+  margin:18px 0 0;
+  font-size:clamp(30px,3.4vw,42px);
+  line-height:1.24;letter-spacing:-.025em;font-weight:600;
+  color:var(--ink-12);
+}
+.lg-title em{
+  display:block;font-style:normal;
+  /* 用 deep 而不是 brand：浅蓝、浅紫、杏色做大字对比不够，
+   * 尤其在投影上会糊成一片 */
+  color:var(--brand-deep,var(--brand));
+}
+.lg-lead{
+  margin:16px 0 0;max-width:34em;
+  font-size:15.5px;line-height:1.95;color:var(--ink-11);
+}
+
+.lg-points{
+  margin:clamp(28px,5vh,52px) 0 0;padding:0;list-style:none;
+  display:flex;flex-direction:column;gap:14px;
+}
+.lg-points li{
+  display:flex;align-items:flex-start;gap:11px;
+  font-size:16px;line-height:1.7;color:var(--ink-2);
+}
+.lg-points li::before{
+  content:"";flex:none;margin-top:8px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--brand);opacity:.55;
+}
+.lg-points b{font-weight:600;color:var(--ink-12)}
+
+.lg-foot{
+  margin-top:auto;padding-top:clamp(28px,5vh,48px);
+  font-size:14.5px;line-height:1.9;color:var(--ink-9);
+  display:flex;align-items:center;gap:10px;
+}
+.lg-foot::before{
+  content:"";width:26px;height:1px;background:var(--brand);opacity:.5;
+}
+
+/* ---------- 右：表单 ---------- */
+.login-card{
+  width:auto;max-width:356px;margin:0 auto;
+  align-self:center;
+  /* 06 层用 !important 把这里刷成了纯白实底，必须再压一次。
+   * 不做实底、也不做纯透明：一层很轻的雾面，背后的花瓣和云还能透出来，
+   * 但字不会跟背景打架。 */
+  background:rgba(255,255,255,.46) !important;
+  -webkit-backdrop-filter:blur(20px) saturate(115%) !important;
+  backdrop-filter:blur(20px) saturate(115%) !important;
+  border:0 !important;
+  border-radius:20px !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset !important;
+  padding:34px 32px 30px;
+}
+[data-theme="ink"] .login-card{
+  background:rgba(20,20,24,.52) !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset !important;
+}
+.login-card .lg-h{
+  font-size:26px;font-weight:600;letter-spacing:-.02em;margin:0 0 8px;
+}
+.login-card .lg-s{margin-bottom:26px;color:var(--ink-11);line-height:1.8}
+
+/* 输入框：色块填充 + 无边框，视觉上「像纸不像表单」 */
+.login-card .lg-row input{
+  background:var(--card) !important;
+  border:1px solid transparent;
+  border-radius:12px;
+  padding:12px 14px;
+  font-size:16px;
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+.login-card .lg-row input:hover{background:var(--card-2,#fff)}
+.login-card .lg-row input:focus{
+  background:var(--card);
+  border-color:var(--brand);
+  box-shadow:0 0 0 3px var(--brand-soft);
+}
+.login-card .btn-primary{
+  border-radius:12px;padding:0 20px;height:46px;
+  font-size:16px;font-weight:500;
+}
+.login-card .lg-fld label{
+  font-size:14.5px;letter-spacing:.02em;color:var(--ink-11);font-weight:500;
+}
+.login-card .btn-ghost{
+  border-radius:12px;height:44px;
+  background:transparent;border:1px solid var(--line-6);color:var(--ink-2);
+}
+.login-card .btn-ghost:hover{border-color:var(--brand);color:var(--brand)}
+.login-card .lg-div{
+  display:flex;align-items:center;gap:12px;
+  margin:22px 0;font-size:14.5px;color:var(--ink-9);
+}
+.login-card .lg-div::before,.login-card .lg-div::after{
+  content:"";flex:1;height:1px;background:var(--line-6);
+}
+.login-card .lg-note{
+  margin-top:20px;font-size:14.5px;line-height:1.85;color:var(--ink-9);
+  text-align:left;
+}
+
+/* ---------- 窄屏：只留表单 ---------- */
+@media (max-width:900px){
+  /* 用块级而不是单列网格：网格的 `minmax(440px,…)` 在窄屏会把容器撑宽，
+   * 卡片右边缘直接被裁掉。块级 + margin auto 没有这个问题。 */
+  .login-wrap{display:block;min-height:100vh;padding:26px 18px}
+  .lg-hero{display:none}
+  .login-card{
+    display:block;width:100%;max-width:380px;
+    margin:0 auto;padding:26px 20px 24px;
+  }
+}
+
+/* 手机档单独兜一层：不再做「固定宽度 + 居中」，
+ * 卡片直接撑满容器。窄屏下居中算法一旦算偏就会把右边切掉，
+ * 而这里没有需要保留的对称留白。 */
+@media (max-width:640px){
+  body.login-mode .appmain{overflow-x:hidden}
+  body.login-mode .login-wrap{display:block !important;padding:22px 16px 30px !important;min-height:100vh}
+  body.login-mode .login-card{
+    display:block;width:auto !important;max-width:none !important;
+    margin:0 !important;padding:22px 18px 20px !important;border-radius:18px !important;
+  }
+}

@@ -1,0 +1,12 @@
+/* 原生首页待办摘要；原 iframe 容器已移除。 */
+.home-task-summary { margin: 18px 0; padding: 20px; }
+.home-task-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.home-task-head h2 { font-size: 18px; margin: 0; }
+.home-task-summary .todos { margin: 16px 0; }
+.home-task-summary a.todo { color: inherit; text-decoration: none; }
+.home-task-list { list-style: none; padding: 0; margin: 0; }
+.home-task-list li + li { border-top: 1px solid var(--line); }
+.home-task-list a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none; }
+.home-task-list small { color: var(--ink-3); flex-shrink: 0; }
+.home-task-list small.overdue { color: #b64c3a; }
+@media (max-width: 600px) { .home-task-head { align-items: flex-start; flex-direction: column; } .home-task-list a { align-items: flex-start; flex-direction: column; gap: 4px; } }

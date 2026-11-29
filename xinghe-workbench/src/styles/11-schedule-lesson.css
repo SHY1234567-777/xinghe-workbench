@@ -1,0 +1,167 @@
+/* 排课页：去掉旧的待办栏和「+待办」，只保留排课与课次 */
+.sch3col.lesson-only{grid-template-columns:214px minmax(0,1fr)}
+.sch3col.lesson-only .schR{display:none}
+.sch3col.lesson-only [data-schtask]{display:none}
+.sch3col.lesson-only .sd-tasks{display:none}
+.sch3col.lesson-only .lstat{display:none}
+@media(max-width:1100px){.sch3col.lesson-only{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:900px){.sch3col.lesson-only{grid-template-columns:minmax(0,1fr)}}
+
+/* ==================== 班级规划带（2026-11-27） ==================== */
+/* 命名 pl- 前缀。字号刻意放大：老师反馈原版字小、日期淡、看不清。 */
+.pl-scale{margin-right:10px}
+.schtop-r .schseg.off{opacity:.35;pointer-events:none}
+.pl-band{
+  --pl-lab:140px;
+  background:var(--surface,var(--color-background-primary,#fff));
+  border:1px solid var(--line-soft,rgba(0,0,0,.08));border-radius:12px;
+  padding:14px 16px;margin-bottom:14px;overflow:hidden;
+}
+.pl-bandhead{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.pl-goterm{margin-left:auto;border:1px solid var(--brand-line,rgba(0,0,0,.12));background:var(--brand-soft,rgba(0,0,0,.04));color:var(--brand-deep,#268);border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.pl-goterm:hover{background:var(--brand-soft,#eef7f0)}
+.pl-hint{color:var(--ink-3,#777);font-size:14px}
+.pl-bh{font-weight:600;color:var(--ink-1,#222);font-size:17px}
+
+/* ---- 周视图：7 列按天 ---- */
+.pl-weekhead{display:grid;grid-template-columns:var(--pl-lab) repeat(7,minmax(0,1fr));gap:0;margin-bottom:6px}
+.pl-wd{
+  text-align:center;font-size:15px;color:var(--ink-2,#444);
+  display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+}
+.pl-wd b{font-weight:600}
+.pl-wd-d{font-size:14.5px;color:var(--ink-2,#555);font-variant-numeric:tabular-nums}
+.pl-wd.we{color:var(--ink-3,#777)}
+.pl-wd.today{color:#c0392b}
+.pl-wd.today .pl-wd-d{color:#c0392b}
+.pl-wd-td{font-style:normal;font-size:11px;background:#c0392b;color:#fff;border-radius:999px;padding:1px 6px;font-weight:600}
+
+.pl-row{position:relative;display:grid;grid-template-columns:var(--pl-lab) repeat(7,minmax(0,1fr));align-items:center;min-height:56px;border-top:1px solid var(--line-soft,rgba(0,0,0,.06))}
+.pl-rowlab{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--ink-1,#222);font-weight:600;white-space:nowrap;overflow:hidden}
+.pl-cname{overflow:hidden;text-overflow:ellipsis;max-width:96px}
+.pl-cdot{width:11px;height:11px;border-radius:50%;flex:none;background:var(--c1,#8ab)}
+/* 双色编码（2026-11-27）：
+ * 底色 = 事项阶段（一咨绿/二咨蓝/三咨橙/其他紫）
+ * 左侧粗竖条 = 班级（b1/b2/b3/b4），两个维度一眼分清。 */
+.pl-cdot.c1,.pl-pill.c1,.pl-span.c1,.pl-cal-item.c1,.pl-dot.c1{background:#2e9e5b}
+.pl-cdot.c2,.pl-pill.c2,.pl-span.c2,.pl-cal-item.c2,.pl-dot.c2{background:#1f7fc4}
+.pl-cdot.c3,.pl-pill.c3,.pl-span.c3,.pl-cal-item.c3,.pl-dot.c3{background:#e0761f}
+.pl-cdot.c4,.pl-pill.c4,.pl-span.c4,.pl-cal-item.c4,.pl-dot.c4{background:#8e4fc0}
+
+/* 班级色：8 色，按班序号取，同屏不同班一定不同。
+ * 事项条用左边竖条；行标题/图例的圆点用同名背景色。 */
+.pl-span.b1,.pl-dot.b1,.pl-pill.b1,.pl-cal-item.b1{border-left-color:#123a8c}
+.pl-span.b2,.pl-dot.b2,.pl-pill.b2,.pl-cal-item.b2{border-left-color:#a3123a}
+.pl-span.b3,.pl-dot.b3,.pl-pill.b3,.pl-cal-item.b3{border-left-color:#5c1a8a}
+.pl-span.b4,.pl-dot.b4,.pl-pill.b4,.pl-cal-item.b4{border-left-color:#0b6b70}
+.pl-span.b5,.pl-dot.b5,.pl-pill.b5,.pl-cal-item.b5{border-left-color:#8a5a12}
+.pl-span.b6,.pl-dot.b6,.pl-pill.b6,.pl-cal-item.b6{border-left-color:#0d6a3d}
+.pl-span.b7,.pl-dot.b7,.pl-pill.b7,.pl-cal-item.b7{border-left-color:#8c1c6b}
+.pl-span.b8,.pl-dot.b8,.pl-pill.b8,.pl-cal-item.b8{border-left-color:#3a5a8c}
+.pl-span.b1,.pl-dot.b1,.pl-pill.b1,.pl-cal-item.b1{border-left-width:7px;border-left-style:solid}
+.pl-span.b2,.pl-dot.b2,.pl-pill.b2,.pl-cal-item.b2{border-left-width:7px;border-left-style:solid}
+.pl-span.b3,.pl-dot.b3,.pl-pill.b3,.pl-cal-item.b3{border-left-width:7px;border-left-style:solid}
+.pl-span.b4,.pl-dot.b4,.pl-pill.b4,.pl-cal-item.b4{border-left-width:7px;border-left-style:solid}
+.pl-span.b5,.pl-dot.b5,.pl-pill.b5,.pl-cal-item.b5{border-left-width:7px;border-left-style:solid}
+.pl-span.b6,.pl-dot.b6,.pl-pill.b6,.pl-cal-item.b6{border-left-width:7px;border-left-style:solid}
+.pl-span.b7,.pl-dot.b7,.pl-pill.b7,.pl-cal-item.b7{border-left-width:7px;border-left-style:solid}
+.pl-span.b8,.pl-dot.b8,.pl-pill.b8,.pl-cal-item.b8{border-left-width:7px;border-left-style:solid}
+.pl-cdot.b1{background:#123a8c}.pl-cdot.b2{background:#a3123a}
+.pl-cdot.b3{background:#5c1a8a}.pl-cdot.b4{background:#0b6b70}
+.pl-cdot.b5{background:#8a5a12}.pl-cdot.b6{background:#0d6a3d}
+.pl-cdot.b7{background:#8c1c6b}.pl-cdot.b8{background:#3a5a8c}
+.pl-add{border:1px solid var(--brand-line,rgba(0,0,0,.14));background:var(--brand-soft,rgba(0,0,0,.03));color:var(--brand-deep,#268);border-radius:6px;font-size:15px;font-weight:600;line-height:1;cursor:pointer;padding:2px 7px;flex:none}
+.pl-add:hover{background:var(--brand-line,#e6f0e8)}
+
+.pl-cell{position:relative;min-height:50px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pl-cell.today{background:rgba(192,57,43,.06)}
+/* 连续区间横条 */
+.pl-span{
+  position:absolute;top:11px;height:34px;z-index:2;
+  display:flex;align-items:center;padding:0 14px;
+  font-size:15px;font-weight:600;line-height:1;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-radius:7px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.14);
+}
+.pl-span.done{opacity:.55;text-decoration:line-through}
+.pl-span.pl-cut-l{border-radius:0 7px 7px 0}
+.pl-span.pl-cut-r{border-radius:7px 0 0 7px}
+.pl-span:hover{filter:brightness(.94)}
+
+/* 单日事项圆点 */
+.pl-dot{display:inline-block;font-size:14px;font-weight:600;line-height:1.2;color:#fff;border-radius:12px;padding:7px 14px;white-space:nowrap;cursor:pointer}
+.pl-dot.done{opacity:.5;text-decoration:line-through}
+
+/* 待填事项 */
+.pl-pending{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 0 8px var(--pl-lab)}
+.pl-pending-lab{font-size:13px;color:var(--ink-3,#777)}
+.pl-pill{display:inline-block;font-size:13.5px;font-weight:500;line-height:1.2;color:#fff;border:none;border-radius:12px;padding:6px 14px;cursor:pointer}
+.pl-pill:hover{filter:brightness(.92)}
+
+/* ---- 全程视图：标准月历 ---- */
+.pl-monthnav{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.pl-mtitle{font-size:19px;font-weight:600;color:var(--ink-1,#222);min-width:140px;text-align:center}
+.pl-mnav{border:1px solid var(--line-soft,rgba(0,0,0,.12));background:transparent;border-radius:7px;padding:5px 12px;font-size:15px;color:var(--ink-2,#444);cursor:pointer}
+.pl-mnav:hover{background:var(--brand-soft,#eef7f0)}
+.pl-mnav.today{margin-left:auto;font-size:13px}
+
+.pl-calhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:4px}
+.pl-calwd{text-align:center;font-size:15px;font-weight:600;color:var(--ink-2,#444);padding:6px 0}
+.pl-calwd.we{color:var(--ink-3,#777)}
+
+.pl-calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.pl-calcell{
+  position:relative;min-height:104px;padding:7px;
+  border:1px solid var(--line-soft,rgba(0,0,0,.07));border-radius:8px;
+  background:var(--color-background-primary,#fff);cursor:pointer;overflow:hidden;
+}
+.pl-calcell.out{background:transparent;border-color:transparent;cursor:default}
+.pl-calcell.we{background:var(--color-background-secondary,#faf9f6)}
+.pl-calcell.today{border:2px solid #c0392b;background:rgba(192,57,43,.04)}
+.pl-calnum{display:block;font-size:15px;font-weight:600;color:var(--ink-1,#222);margin-bottom:5px;font-variant-numeric:tabular-nums}
+.pl-calcell.today .pl-calnum{color:#c0392b}
+.pl-calcell.we .pl-calnum{color:var(--ink-2,#444)}
+.pl-cal-item{
+  display:block;font-size:13px;font-weight:600;color:#fff;
+  border-radius:5px;padding:4px 7px;margin-bottom:3px;cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pl-cal-item i{font-style:normal;opacity:.85;margin-right:4px;font-weight:400}
+.pl-cal-item.done{opacity:.5;text-decoration:line-through}
+
+.pl-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft,rgba(0,0,0,.06))}
+.pl-legend-t{font-size:13px;color:var(--ink-3,#777)}
+.pl-legend-i{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-2,#444)}
+
+/* 空周 */
+.wk-no{text-align:center;padding:28px 12px;color:var(--ink-3,#777)}
+.wk-no .se-ico{margin:0 auto 8px;width:44px;height:44px}
+.wk-no h3{margin:0 0 6px;font-size:16px;color:var(--ink-2,#444)}
+.wk-no p{margin:0 0 12px;font-size:13px}
+
+/* 事项编辑面板 */
+.pl-edit{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1200;display:flex;align-items:center;justify-content:center;padding:16px}
+.pl-edit-box{background:var(--surface,var(--color-background-primary,#fff));border-radius:14px;padding:18px 20px;width:min(440px,100%);box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.pl-edit-box h3{margin:0 0 14px;font-size:17px;color:var(--ink-1,#222)}
+.pl-edit-box .fld{margin-bottom:12px}
+.pl-edit-box .fld label{display:block;font-size:13px;color:var(--ink-2,#555);margin-bottom:5px}
+.pl-edit-box input,.pl-edit-box select{width:100%;box-sizing:border-box;font-size:14px;padding:7px 9px}
+.pl-edit-foot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+
+@media(max-width:900px){
+  .pl-band{--pl-lab:104px}
+  .pl-weekhead,.pl-row{grid-template-columns:var(--pl-lab) repeat(7,minmax(0,1fr))}
+  .pl-wd{font-size:11px;gap:2px}
+  .pl-wd-d{font-size:10px}
+  .pl-wd-td{display:none}
+  .pl-rowlab{font-size:12px}
+  .pl-cname{max-width:54px}
+  .pl-pending{padding-left:var(--pl-lab)}
+  .pl-span{font-size:11px;padding:0 6px;height:26px;top:12px}
+  .pl-dot{font-size:11px;padding:4px 7px}
+  .pl-calcell{min-height:76px;padding:4px}
+  .pl-calnum{font-size:12px}
+  .pl-cal-item{font-size:10px;padding:2px 4px}
+  .pl-cal-item i{display:none}
+  .pl-calwd{font-size:11px}
+  .pl-mtitle{font-size:15px;min-width:110px}
+}

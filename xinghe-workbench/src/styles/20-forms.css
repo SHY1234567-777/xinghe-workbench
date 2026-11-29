@@ -1,0 +1,152 @@
+/* ============================================================
+ * 问卷收集（老师端 fm-）+ 学生填写页（ff-）
+ * 前缀已查重（2026-11-27）：fm- / ff- 全站无冲突，可放心加类名。
+ * ============================================================ */
+
+/* ---------- 老师端：列表页 ---------- */
+.fmlist { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; max-width: 760px; }
+.fmcard {
+  background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 7px;
+}
+.fmc-head { display: flex; align-items: center; gap: 10px; }
+.fmc-title { font-size: 16.5px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.fmc-title:hover { text-decoration: underline; }
+.fmc-sub { font-size: 13.5px; color: var(--ink-3); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fmc-acts { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+.fm-bar { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; max-width: 340px; }
+.fm-bar i { display: block; height: 100%; background: var(--ok, #4F785A); border-radius: 4px; transition: width .3s; }
+
+/* 状态 pill */
+.fm-pill { font-size: 12px; padding: 2px 9px; border-radius: 20px; white-space: nowrap; }
+.fm-pill-draft { background: #F1EFE8; color: #5F5E5A; }
+.fm-pill-open { background: #E1F5EE; color: #0F6E56; }
+.fm-pill-closed { background: #FAEEDA; color: #854F0B; }
+.fm-orphan-dot { font-style: normal; background: var(--warn, #C98A3F); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+
+/* ---------- 老师端：详情页 ---------- */
+#fmPane { margin-top: 8px; }
+.fmedit { max-width: 760px; display: flex; flex-direction: column; gap: 14px; }
+.fmrow label { display: block; font-size: 14px; font-weight: 650; margin-bottom: 6px; }
+.fmrow label i { font-style: normal; font-weight: 400; color: var(--ink-3); font-size: 12.5px; margin-left: 6px; }
+.fmrow input[type="text"], .fmrow input:not([type]), .fmrow textarea {
+  width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 8px; font-size: 15px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.fmrow textarea { resize: vertical; }
+
+.fmchips { display: flex; flex-wrap: wrap; gap: 7px; }
+.fmchip {
+  padding: 5px 12px; border-radius: 18px; border: 1px solid var(--line); background: #fff;
+  font-size: 14px; color: var(--ink-2); cursor: pointer; transition: all .1s;
+}
+.fmchip:hover { border-color: var(--ink-3); }
+.fmchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fmchip.on em { color: rgba(255,255,255,.75); font-style: normal; }
+.fmchip.static { cursor: default; background: #F1EFE8; border-color: transparent; }
+.fmchip em { font-style: normal; color: var(--ink-3); font-size: 12px; }
+
+.fmseg { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: fit-content; }
+.fmsegbtn { padding: 8px 14px; font-size: 14px; background: #fff; border: none; cursor: pointer; color: var(--ink-2); }
+.fmsegbtn + .fmsegbtn { border-left: 1px solid var(--line); }
+.fmsegbtn.on { background: var(--ink); color: #fff; }
+
+.fmsec { font-size: 15px; font-weight: 700; margin-top: 6px; }
+
+/* 题目卡片 */
+.fmfield { background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.fmf-head { display: flex; align-items: center; gap: 10px; }
+.fm-type { font-size: 12px; background: #E6F1FB; color: #185FA5; padding: 2px 8px; border-radius: 4px; }
+.fm-req { font-size: 13px; color: var(--ink-2); display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.fmf-label { width: 100%; box-sizing: border-box; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; }
+.fmf-hint { width: 100%; box-sizing: border-box; padding: 7px 11px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; color: var(--ink-2); }
+.fmf-opts { display: flex; flex-direction: column; gap: 6px; }
+.fmf-opt { display: flex; gap: 6px; align-items: center; }
+.fmf-opt input { flex: 1; padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; }
+.fmaddbar { display: flex; align-items: center; gap: 8px; }
+.fmsavebar { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.fm-dirty { color: var(--warn, #C98A3F); font-size: 13.5px; }
+
+/* ---------- 老师端：结果页 ---------- */
+.fmres { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
+.kpis-fm { margin-top: 0; }
+.fmres-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fm-missing { background: #FAEEDA; border: 1px solid #F0C98A; border-radius: 10px; padding: 11px 14px; font-size: 14px; line-height: 1.9; }
+.fm-orphan { background: #FCEBEB; border: 1px solid #F0A8A8; border-radius: 10px; padding: 11px 14px; display: flex; flex-direction: column; gap: 8px; }
+.fm-orphan-h { font-size: 14px; font-weight: 650; color: #A32D2D; }
+.fm-orphan-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; background: #fff; border-radius: 8px; padding: 7px 10px; }
+
+.fmgrp { background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; }
+.fmgrp-h { font-size: 15px; font-weight: 650; margin-bottom: 9px; }
+.fmopt { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.fmopt:first-of-type { border-top: none; }
+.fmopt-l { display: flex; align-items: baseline; gap: 10px; }
+.fmopt-l b { font-size: 14.5px; }
+.fmopt-l .num { font-size: 13px; color: var(--ink-3); }
+.fmopt-m { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 4px; }
+
+.fmtab th, .fmtab td { vertical-align: top; }
+.fmtab td { max-width: 260px; word-break: break-all; }
+
+/* 文字题原文 / AI 总结 / 交叉分组 */
+.fm-rawlist { display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; }
+.fm-raw { font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
+.fm-raw b { color: var(--ink); margin-right: 8px; }
+.fm-summary {
+  font-size: 15px; line-height: 1.8; color: var(--ink);
+  background: #E1F5EE; border: 1px solid #9FE1CB; border-radius: 10px; padding: 12px 14px;
+}
+.fm-cross-sel { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+.fm-cross-sel select {
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; font-size: 14px;
+  font-family: inherit; background: #fff; color: var(--ink); max-width: 200px;
+}
+.fmcross td { font-size: 13px; line-height: 1.5; }
+.fmcross td b.num { color: var(--ok, #4F785A); margin-right: 4px; }
+.fmcross th { font-size: 12.5px; white-space: nowrap; }
+
+/* ---------- 学生填写页 ---------- */
+.ffwrap { min-height: 100vh; background: transparent; padding: 18px 14px 40px; max-width: 560px; margin: 0 auto; }
+.ffhead { margin: 8px 4px 16px; }
+.ffbrand { font-size: 12.5px; color: var(--ink-3, #9a8f80); letter-spacing: .04em; margin-bottom: 8px; }
+.ff-title { font-size: 23px; font-weight: 700; margin: 0 0 8px; line-height: 1.3; }
+.ff-lead { font-size: 14.5px; color: var(--ink-2); line-height: 1.7; margin: 0; }
+.ffcard { background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; gap: 16px; }
+.ff-q label { display: block; font-size: 15.5px; font-weight: 650; margin-bottom: 8px; line-height: 1.45; }
+.ff-q .ff-req { color: var(--danger, #C94B36); font-style: normal; margin-left: 3px; }
+.ff-q input, .ff-q textarea {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid var(--line);
+  border-radius: 10px; font-size: 16px; font-family: inherit; background: #fff; color: var(--ink);
+}
+.ff-q input:focus, .ff-q textarea:focus { outline: none; border-color: var(--ink-3); }
+.ff-q textarea { resize: vertical; }
+.ff-hint { font-size: 12.5px; color: var(--ink-3); margin-top: 5px; }
+.ff-opts { display: flex; flex-direction: column; gap: 8px; }
+.ff-opt {
+  text-align: left; padding: 13px 15px; border: 1.5px solid var(--line); border-radius: 10px;
+  background: #fff; font-size: 15.5px; color: var(--ink); cursor: pointer; transition: all .1s; line-height: 1.45;
+}
+.ff-opt:active { transform: scale(.985); }
+.ff-opt.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.ff-clsfix { font-size: 15.5px; color: var(--ink-2); padding: 4px 0; }
+.ff-done { text-align: center; padding: 22px 0 8px; }
+.ff-done-ic {
+  width: 58px; height: 58px; border-radius: 50%; background: #E1F5EE; color: #0F6E56;
+  font-size: 30px; line-height: 58px; margin: 0 auto 14px; font-weight: 700;
+}
+.ff-done-t { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.ff-note { font-size: 13px; color: var(--ink-3); line-height: 1.7; margin-top: 10px; }
+.ff-submit { margin-top: 6px; }
+.ff-err { font-size: 16.5px; font-weight: 650; color: var(--danger, #C94B36); margin-bottom: 8px; }
+
+/* 学生页隐藏 AI 悬浮球 */
+body.login-mode .ai-fab { display: none; }
+
+/* 手机端 */
+@media (max-width: 640px) {
+  .ffwrap { padding: 14px 12px 32px; }
+  .ffcard { padding: 15px 13px; }
+  .fmedit, .fmres { max-width: 100%; }
+  .fmseg { flex-wrap: wrap; }
+  .fmopt-m { padding-left: 0; }
+}

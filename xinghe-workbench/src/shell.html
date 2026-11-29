@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<!-- 手机端：cover 让页面铺到刘海区域，键盘弹出时用 overlay 不挤布局 -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星禾教师工作台</title>
+<!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
+     只由 build-single.js 注入，手改无效。 -->
+<meta name="app-build" content="@@BUILD@@">
+
+<!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#6E8C66">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="星禾工作台">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<style>
+@@CSS@@
+</style>
+</head>
+<body>
+
+<div class="app">
+<aside class="sidebar">
+  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span id="brandName">星禾教师工作台</span></div>
+  <div class="side-sub" id="sideSub">升学期工作台</div>
+  <nav class="sidenav">
+    <a href="#/" id="nav-today" data-nav="#/" title="今天要做什么：课程、待办、需要处理的事">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 7 8 2.6 13.4 7v5.9a.5.5 0 0 1-.5.5H3.1a.5.5 0 0 1-.5-.5V7Z"/><path d="M6.4 13.4V9.6h3.2v3.8"/></svg>今天<b class="navdot" id="navRemindDot" hidden>0</b></a>
+    <a href="#/teach" id="nav-teach" data-nav="#/teach" title="排课、课堂展示">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 3.4h4.1c.9 0 1.6.7 1.6 1.6v8.3c0-.9-.7-1.6-1.6-1.6H3Z"/><path d="M13 3.4H8.9c-.9 0-1.6.7-1.6 1.6v8.3c0-.9.7-1.6 1.6-1.6H13Z"/></svg>教学</a>
+    <a href="#/students" id="nav-students" data-nav="#/students" title="学生名单、档案、班级">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5.4" r="2.6"/><path d="M2.9 13.6c0-2.6 2.3-4.2 5.1-4.2s5.1 1.6 5.1 4.2"/></svg>学生</a>
+    <a href="#/promo" id="nav-promo" data-nav="#/promo" title="升学数据与跟进转化">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.6 13.4V8.6M6.2 13.4V4.6M9.8 13.4V7M13.4 13.4V2.6"/></svg>升学</a>
+    <a href="#/forms" id="nav-forms" data-nav="#/forms" title="问卷收集：制作问卷发给学生填，自动统计结果">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.6" width="10" height="10.8" rx="1"/><path d="M5.8 6h4.4M5.8 8.8h4.4M5.8 11.4h2.4"/></svg>问卷</a>
+    <a href="#/homework" id="nav-homework" data-nav="#/homework" title="每天的作业录入与完成率">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.6h8a.6.6 0 0 1 .6.6v9.6a.6.6 0 0 1-.6.6H4a.6.6 0 0 1-.6-.6V3.2a.6.6 0 0 1 .6-.6Z"/><path d="M5.8 6.4h4.4M5.8 9.3h2.8"/></svg>作业</a>
+    <a href="#/report" id="nav-report" data-nav="#/report" title="教学数据、周报、升学趋势">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 11.2 6 7.5l2.6 2.1 4.6-5.2"/><path d="M2.6 13.4h10.8"/></svg>复盘</a>
+    <a href="#/remindpush" id="nav-remind" data-nav="#/remindpush" title="微信提醒：每天定时把待办发到你微信">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.3a3.7 3.7 0 0 1 3.7 3.7c0 2.6.8 3.7 1.3 4.2H3c.5-.5 1.3-1.6 1.3-4.2A3.7 3.7 0 0 1 8 2.3Z"/><path d="M6.5 12.2a1.6 1.6 0 0 0 3 0"/></svg>提醒</a>
+  </nav>
+  <div class="side-foot">
+    <button class="sidebtn" id="btnSearch" data-skopen="1" title="搜功能、学生（Ctrl K）">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>搜索<kbd class="sidekbd">Ctrl K</kbd>
+    </button>
+    <button class="sidebtn" id="btnData" title="账号、校区、备份、回收站">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><ellipse cx="8" cy="4.2" rx="4.6" ry="1.9"/><path d="M3.4 4.2v7.4c0 1 2.1 1.9 4.6 1.9s4.6-.9 4.6-1.9V4.2"/><path d="M3.4 7.9c0 1 2.1 1.9 4.6 1.9s4.6-.9 4.6-1.9"/></svg>设置与数据
+    </button>
+    <div class="save-state"><span class="sd"></span><span id="syncTxt">本地已保存</span></div>
+  </div>
+</aside>
+<div class="appmain">
+<div id="subnav"></div>
+<main class="wrap" id="view"></main>
+</div><!-- /appmain -->
+</div><!-- /app -->
+
+<div class="toasts" id="toasts"></div>
+<div id="modalRoot"></div>
+<div id="planEditLayer"></div>
+
+<button class="ai-fab" id="aiFab" data-nav="#/ai" title="问问小星：查学生、做诊断、出方案">
+  <span class="fab-ic">星</span><span>问小星</span>
+</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+<script src="cici-data-20261024.js"></script>
+<script>
+@@APP@@
+</script>
+<script>
+/* PWA：注册 service worker，让「添加到主屏幕」后能离线打开。
+ * 用相对路径，本地 127.0.0.1 和线上 https 都能注册。 */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* 注册失败不影响使用 */ });
+  });
+}
+</script>
+
+</body>
+</html>

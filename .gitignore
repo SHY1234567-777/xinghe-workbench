@@ -1,0 +1,74 @@
+# ============================================================
+# 星禾教师工作台 / xinghe-workbench
+# 版本控制只记录「源码 + 文档 + 工作日志」，不记录任何可再生成的产物
+# ============================================================
+
+# ---------- 1. 构建产物 / 归档包（1.6GB，绝不能进仓库）----------
+# 用 dist/* 而不是 dist/：整目录排除会让下面的 ! 例外失效。
+# 只放行发版台账 version.json，其余（build/ cache/ 各版本 APK、ZIP）全部挡掉。
+dist/*
+!dist/version.json
+xinghe-workbench/星禾工作台-新版预览.html
+xinghe-workbench/_baseline_index.html
+
+# ---------- 2. 依赖 ----------
+node_modules/
+.pnpm-store/
+
+# ---------- 3. 二进制与大归档 ----------
+*.apk
+*.aab
+*.zip
+*.tar.gz
+*.7z
+*.exe
+
+# ---------- 4. 手工备份（有 git 后不再需要新增；旧的一并挡在外面）----------
+*.bak
+*.bak-*
+index.html.bak-*
+.workbuddy/backups/
+
+# ---------- 5. 敏感凭据：绝不进仓库 ----------
+# config.js 本身不放密钥（密钥在同目录 config.local.js），必须进仓库：
+# 它是服务启动的必需模块，不进仓库的话从仓库构建会直接 Cannot find module。
+xinghe-workbench/lib/config.local.js
+*config.local.js
+platform/gateway/.env
+.env
+!deploy/.env.example
+session.json
+.wbapp_*.genie
+.workbuddy/applications.yaml
+*.pem
+*.key
+id_ed25519*
+
+# ---------- 6. 运行时数据与缓存 ----------
+# 提醒状态里存着老师的微信绑定和整份学生快照（328KB），不能进仓库
+xinghe-workbench/data/
+# ClawBot 推送令牌
+xinghe-workbench/clawbot.config.json
+__pycache__/
+*.pyc
+**/.venv/
+**/.pytest_cache/
+platform/gateway/data/
+_入包解压/
+.playwright-cli/
+.workbuddy/tmp/
+xinghe-workbench/data/remind.log
+xinghe-workbench/data/*.log
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 7. 编辑器 / 系统 ----------
+.vscode/
+.idea/
+*.swp
+
+# ---------- 8. 含学生真实姓名的文件：只在本地 ----------
+星禾教师工作台_*班*清单_*.md
+.workbuddy/memory/

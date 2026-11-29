@@ -1,0 +1,163 @@
+/* ============================================================
+ * 手机端布局（2026-11-23）
+ *
+ * 之前手机打开只是「把桌面版缩小」，导航挤在顶部要横滑，
+ * 卡片内容向右溢出被切掉。
+ *
+ * 这一层做三件事：
+ *   1. 侧栏 → 底部 tab 栏（拇指够得着，不占内容高度）
+ *   2. 修横向溢出（flex 子项缺 min-width:0 是根因）
+ *   3. 收紧内边距，让一屏能多看两行
+ *
+ * 断点用 860px：和原来的侧栏横条方案对齐，避免两套规则打架。
+ * ============================================================ */
+
+@media (max-width:860px){
+
+  /* ---------- 0. 先止住横向溢出 ---------- */
+  /* 桌面版有元素宽度是按 1100+ 写的，手机上会把整页撑宽，
+   * 表现为右侧内容被切掉。先裁掉，再逐条收窄。 */
+  html,body{max-width:100%;overflow-x:hidden}
+  .app,.appmain,.wrap{max-width:100%}
+
+  /* ---------- 1. 侧栏 → 底部 tab ---------- */
+  .sidebar{
+    position:fixed;
+    left:0; right:0; bottom:0; top:auto;
+    width:auto; height:auto;
+    flex-direction:row;
+    align-items:stretch;
+    gap:0;
+    padding:0 0 env(safe-area-inset-bottom);
+    border-right:none;
+    border-top:1px solid var(--line);
+    background:var(--card);
+    z-index:50;
+    box-shadow:0 -2px 14px rgba(58,61,51,.08);
+  }
+  .brand,.side-sub,.save-state{display:none}
+
+  .sidenav{
+    flex:1;
+    display:flex;
+    flex-direction:row;
+    gap:0;
+    padding:0;
+    overflow:visible;
+  }
+  .sidenav a{
+    flex:1;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:2px;
+    padding:5px 2px;
+    min-height:54px;
+    border-radius:0;
+    font-size:11.5px;
+    line-height:1.2;
+    color:var(--ink-3);
+    position:relative;
+  }
+  .sidenav a .ic{
+    width:22px;height:22px;flex:none;
+    display:block;          /* svg 在 flex column 里不显式 block 会被压扁 */
+  }
+  .sidenav a.on{
+    background:transparent;
+    color:var(--brand);
+    font-weight:600;
+  }
+  /* 选中态用顶部一条短横线，不用整块背景——底部栏整块变色太抢 */
+  .sidenav a.on::after{
+    content:"";
+    position:absolute;
+    top:0; left:50%;
+    transform:translateX(-50%);
+    width:20px; height:2px;
+    border-radius:0 0 2px 2px;
+    background:var(--brand);
+  }
+
+  /* 搜索 / 设置：只留图标，文字太多塞不下 */
+  .side-foot{
+    flex:none;
+    display:flex;
+    flex-direction:row;
+    gap:0;
+    padding:0;
+    border:none;
+    background:transparent;
+  }
+  .sidebtn{
+    width:44px;
+    padding:0;
+    justify-content:center;
+    font-size:0;          /* 隐藏文字 */
+    border-radius:0;
+  }
+  .sidebtn .ic{width:19px;height:19px}
+  .sidekbd{display:none}
+
+  /* 主区让出底部栏高度 */
+  .appmain{
+    margin-left:0;
+    padding-bottom:calc(64px + env(safe-area-inset-bottom));
+  }
+
+  /* ---------- 2. 修横向溢出 ---------- */
+  /* flex 子项默认 min-width:auto，遇到长文字就把容器撑破 */
+  .hrow > *,
+  .hc-head > *,
+  .hcl > *,
+  .hclass > *,
+  .rs-row > *,
+  .sq-row > *,
+  .pagehead > *,
+  .schtop > *,
+  .schtop-l > *{
+    min-width:0;
+  }
+
+  .hc-head{flex-wrap:wrap;row-gap:3px}
+  /* .sp 是撑开用的弹性占位，手机上留着会把后面的链接顶出屏幕 */
+  .hc-head .sp{display:none}
+  .hc-head .hc-link{margin-left:auto;flex:none;font-size:13.5px;white-space:nowrap}
+  .hc-head h2{flex:0 1 auto;min-width:0}
+  .hrow{flex-wrap:wrap;row-gap:6px}
+  .hrow .hr-main{flex:1 1 100%}       /* 事项标题独占一行，别和状态挤 */
+  .hrow .hr-time,.hrow .hr-st{white-space:normal}
+  .hcl-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hcl-t{white-space:normal;text-align:left}
+
+  /* 长单词/长串强制换行，别撑出横向滚动条 */
+  .card,.hcard,.pgroup,.ev,.srow,.crow{overflow-wrap:anywhere}
+
+  /* ---------- 3. 收紧间距 ---------- */
+  .wrap{padding:14px 12px 0}
+  .home2,.home2-main,.home2-side{gap:12px}
+  .hc-head{padding:11px 13px}
+  .hccs{padding:0 13px}
+  .hclasses{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+  /* 页头：标题和副标题在手机上纵向排，别挤一行 */
+  .pagehead{flex-direction:column;align-items:stretch;gap:8px}
+  .pagehead h1{font-size:23px}
+  .ph-ops{align-self:flex-start}
+
+  /* 弹层全屏 */
+  .sk-mask{padding-top:4vh}
+  .sk-panel{max-height:82vh}
+
+  /* 表格类页面允许横向滚动，不挤字 */
+  .hmscroll,.roster,.tabs{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+
+/* 小屏（≤420px，多数手机）：再压一档 */
+@media (max-width:420px){
+  .sidenav a{font-size:11px;padding:6px 0 5px}
+  .sidenav a .ic{width:19px;height:19px}
+  .sidebtn{width:40px}
+  .wrap{padding:12px 10px 0}
+  body{font-size:15.5px}
+}

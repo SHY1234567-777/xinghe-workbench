@@ -1,0 +1,203 @@
+/* ============================================================
+ * 升学待办（2026-11-28）
+ *
+ * 类名统一 td- 前缀，避免撞车（.wkcol 把表头撑到 780px 那次教训）。
+ * 配色只用主题变量，不新造颜色。
+ * 矩阵横向列多，窄屏走横向滚动 + 首列吸附，别硬塞成竖排表。
+ * ============================================================ */
+
+/* ---------- 顶部信息条 ---------- */
+.td-bar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;
+  padding:11px 14px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius-sm);margin-bottom:12px}
+.td-bar .td-k{font-size:14px;color:var(--ink-2)}
+.td-bar .td-v{font-weight:600}
+.td-level{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;
+  background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-line)}
+.td-num{font-variant-numeric:tabular-nums}
+.td-warn{color:var(--warn-deep)}
+.td-bad{color:var(--danger-deep)}
+.td-ok{color:var(--ok-deep)}
+.mx-link{color:var(--brand-deep);cursor:pointer;text-decoration:underline;font-size:12px}
+
+/* 课次直接改：点数字就变成输入框 */
+.td-lesson{display:inline-flex;align-items:center;gap:4px}
+.td-lesson input{width:52px;text-align:center;padding:3px 4px;font-size:13px}
+
+/* ---------- 矩阵 ---------- */
+/* 容器跟着表格宽：列少时不要被拉到满屏，留一大块空白格子很难看；
+ * 列多时撑满 100% 并横向滚动。 */
+.mx-wrap{display:inline-block;max-width:100%;overflow-x:auto;border:1px solid var(--line);
+  border-radius:var(--radius-sm);background:var(--card);vertical-align:top}
+.td-matrix{border-collapse:separate;border-spacing:0;width:max-content;font-size:14px}
+.td-matrix th,.td-matrix td{border-bottom:1px solid var(--line);border-right:1px solid var(--line-soft);
+  padding:6px;text-align:center;vertical-align:middle}
+/* 任务列给个下限，缩略图不至于被压成一条缝 */
+.td-matrix tbody td{min-width:78px}
+
+.td-matrix thead th{background:var(--bg-c);font-weight:600;color:var(--ink-2);position:sticky;top:0;z-index:2}
+.td-matrix thead tr:nth-child(1) th{font-size:15px;color:var(--ink)}
+.td-matrix thead tr:nth-child(2) th{font-size:13px;font-weight:500;line-height:1.5}
+.td-matrix thead tr:nth-child(3) th{font-size:13px;font-weight:500;color:var(--ink-2);height:42px;line-height:1.4}
+
+/* 首列吸附：左右滑的时候学生名不跑掉。
+ * 背景必须是【实色】—— 之前用 rgba 的 brand-soft，鼠标一过底下格子的字就透上来，
+ * 看起来像文字重叠（2026-11-28 老师截图报的）。 */
+.td-matrix .td-name{position:sticky;left:0;z-index:3;background:#FDFCF9;
+  text-align:left;min-width:96px;max-width:150px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:500}
+.td-matrix thead .td-name{z-index:4;background:#F1EDE2}
+.td-matrix tbody tr:hover .td-name{background:#EDF1E5}
+
+/* 阶段表头底色也全部改成实色，避免和下面内容互相透 */
+.td-matrix .td-p1{background:#E7EEE0;color:#3F5F37}
+.td-matrix .td-p2{background:#E4EFE8;color:#33604F}
+.td-matrix .td-p3{background:#F6EDDC;color:#7C6128}
+.td-matrix .td-p4{background:#F6E8E3;color:#8C5344}
+
+/* 组级凭证徽标 */
+.td-proof{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:5px;
+  font-size:12px;font-weight:400;border:1px solid transparent;white-space:nowrap}
+.td-proof.ok{background:#DDEBD3;color:#3F5F37;border-color:#B7CEA6}
+.td-proof.missing{background:#F6E2BE;color:#6B5320;border-color:#DFC28A}
+.td-proof.waiting{background:#F3F1E9;color:var(--ink-3);border-color:var(--line)}
+.td-proof.none{display:none}
+
+/* ---------- 格子 ---------- */
+/* 格子放大（2026-11-28 老师要求）：高度给到 62，够放一张小图或两行摘要 */
+.td-cell{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:6px;padding:8px 4px;font-size:13px;line-height:1.35;min-height:62px;
+  cursor:pointer;border:1px solid transparent;transition:filter .12s;white-space:nowrap;
+  max-width:118px;box-sizing:border-box}
+.td-cell:hover{filter:brightness(.965)}
+/* 有图的格子：图铺满，边距压到 3px */
+.td-cell.has-photo{padding:3px}
+.td-thumb{width:100%;height:58px;object-fit:cover;border-radius:5px;display:block;
+  background:#EAE7DC;border:0.5px solid rgba(0,0,0,.05)}
+.td-more{position:absolute;right:4px;bottom:4px;background:rgba(60,52,36,.68);color:#fff;
+  font-size:11px;font-style:normal;line-height:1.5;padding:0 5px;border-radius:4px}
+.td-cell.is-dup{box-shadow:inset 0 0 0 1.5px #C98A76}
+/* 只有文字的格子：最多三行，超出省略 */
+.td-cell.has-text{padding:7px 5px}
+.td-text{font-size:12.5px;line-height:1.4;text-align:center;white-space:normal;max-width:108px;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+/* 语义色改成实色底 + 加深文字，比原来的半透明清楚一档 */
+.td-cell.s-done{background:#E6F0DC;color:#3F5F37;border-color:#B7CEA6}
+.td-cell.s-lack{background:#FAEFD8;color:#6B5320;border-color:#DFC28A}
+.td-cell.s-overdue{background:#F8E5DF;color:#8C5344;border-color:#DFB3A4}
+.td-cell.s-dup{background:#F8E5DF;color:#8C5344;border-color:#DFB3A4}
+.td-cell.s-todo{background:#FFFFFF;color:#8B8D7E;border:1px dashed #C9C3B2}
+.td-cell.s-future{background:transparent;color:#A8AA9B;border-color:transparent;cursor:default}
+/* 考核起点之前的：不催、不算逾期，但不藏起来 */
+.td-cell.s-skip{background:transparent;color:#A8AA9B;border-color:transparent;font-size:12px}
+.td-cell .td-ic{font-size:12px}
+
+/* ---------- 待上传角标 ---------- */
+.td-queue{margin:0 0 12px;padding:8px 12px;border-radius:var(--radius-sm);
+  background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn-deep);font-size:13px}
+
+/* ---------- 我的待办 ---------- */
+.td-list{border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);overflow:hidden}
+.td-item{display:flex;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.td-item:last-child{border-bottom:0}
+.td-item:hover{background:var(--brand-soft)}
+.td-item .td-who{font-weight:500;min-width:120px}
+.td-item .td-what{flex:1;color:var(--ink-2);font-size:13px}
+.td-item .td-tag{font-size:12px;padding:2px 7px;border-radius:4px}
+.td-tag.s-overdue{background:var(--danger-soft);color:var(--danger-deep)}
+.td-tag.s-todo{background:var(--brand-soft);color:var(--brand-deep)}
+.td-tag.s-lack{background:var(--warn-soft);color:var(--warn-deep)}
+
+/* ---------- 填写面板 ---------- */
+.td-ph{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.td-ph-item{position:relative;width:88px;height:88px;border-radius:var(--radius-sm);overflow:hidden;
+  border:1px solid var(--line);background:var(--bg-c);display:flex;align-items:center;justify-content:center}
+.td-ph-item img{width:100%;height:100%;object-fit:cover}
+.td-ph-item .td-ph-x{position:absolute;top:2px;right:2px;width:20px;height:20px;line-height:18px;
+  text-align:center;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:13px;cursor:pointer}
+.td-ph-item .td-ph-pending{font-size:11px;color:var(--warn-deep);text-align:center;padding:0 4px}
+.td-ph-add{width:88px;height:88px;border-radius:var(--radius-sm);border:1px dashed var(--line);
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink-3);cursor:pointer}
+.td-ph-add:hover{border-color:var(--brand-line);color:var(--brand-deep)}
+.td-cellinfo{font-size:13px;color:var(--ink-2);margin-bottom:10px;line-height:1.6}
+.td-cellinfo b{color:var(--ink)}
+.td-cellinfo .td-why{color:var(--warn-deep)}
+
+/* 自己的字段布局：.fld 是 92px 标签 + 内容的两列网格，
+ * 「说明（选填，检查时会看）」这种长标签会被挤成窄条，所以这里重写。 */
+.td-fld{padding:8px 0}
+.td-fld > label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:5px}
+.td-fld textarea,.td-fld input[type=text]{width:100%;font-family:inherit;font-size:15px;color:var(--ink);
+  border:1px solid var(--line);border-radius:7px;padding:6px 9px;outline:none;background:#fff;box-sizing:border-box}
+.td-fld textarea{min-height:72px;line-height:1.6;resize:vertical}
+.td-fld input:focus,.td-fld textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+
+/* ---------- 模板编辑器 ---------- */
+.td-tpl-tabs{display:flex;gap:6px;margin-bottom:12px}
+.td-tpl-tab{padding:6px 14px;border-radius:var(--radius-btn);border:1px solid var(--line);
+  background:var(--card);cursor:pointer;font-size:13px}
+.td-tpl-tab.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.td-ed{border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);
+  padding:10px 12px;margin-bottom:10px}
+.td-ed-h{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.td-ed-h .td-ed-name{flex:1;font-weight:600;font-size:14px}
+.td-ed-row{display:flex;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line-soft);flex-wrap:wrap}
+.td-ed-row:first-of-type{border-top:0}
+.td-ed-row input[type=text]{flex:1;min-width:120px}
+.td-ed-row input[type=number]{width:54px;text-align:center}
+.td-ed-s{font-size:12px;color:var(--ink-3)}
+.mx-mini{padding:2px 7px;font-size:12px;border-radius:4px;border:1px solid var(--line);
+  background:var(--card);cursor:pointer;color:var(--ink-2)}
+.mx-mini:hover{border-color:var(--brand-line);color:var(--brand-deep)}
+.mx-mini.danger:hover{border-color:var(--danger-line);color:var(--danger-deep)}
+.td-ed-archived{opacity:.45;text-decoration:line-through}
+.td-ed-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding-top:12px;margin-top:6px;border-top:1px solid var(--line)}
+.td-hintbox{padding:9px 12px;border-radius:var(--radius-sm);background:var(--brand-soft);
+  border:1px solid var(--brand-line);color:var(--brand-deep);font-size:13px;margin-bottom:12px}
+
+/* 手机：表格横向滚动，首列吸住；字号收一档 */
+@media (max-width:700px){
+  .td-matrix{font-size:13px;min-width:760px}
+  .td-matrix th,.td-matrix td{padding:5px 6px}
+  .td-matrix .td-name{min-width:96px;font-size:13px}
+  .td-cell{min-height:32px;font-size:12px;padding:6px 3px}
+  .td-cell.s-skip{font-size:11.5px}
+  .td-item .td-who{min-width:84px}
+}
+
+/* ---------- 模板历史版本 ---------- */
+.td-hist{border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg-c);
+  padding:9px 12px;margin-bottom:12px}
+.td-hist-h{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px;margin-bottom:6px}
+.td-hist .td-ed-row{border-top:1px solid var(--line-soft)}
+.td-hist .td-ed-row:first-of-type{border-top:0}
+.td-hstat{font-size:12px;padding:1px 7px;border-radius:4px;border:1px solid transparent;white-space:nowrap}
+.td-hstat.ok{background:#DDEBD3;color:#3F5F37;border-color:#B7CEA6}
+.td-hstat.draft{background:#F6EDDC;color:#7C6128;border-color:#E2CB9C}
+
+/* ---------- 手机卡片流（窄屏替代表格） ---------- */
+.mx-cards{display:flex;flex-direction:column;gap:12px}
+.mx-card{border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--card);
+  overflow:hidden}
+.mx-card-h{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;background:var(--bg-c);border-bottom:1px solid var(--line-soft)}
+.mx-card-h b{font-size:15px}
+.td-crow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:11px 14px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;
+  font-family:inherit;cursor:pointer}
+.td-crow:last-of-type{border-bottom:0}
+.td-crow:active{background:var(--brand-soft)}
+.td-cr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.td-cr-main b{font-size:14px;font-weight:500;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-cr-main em{font-size:12px;color:var(--ink-3);font-style:normal;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-cr-st{font-size:12px;padding:2px 8px;border-radius:4px;white-space:nowrap;flex:none}
+.td-cr-st.s-done{background:#E6F0DC;color:#3F5F37}
+.td-cr-st.s-dup{background:#F8E5DF;color:#8C5344}
+.td-cr-st.s-lack{background:#FAEFD8;color:#6B5320}
+.td-cr-st.s-overdue{background:#F8E5DF;color:#8C5344}
+.td-cr-st.s-todo{background:#F1F0E8;color:#8B8D7E}
+.td-cr-go{color:var(--ink-4);font-size:16px;flex:none}
+.mx-card-f{padding:8px 14px;font-size:12px;color:var(--ink-3);background:var(--bg-c)}

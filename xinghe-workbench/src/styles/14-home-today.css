@@ -1,0 +1,187 @@
+/* ============================================================
+ * 「今天」页（首页重构）
+ *
+ * 布局：左列今天的事（课程、待办），右列等着处理的（提醒、快速开始）。
+ * 底部班级只做一行条，不再铺六列表格。
+ * ============================================================ */
+
+.home2{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 320px;
+  gap:14px;
+  align-items:start;
+}
+
+.home2-main,.home2-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+/* ---------- 卡片骨架 ---------- */
+.card.hcard{padding:0;overflow:hidden}
+
+.hc-head{
+  display:flex;align-items:center;gap:8px;
+  padding:12px 16px;
+  border-bottom:1px solid var(--line-soft);
+}
+.hc-head h2{font-size:16.5px;font-weight:600;margin:0;letter-spacing:-.01em}
+.hc-n{font-size:14px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.hc-warn{font-size:13px;color:#A32D2D;background:#FCEBEB;padding:2px 7px;border-radius:5px}
+.hc-head .sp{flex:1}
+.hc-link{margin-left:auto;font-size:14px;color:var(--brand-deep);text-decoration:none;white-space:nowrap}
+.hc-link:hover{text-decoration:underline}
+
+.hc-empty{padding:15px 16px;font-size:14.5px;color:var(--ink-3);line-height:1.6}
+
+/* ---------- 行：课程 / 待办 ---------- */
+.hrow{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 16px;
+  border-bottom:1px solid var(--line-soft);
+  font-size:15.5px;
+}
+.hrow:last-of-type{border-bottom:none}
+.hrow-lesson{cursor:pointer}
+.hrow-lesson:hover{background:rgba(var(--brand-rgb),.05)}
+
+.hr-time{
+  width:50px;flex:0 0 50px;
+  color:var(--ink-3);font-size:14.5px;
+  font-variant-numeric:tabular-nums;
+}
+.hr-time.over{color:#A32D2D}
+.hr-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-st{font-size:14px;color:var(--ink-3);white-space:nowrap}
+.hr-st.ok{color:var(--ok)}
+.hr-act{font-size:13.5px;color:var(--brand-deep);border:1px solid var(--brand-line);padding:2px 8px;border-radius:6px;white-space:nowrap}
+
+.hr-chk{
+  width:16px;height:16px;flex:0 0 16px;
+  border:1px solid var(--line);border-radius:4px;
+  background:#fff;cursor:pointer;padding:0;
+}
+.hr-chk:hover{border-color:var(--brand);background:var(--brand-soft)}
+.hr-chk.checked{background:var(--brand);border-color:var(--brand);position:relative}
+.hr-chk.checked::after{content:'✓';position:absolute;inset:0;color:#fff;font-size:11px;line-height:14px;text-align:center}
+
+/* 首页班级事项（2026-11-27） */
+.hrow-plan .pl-pill{
+  display:inline-block;font-size:11px;color:#fff;border-radius:8px;
+  padding:1px 7px;margin-right:7px;vertical-align:1px;
+}
+.hrow-plan .pl-pill.c1{background:#7fb069}
+.hrow-plan .pl-pill.c2{background:#6fa8c7}
+.hrow-plan .pl-pill.c3{background:#d49a6a}
+.hrow-plan .pl-pill.c4{background:#a98fc0}
+.hrow-plan .pl-tag{font-size:11px;color:#A32D2D;margin-left:7px}
+.hrow-plan.done .hr-main{color:var(--ink-4);text-decoration:line-through}
+.hrow-plan .hr-time{color:var(--brand-deep);font-size:12px;text-decoration:none}
+
+/* 快速添加 */
+.hc-add{
+  display:flex;gap:6px;
+  padding:10px 14px;
+  border-top:1px solid var(--line-soft);
+  background:#FCFBF7;
+}
+.hc-add input{
+  flex:1;min-width:0;
+  border:1px solid var(--line);border-radius:7px;
+  padding:7px 10px;font-size:15px;font-family:inherit;background:#fff;color:var(--ink);
+}
+.hc-add input:focus{outline:none;border-color:var(--brand-line)}
+
+/* ---------- 需要处理 ---------- */
+.hneed{
+  display:flex;align-items:flex-start;gap:8px;
+  width:100%;
+  padding:10px 16px;
+  border:none;border-bottom:1px solid var(--line-soft);
+  background:transparent;text-align:left;font-family:inherit;color:inherit;
+  font-size:15px;cursor:pointer;
+}
+.hneed:last-of-type{border-bottom:none}
+.hneed:hover{background:rgba(var(--brand-rgb),.05)}
+.hn-dot{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:var(--warn);margin-top:6px}
+.hneed.hot .hn-dot{background:#C0504D}
+.hn-txt{flex:1;min-width:0;line-height:1.45}
+.hn-txt small{display:block;color:var(--ink-3);font-size:13.5px;margin-top:2px}
+.hn-act{font-size:13.5px;color:var(--brand-deep);border:1px solid var(--brand-line);padding:2px 8px;border-radius:6px;white-space:nowrap}
+
+/* ---------- 快速开始 ---------- */
+.hquick{display:grid;grid-template-columns:1fr 1fr}
+.hq{
+  padding:12px 14px;
+  border:none;border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);
+  background:transparent;text-align:left;cursor:pointer;font-family:inherit;
+}
+.hq:nth-child(2n){border-right:none}
+.hq:nth-last-child(-n+2){border-bottom:none}
+.hq b{display:block;font-size:15px;font-weight:600;color:var(--ink)}
+.hq span{display:block;font-size:13.5px;color:var(--ink-3);margin-top:2px}
+.hq:hover{background:rgba(var(--brand-rgb),.06)}
+
+/* ---------- 班级条 ---------- */
+.hclasses{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(168px,1fr));
+  gap:10px;
+}
+.hclass{
+  display:flex;flex-direction:column;gap:3px;
+  padding:11px 15px;min-width:148px;
+  border:1px solid var(--line);border-radius:10px;
+  background:var(--card);cursor:pointer;font-family:inherit;text-align:left;
+}
+.hclass:hover{border-color:var(--brand-line);background:#FCFDF9}
+.hclass.closed{background:#F4F5F7;border-color:#E3E6EA;opacity:.92}
+.hclass.closed:hover{border-color:#CBD1D8;background:#EFF1F4}
+.hcl-n{font-size:15.5px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:6px}
+.hcl-closed{font-style:normal;font-size:11px;font-weight:600;color:#5B6472;background:#E5E8EC;border-radius:4px;padding:1px 5px}
+.hclass.closed .hcl-n,.hclass.closed .hcl-m{color:var(--ink-3)}
+.hcl-m{font-size:13.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.hcl-t{font-size:13px;color:var(--ink-4)}
+.hcl-t.on{color:var(--brand-deep)}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width:1000px){
+  .home2{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .hrow{padding:9px 14px;font-size:15px}
+  .hc-head{padding:11px 14px}
+  .hc-add{padding:9px 12px}
+  .hq{padding:11px 12px}
+  .hclasses{gap:8px}
+  .hclass{min-width:0;flex:1 1 44%}
+
+  /* 六个区必须一屏放得下。
+   * 原来是横向滚动 + 保留图标，实测 474px 宽时第 6 项「复盘」会被推出屏幕，
+   * 老师根本看不到 —— 看不见的导航等于没有。改成等分 + 去掉图标。 */
+  .sidebar .sidenav{overflow:visible;gap:0}
+  .sidebar .sidenav a{
+    flex:1 1 0;
+    min-width:0;
+    justify-content:center;
+    padding:7px 2px;
+    font-size:14px;
+    gap:3px;
+    white-space:nowrap;
+  }
+  .sidebar .sidenav a .ic{display:none}
+  .sidebar .sidenav a .navdot{
+    margin-left:2px;
+    min-width:15px;height:15px;line-height:15px;
+    font-size:12.5px;padding:0 4px;
+  }
+  .sidebar .brand{max-width:58px;font-size:13.5px}
+}
+
+/* 学生档案的指标从 6 个减到 4 个，网格也要跟着改，
+ * 否则右侧会空出两格，看起来像还没加载完。 */
+.kpis-pf{grid-template-columns:repeat(4,1fr)}
+.kpis-pf .kpi{padding:11px 16px}
+.kpis-pf .kpi .v{font-size:23px}
+@media (max-width:860px){
+  .kpis-pf{grid-template-columns:repeat(2,1fr)}
+}
+
+

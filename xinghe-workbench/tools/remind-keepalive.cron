@@ -1,0 +1,11 @@
+# 星禾教师工作台 · 提醒保活 + 每小时巡检
+# 线上容器没人访问会被回收，进程内定时器随之消失；
+# 每分钟叫一次，容器醒来后立刻补发当天该发但还没发的消息。
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+* * * * * root /bin/sh /root/cici-clawbot/remind-keepalive.sh >/dev/null 2>&1
+10 6 * * * root /bin/sh /root/cici-clawbot/remind-check.sh >/dev/null 2>&1
+10 21 * * * root /bin/sh /root/cici-clawbot/remind-check.sh >/dev/null 2>&1
+# 每小时 25 分巡检：给「扫了码但没登记」的人补登记；
+# 06:25 和 21:25 这两次顺带把每个人的发送结果写进日志
+25 * * * * root /usr/bin/python3 /root/cici-clawbot/remind-guardian.py --repair >/dev/null 2>&1

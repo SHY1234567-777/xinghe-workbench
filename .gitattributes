@@ -1,0 +1,26 @@
+# 换行符策略：保持文件原样，不做任何转换
+# 工作台里有 .sh（服务器 cron 用）和 .bat（Windows 老师端），
+# 一旦被 CRLF 转换，.sh 在 Linux 上会直接报 "bad interpreter"。
+* text=auto eol=lf
+
+# Windows 专用脚本保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Shell 脚本必须是 LF
+*.sh text eol=lf
+
+# 二进制，禁止任何文本处理
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.apk binary
+*.zip binary
+*.tar.gz binary
+*.docx binary
+*.xlsx binary
+*.pptx binary

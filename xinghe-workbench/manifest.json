@@ -1,0 +1,39 @@
+{
+  "name": "星禾教师工作台",
+  "short_name": "星禾工作台",
+  "description": "课表、班级、学生、作业、周报，一屏看完",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#F4F1E8",
+  "theme_color": "#6E8C66",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "今天", "url": "./#/", "description": "今日课程与待办" },
+    { "name": "作业", "url": "./#/homework", "description": "录今天作业" },
+    { "name": "学生", "url": "./#/students", "description": "班级名单" }
+  ]
+}

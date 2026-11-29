@@ -1,0 +1,150 @@
+/* ============================================================
+ * 排版密度重制（2026-11-17）
+ *
+ * 背景：全站字号按档位整体上调一档（正文 14 → 15.5，
+ * 13 → 14.5，12.5 → 14，见 styles 全局替换）。
+ * 字号变大后，靠「两列 + 收紧内边距」把留白收回来，
+ * 而不是让卡片跟着一起变胖。
+ * ============================================================ */
+
+/* ---------- 1. 档案字段：19 项一行一个，右侧空掉大半个屏 ---------- */
+.pgbody.pf2{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:34px;
+  padding:6px 20px 14px;
+}
+.pgbody.pf2 > .frow{
+  grid-template-columns:minmax(86px,auto) minmax(0,1fr);
+  gap:14px;
+  padding:7px 0;
+}
+/* 长字段原来跨两列。但档案页是「快速查阅」不是「读长文」，
+ * 半列足够，跨列反而在空值时浪费一整行。改成和短字段一样的横排。 */
+.pgbody.pf2 > .frow.long{
+  grid-column:auto;
+  grid-template-columns:minmax(86px,auto) minmax(0,1fr);
+  gap:14px;
+}
+.pgbody.pf2 > .frow.long .fv{padding-bottom:0}
+/* 两列排完，最后两格的下划线显得多余 */
+.pgbody.pf2 > .frow:nth-last-child(1),
+.pgbody.pf2 > .frow:nth-last-child(2){border-bottom:none}
+
+/* ---------- 2. 分组标题：内边距别撑得太高 ---------- */
+.pgroup{margin-bottom:12px}
+.pgroup > h3{padding:10px 20px;font-size:15.5px}
+
+/* ---------- 3. 指标条：4 个格子不该有这么大空白 ---------- */
+.kpis-pf{margin-bottom:12px}
+.kpis-pf .kpi{padding:10px 18px}
+.kpis-pf .kpi .k{font-size:13.5px;margin-bottom:2px}
+.kpis-pf .kpi .v{font-size:24px}
+
+/* ---------- 4. 侧栏：导航项比正文再大一档 ---------- */
+.sidenav a{font-size:16px;padding:9px 10px}
+.brand{font-size:16px}
+.side-sub{font-size:13.5px}
+
+/* ---------- 5. 顶部标签页：字大了容易挤，给点呼吸 ---------- */
+.tabs{gap:2px}
+.tab{padding:9px 12px}
+
+/* ---------- 7. 作业页完成率汇总：三个数字要三列对齐 ---------- */
+/* 三个碎指标排成一行小字：放大数字只会更乱，它们本来就不是主信息 */
+.hwsum{align-items:flex-end;gap:20px}
+.hwsum .big .v{font-size:34px}
+.hwsum .mp{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 22px;
+  margin-left:auto;
+  align-items:baseline;
+  font-size:14.5px;
+  color:var(--ink-3);
+}
+.hwsum .mp div{display:inline-flex;align-items:baseline;gap:5px;text-align:left}
+.hwsum .mp b{font-size:15.5px;font-weight:600;color:var(--ink-2)}
+.hwsum .mp i{font-size:14.5px}
+
+/* ---------- 8. 课堂展示评分卡：维度名被挤成两行 ---------- */
+/* 字号放大后 286px 一列塞不下「4 维度 × 4 档位 + 备注 + 细节问题」，
+ * 放宽到 360px，860 的内容区自然变成 2 列 */
+.sg-pair{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.tr-n{width:82px;white-space:nowrap}
+.tierbtn{width:36px;height:30px}
+
+/* ---------- 9. 升学班级卡：auto-fill 会留下空轨道，右侧白一片 ---------- */
+.plist{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+/* 六格铺两行太散，改成一行文字，卡片自然变矮 */
+.pc-inline{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 18px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--line-soft);
+  font-size:14.5px;
+  color:var(--ink-3);
+}
+.pc-inline b{color:var(--ink);font-weight:600;margin-left:2px}
+
+/* ---------- 10. 课堂展示录入区：一屏塞了 5 块 ---------- */
+/* 未分组提示改成一行：人名 + 去分组，不再用三行解释 */
+.showwarn{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  border-left:3px solid #E8A33D;
+}
+
+/* 已录段落默认收起，标题就是开关 */
+.bat-toggle{cursor:pointer;user-select:none}
+.bat-toggle:hover{color:var(--brand-deep)}
+.bat-arrow{margin-left:auto;font-size:14px;color:var(--brand-deep);font-weight:500}
+
+/* ---------- 11. 学生对接表：13 项一行一个，同样浪费横向空间 ---------- */
+.pgbody.ho2{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  column-gap:34px;
+  padding:8px 20px 14px;
+}
+.pgbody.ho2 > .ho-row{
+  /* 标签列固定宽度：每行是独立 grid，用 auto 会让各行宽度不一，输入框左边参差 */
+  grid-template-columns:120px minmax(0,1fr);
+  gap:12px;
+  padding:7px 0;
+  align-items:center;
+}
+.pgbody.ho2 .ho-k{font-size:14px;line-height:1.45;padding-top:0}
+.pgbody.ho2 > .ho-row:nth-last-child(1),
+.pgbody.ho2 > .ho-row:nth-last-child(2){border-bottom:none}
+
+@media (max-width:900px){
+  .pgbody.ho2{grid-template-columns:minmax(0,1fr);column-gap:0;padding:6px 14px 12px}
+}
+
+/* ---------- 12. 待办页：空分区不再各占一条 ---------- */
+.td-empty-all{
+  padding:26px 20px;
+  text-align:center;
+  font-size:14.5px;
+  color:var(--ink-3);
+  line-height:1.7;
+  background:var(--card);
+  border:1px dashed var(--line);
+  border-radius:12px;
+  margin-top:4px;
+}
+
+/* ---------- 6. 窄屏：两列退回一列 ---------- */
+@media (max-width:900px){
+  .pgbody.pf2{
+    grid-template-columns:minmax(0,1fr);
+    column-gap:0;
+    padding:6px 14px 12px;
+  }
+  .pgbody.pf2 > .frow:nth-last-child(2){border-bottom:1px dashed var(--line-soft)}
+}

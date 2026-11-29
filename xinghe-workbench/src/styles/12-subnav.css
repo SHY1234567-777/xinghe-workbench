@@ -1,0 +1,52 @@
+/* ============================================================
+ * 二级 tab —— 「教学」「升学」两个区内部的页面切换
+ *
+ * 为什么放在 #view 外面：各页 render 会整块重写 #view，
+ * tab 条放里面每切一次都要重画，还会跟着页面滚动跑。
+ * 放在外面，只由路由决定显示什么，页面怎么重渲染都不受影响。
+ * ============================================================ */
+
+#subnav{display:none}
+
+#subnav.on{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  max-width:1360px;
+  margin:0 auto;
+  padding:14px 26px 0;
+}
+
+/* tab 条已经占了上边距，内容区不用再留 20px */
+#subnav.on + .wrap{padding-top:8px}
+
+.sntab{
+  appearance:none;
+  -webkit-appearance:none;
+  border:0;
+  background:transparent;
+  font-family:inherit;
+  font-size:15px;
+  line-height:1;
+  color:var(--ink-3);
+  padding:8px 13px;
+  border-radius:8px;
+  cursor:pointer;
+  transition:background .12s, color .12s;
+}
+
+.sntab:hover{background:var(--brand-soft); color:var(--ink-2)}
+
+.sntab.on{
+  background:var(--brand-soft);
+  color:var(--brand-deep);
+  font-weight:600;
+  box-shadow:inset 0 0 0 1px var(--brand-line);
+}
+
+/* 窄屏：tab 条跟着内容区收边距，横向可滚 */
+@media (max-width:860px){
+  #subnav.on{padding:10px 14px 0; overflow-x:auto; scrollbar-width:none}
+  #subnav.on::-webkit-scrollbar{display:none}
+  .sntab{white-space:nowrap}
+}

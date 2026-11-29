@@ -1,0 +1,41 @@
+  /* 微信提醒设置页（2026-11-24） */
+  .rp-status{padding:14px 16px;margin-bottom:14px;background:#FBF9F3;border-color:var(--line)}
+  .rp-status.on{background:var(--brand-soft);border-color:rgba(110,140,102,.35)}
+  .rps-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .rps-h b{font-size:16px;color:var(--ink)}
+  .rps-h span{font-size:13.5px;color:var(--ink-3)}
+  .rpk{display:flex;gap:10px;margin-top:8px;font-size:13.5px;line-height:1.5}
+  .rpk span{color:var(--ink-3);flex:none;width:68px}
+  .rpk b{color:var(--ink-2);font-weight:500}
+  .rpk .rp-err{color:var(--danger)}
+  .rpk .rp-ok{color:var(--ok);font-weight:600}
+
+  .rp-form{padding:16px 16px 18px}
+  .rp-form .fld{gap:12px}
+  .rp-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--ink-2)}
+  .rp-check{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-size:14px}
+  .rp-dim{font-size:12.5px;color:var(--ink-3)}
+  .rp-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .rp-btns .btn-primary,.rp-btns .btn-ghost{min-width:auto}
+  .rp-danger{color:var(--danger);border-color:rgba(192,86,63,.3)}
+  .rp-out{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
+          background:#FBF9F3;white-space:pre-wrap;font-size:13.5px;line-height:1.7;
+          color:var(--ink-2);max-height:340px;overflow:auto}
+  .rp-note{margin:14px 2px 0;font-size:12.5px;line-height:1.75;color:var(--ink-3)}
+
+  /* 微信绑定（ClawBot） */
+  .rp-bind{padding:14px 16px 16px;margin-bottom:14px;background:#FBF9F3;border-color:var(--line)}
+  .rp-bind.on{background:var(--brand-soft);border-color:rgba(110,140,102,.35)}
+  .rp-bind-tip{margin-top:8px;font-size:13px;line-height:1.7;color:var(--ink-3)}
+  .rp-bind-tip b{color:var(--ink-2);font-weight:600}
+  .rp-qr-wrap{margin:14px 0 6px;display:flex;justify-content:center}
+  .rp-qr-wrap img{width:196px;height:196px;border-radius:10px;background:#fff;
+                  border:1px solid var(--line);padding:6px;image-rendering:pixelated}
+  .rp-qr-st{margin-top:6px;font-size:13px;line-height:1.6;color:var(--ink-2);text-align:center}
+  .rp-err{color:var(--danger);font-size:13px;line-height:1.6}
+
+  @media (max-width:860px){
+    .rp-form{padding:14px}
+    .rp-form .fld{grid-template-columns:86px minmax(0,1fr)}
+    .rpk span{width:62px}
+  }

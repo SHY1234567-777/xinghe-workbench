@@ -1,0 +1,229 @@
+/* ============================================================
+ * Cici 老师工作台 · 数据层
+ * V0.1 / 2026-10-24
+ *
+ * 三条硬规则（需求文档第 4 章，算错整个产品就废）：
+ *   1. effective_count 开班时锁定，之后只读。
+ *      退款 / 延期 / 转班 都不减分母；只有「市场连报」标记为是的人要剔除。
+ *      （2026-11-27 起市场连报是独立标记，不再是阶段）
+ *   2. 已升学人数按 revenue_class_id（业绩归属班）统计，不是按 class_id。
+ *      延期学生在下一个班升学，业绩仍算原班。
+ *   3. status_logs 是追加表，不更新、不删除。
+ *
+ * 所有对外方法都返回 Promise —— 现在是本地 localStorage 实现，
+ * 将来接云端只替换这一层的实现，界面代码里的 await 一行都不用动。
+ * ============================================================ */
+
+(function (global) {
+  'use strict';
+
+  var STORAGE_KEY = 'cici_workbench_v0';
+  var SCHEMA_VERSION = 1;
+
+  /* 班级规划预置事项（2026-11-27）。只放三个咨询期，其余事项由老师自己加。
+   * kind: consult=跨天区间 / todo=单日。加新事项不用改这里。 */
+  var CLASS_PLAN_PRESETS = [
+    { name: '一咨', kind: 'consult' },
+    { name: '二咨', kind: 'consult' },
+    { name: '三咨', kind: 'consult' }
+  ];
+
+  /* ================= 状态模型 v2（2026-11-27） =================
+   * 一个「主阶段」（互斥，8 个取值）+ 两个「独立标记」（市场连报 / 创客）。
+   * 标记可以跟任意阶段同时存在；阶段之间互斥，同一时间只能有一个。
+   *
+   * 刻意沿用老 12 态的 id，不重新编号 —— 历史日志、云端数据、手机 App
+   * 都不用改，改的只是「这个 id 叫什么 / 算不算已报名 / 什么颜色」：
+   *   9 父母不知情 → 一咨·父母不知道      8 父母知情  → 一咨·父母知道
+   *   4 同意       → 二咨·父母支持        6 不同意    → 二咨·父母不支持
+   *   3 单报       → 三咨·单报            2 连报      → 三咨·连报
+   *   11 退款 / 12 延期 原样保留
+   *   1 市场连报 → 拆成「标记 market_joint=true + 阶段 9」
+   *   5 后续沟通 / 10 无意愿 → 并进 6（二咨·父母不支持）
+   *   7 首次沟通 → 并进 8（一咨·父母知道）
+   *
+   * 数组顺序 = 漏斗顺序，也是名单排序依据（不能按 id 大小排）。 */
+  var STATUSES = [
+    { id: 9,  key: 'c1_unaware',  name: '一咨·父母不知道', short: '父母不知道', group: '一咨', order: 1, enrolled: false, urgent: true  },
+    { id: 8,  key: 'c1_aware',    name: '一咨·父母知道',   short: '父母知道',   group: '一咨', order: 2, enrolled: false, urgent: false },
+    { id: 6,  key: 'c2_oppose',   name: '二咨·父母不支持', short: '父母不支持', group: '二咨', order: 3, enrolled: false, urgent: true  },
+    { id: 4,  key: 'c2_support',  name: '二咨·父母支持',   short: '父母支持',   group: '二咨', order: 4, enrolled: false, urgent: false },
+    { id: 3,  key: 'c3_single',   name: '三咨·单报',       short: '单报',       group: '三咨', order: 5, enrolled: true,  urgent: false },
+    { id: 2,  key: 'c3_joint',    name: '三咨·连报',       short: '连报',       group: '三咨', order: 6, enrolled: true,  urgent: false },
+    { id: 11, key: 'sp_refund',   name: '退款',            short: '退款',       group: '特殊', order: 7, enrolled: false, urgent: false },
+    { id: 12, key: 'sp_postpone', name: '延期',            short: '延期',       group: '特殊', order: 8, enrolled: false, urgent: false }
+  ];
+
+  var STATUS_BY_ID = {};
+  STATUSES.forEach(function (s) { STATUS_BY_ID[s.id] = s; });
+
+  /* 这四个老 id 不再作为可选阶段，但历史日志里还有，读的时候归到对应阶段 */
+  var LEGACY_STAGE = { 1: 9, 5: 6, 7: 8, 10: 6 };
+  Object.keys(LEGACY_STAGE).forEach(function (k) {
+    STATUS_BY_ID[k] = STATUS_BY_ID[LEGACY_STAGE[k]];
+  });
+
+  function stageIdOf(id) {
+    id = +id;
+    return LEGACY_STAGE[id] || id;
+  }
+  function stageOf(id) {
+    return STATUS_BY_ID[stageIdOf(id)] || STATUS_BY_ID[9];
+  }
+  function isStageId(id) {
+    id = +id;
+    for (var i = 0; i < STATUSES.length; i++) if (STATUSES[i].id === id) return true;
+    return false;
+  }
+
+  /* 三个独立标记。key 同时也是 status_logs.dim 的取值。
+   * group 指定它出现在哪个阶段组（二咨专属的「确认成长」），不填就是通用标记。
+   * 三个标记都跟主阶段正交，互不互斥。 */
+  var FLAGS = [
+    { key: 'market_joint', name: '市场连报', short: '市场', hint: '市场部成交时已连报，留在名单里但不进有效人数' },
+    { key: 'maker',        name: '创客',     short: '创客', hint: '创客学员，纯标签，不影响任何统计口径' },
+    { key: 'growth_confirmed', name: '确认成长', short: '确认成长', group: '二咨',
+      hint: '二咨阶段确认了孩子的成长；纯标签，可与父母支持 / 父母不支持同时存在，不影响任何统计' }
+  ];
+
+  /* 结课去向（2026-11-28）：星一结课后，学员去了星二还是星三、在哪个老师手上。
+   * 只在已结课的班里显示，平级挂在学生主表（跟 market_joint / maker 一样），
+   * 但刻意不进 FLAGS —— 它不是通用标记，不进 flagsOf、不参与阶段回放、不影响任何统计。
+   *   new2_status: 'none' 未开班（库存） / 'started' 已开班；缺失或脏值一律当 'none'
+   *   new2_star:   '星二' | '星三'
+   *   new2_teacher: 该老师姓名（自由文本，最多 12 字） */
+  var NEW2_STARS = ['星二', '星三'];
+
+  /* 校区候选项。这里只是给设置页下拉用的建议值，老师可以手填别的。
+   * 交接时的老师列表按共享目录里的校区筛，不依赖这份常量。 */
+  var CAMPUSES = ['武汉校区', '观时行'];
+
+  function new2Of(s) {
+    var status = (s && s.new2_status === 'started') ? 'started' : 'none';
+    var star = (status === 'started' && s && (s.new2_star === '星二' || s.new2_star === '星三')) ? s.new2_star : '';
+    return { status: status, star: star, teacher: String((s && s.new2_teacher) || '').trim().slice(0, 12) };
+  }
+
+  /* 标签文案：「未开班」/「星二·张老师」/「星三·张老师」 */
+  function new2Label(status, star, teacher) {
+    if (status !== 'started') return '未开班';
+    var t = String(teacher || '').trim();
+    return (star || '已开班') + (t ? '·' + t : '');
+  }
+
+  /* 阶段按组呈现：改状态面板、分布条都按这四组排 */
+  var STAGE_GROUPS = [
+    { key: 'c1', name: '一咨' },
+    { key: 'c2', name: '二咨' },
+    { key: 'c3', name: '三咨' },
+    { key: 'sp', name: '特殊' }
+  ];
+
+  /* ================= 日期工具 ================= */
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function parseYMD(s) {
+    var p = s.split('-');
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
+  function addDays(s, n) {
+    var d = new Date(parseYMD(s) + n * 86400000);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  function diffDays(from, to) {
+    if (!from) return 0;
+    return Math.max(0, Math.round((parseYMD(to) - parseYMD(from)) / 86400000));
+  }
+  /* 0=周日 … 6=周六 */
+  function weekday(s) { return new Date(parseYMD(s)).getUTCDay(); }
+
+  /* 该日期所在自然周的周一 */
+  function weekStart(s) {
+    var w = weekday(s);
+    return addDays(s, -(w === 0 ? 6 : w - 1));
+  }
+
+  /* 从班名猜开班日期：「1011」「1011 班」「10.11」「10月11」都算 10 月 11 日。
+   * 「星二班」「周二晚班」这种没有可解析数字的返回 null，让老师自己选。
+   * 推出来的日期如果还没到（比如今年 12 月的班），退到去年 ——
+   * 开班日期是已经发生的事实，不是计划。 */
+  function guessOpenDate(name, today) {
+    var s = String(name || '').replace(/[\s\u3000]/g, '');
+    s = s.replace(/(班|期)$/, '');
+    if (!s) return null;
+
+    var mo = 0, da = 0, m;
+    m = s.match(/^(\d{1,2})[.\-/月](\d{1,2})日?$/);
+    if (m) { mo = +m[1]; da = +m[2]; }
+    else if ((m = s.match(/^(\d{4})$/))) { mo = +m[1].slice(0, 2); da = +m[1].slice(2); }
+    else if ((m = s.match(/^(\d{3})$/))) { mo = +m[1].slice(0, 1); da = +m[1].slice(1); }
+    else return null;
+
+    if (!(mo >= 1 && mo <= 12) || !(da >= 1 && da <= 31)) return null;
+    var t = today || todayStr();
+    var y = +t.slice(0, 4);
+    var dYmd = function (yy) { return yy + '-' + pad(mo) + '-' + pad(da); };
+    var cand = dYmd(y);
+    /* 2 月 30 这种不存在的日期直接否掉 */
+    if (cand.slice(5) !== pad(mo) + '-' + pad(da)) return null;
+    var probe = new Date(parseYMD(cand));
+    if (probe.getUTCMonth() + 1 !== mo) return null;
+    if (cand > t) cand = dYmd(y - 1);
+    return cand;
+  }
+
+  /* 这个班每天都要打卡（接龙表连周六都有），所以不再区分工作日。 */
+  function isWeekend(s) {
+    var w = weekday(s);
+    return w === 0 || w === 6;
+  }
+
+  /* 兼容旧调用：现在每天都算作业日 */
+  function isWorkday(s) {
+    return true;
+  }
+
+  /* 往前找最近一个作业日（含当天） */
+  function lastWorkday(s) {
+    var d = s;
+    for (var i = 0; i < 7; i++) {
+      if (isWorkday(d)) return d;
+      d = addDays(d, -1);
+    }
+    return s;
+  }
+
+  function monthEnd(ym) {
+    var p = ym.split('-');
+    var y = +p[0], m = +p[1];
+    var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return y + '-' + pad(m) + '-' + pad(last);
+  }
+  function mmdd(s) { return s ? s.slice(5).replace('-', '/') : ''; }
+
+  /* ================= 种子数据 ================= */
+  var CN_NAMES = [
+    '王梓萱','李子航','张欣怡','刘嘉豪','陈思远','杨雨桐','赵一鸣','黄若昕','周子墨','吴诗涵',
+    '徐嘉宁','孙浩宇','马晨曦','朱可欣','胡文博','郭雨欣','何俊熙','示例同学','林晓彤','罗天佑',
+    '郑安然','梁思琪','谢子睿','宋佳怡','唐雨泽','许欣恬','邓晨阳','冯若溪','王梓涵','李昊天',
+    '张雨萌','刘思言','陈嘉慧','杨子轩','赵欣悦','黄浩宇','周诗雨','吴梓晴','徐嘉伟','孙雨欣',
+    '马思远','朱欣妍','胡佳琪','郭子豪','何雨薇','高子墨','林嘉欣','罗子涵','郑雨萱','梁浩轩',
+    '谢欣怡','宋子琪','唐嘉宁','许子豪','邓雨欣','冯子航','王浩宇','李欣妍','张子萱','刘嘉琪',
+    '陈雨萱','杨欣妍','赵子豪','黄嘉欣','周子航','吴欣怡','徐子琪','孙嘉豪','马雨萱','朱子墨',
+    '胡欣妍','郭子航','何嘉琪','高子萱','林浩宇','罗欣怡','郑子琪','梁嘉宁','谢子豪','宋雨欣'
+  ];
+
+  var EN_NAMES = [
+    'Ivy','Jimmy','Echo','Jason','Yuki','Kevin','Sherry','Tony','Lily','Eric',
+    'Cathy','Leo','Nina','Sam','Fiona','Hank','Iris','Judy','Kurt','Lucy',
+    'Mike','Nancy','Oscar','Penny','Ryan','Sunny','Tina','Victor','Wendy','Zack',
+    'Amber','Bruce','Cindy','Derek','Eva','Frank','Grace','Helen','Ivan','Jack',
+    'Kelly','Linda','Mark','Owen','Peter','Queenie','Robin','Stella','Tommy','Uma',
+    'Vicky','Wilson','Xenia','Yolanda','Zora','Allen','Bella','Chris','Daisy','Ethan',
+    'Flora','Gavin','Holly','Isaac','Jenny','Ken','Laura','Mason','Nathan','Olivia',
+    'Paul','Rachel','Simon','Tracy','Vincent','William','Yvonne','Zoe','Aaron','Betty'
+  ];
+

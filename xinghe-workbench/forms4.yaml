@@ -1,0 +1,40 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary [ref=e3]:
+      - generic "点一下改老师姓名" [ref=e4] [cursor=pointer]: 星禾教师工作台
+      - generic [ref=e7]: 升学期工作台
+      - navigation [ref=e8]:
+        - link "今天" [ref=e9] [cursor=pointer]:
+          - /url: "#/"
+        - link "教学" [ref=e13] [cursor=pointer]:
+          - /url: "#/teach"
+        - link "学生" [ref=e17] [cursor=pointer]:
+          - /url: "#/students"
+        - link "升学" [ref=e21] [cursor=pointer]:
+          - /url: "#/promo"
+        - link "问卷" [ref=e24] [cursor=pointer]:
+          - /url: "#/forms"
+        - link "作业" [ref=e28] [cursor=pointer]:
+          - /url: "#/homework"
+        - link "复盘" [ref=e32] [cursor=pointer]:
+          - /url: "#/report"
+        - link "提醒" [ref=e35] [cursor=pointer]:
+          - /url: "#/remindpush"
+      - generic [ref=e39]:
+        - button "搜索 Ctrl K" [ref=e40] [cursor=pointer]:
+          - text: 搜索
+          - generic [ref=e44]: Ctrl K
+        - button "设置与数据" [ref=e45] [cursor=pointer]
+        - generic [ref=e50]: 未登录
+    - main [ref=e54]:
+      - link "← 首页" [ref=e56] [cursor=pointer]:
+        - /url: "#/"
+      - generic [ref=e57]:
+        - heading "问卷收集" [level=1] [ref=e58]
+        - generic [ref=e59]: 制作问卷发给学生，提交自动汇总到这里
+        - button "升学时间模板" [ref=e60] [cursor=pointer]
+        - button "新建空白问卷" [ref=e61] [cursor=pointer]
+      - generic [ref=e62]: 还没有问卷。「升学时间模板」一键生成学生空闲时间统计表（姓名、班级、可选时段、特殊情况），生成后可以改题、换班级，再发给学生。
+  - button "星 问小星" [ref=e63] [cursor=pointer]:
+    - generic [ref=e64]: 星
+    - generic [ref=e65]: 问小星
