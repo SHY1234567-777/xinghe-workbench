@@ -1,0 +1,150 @@
+# 星禾教师工作台 · 生产编排（只拉镜像，不构建）
+#
+# 与仓库根的 docker-compose.yml 的唯一区别：
+#   1. 没有 build:，全部用 image:，服务器上不跑构建
+#   2. web 只绑 127.0.0.1:18080，不占 80/443（80/443 归宿主 nginx 与天关）
+#
+# 用法（服务器上）：
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d
+#
+# 镜像由本地 docker compose build 构建后 docker save/scp/docker load 导入。
+
+name: xinghe-workbench
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "no"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 5
+    <<: *restart
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: xinghe
+      POSTGRES_USER: xinghe
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?缺少 PG_PASSWORD}
+    volumes:
+      - pg-data:/var/lib/postgresql      # 注意：不是 /var/lib/postgresql/data
+    shm_size: 128mb
+    mem_limit: 1g                        # 硬上限：服务器实测 3.4GiB，别让 PG 超物理内存 1/3
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U xinghe -d xinghe"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=30
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - min_wal_size=256MB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - idle_in_transaction_session_timeout=60s
+      - -c
+      - statement_timeout=30s
+    # 故意不写 ports：外网碰不到 5432
+    <<: *restart
+
+  gateway:
+    image: xinghe-workbench-gateway:latest
+    environment:
+      TIANGUAN_ISSUER: ${TIANGUAN_ISSUER:?缺少 TIANGUAN_ISSUER}
+      TIANGUAN_CLIENT_ID: ${TIANGUAN_CLIENT_ID:?缺少 TIANGUAN_CLIENT_ID}
+      TIANGUAN_CLIENT_SECRET: ${TIANGUAN_CLIENT_SECRET:?缺少 TIANGUAN_CLIENT_SECRET}
+      TIANGUAN_SYSTEM_CODE: ${TIANGUAN_SYSTEM_CODE:-${TIANGUAN_CLIENT_ID}}
+      TIANGUAN_REDIRECT_URI: ${TIANGUAN_REDIRECT_URI:?缺少 TIANGUAN_REDIRECT_URI}
+      TIANGUAN_POST_LOGOUT_REDIRECT_URI: ${TIANGUAN_POST_LOGOUT_REDIRECT_URI:-}
+      TIANGUAN_CORE_API: ${TIANGUAN_CORE_API:-}
+      TIANGUAN_SESSION_STORE: redis://redis:6379/0
+      TIANGUAN_OUTAGE_GRACE: ${TIANGUAN_OUTAGE_GRACE:-1800}
+      GATEWAY_DB: /app/data/gateway.db
+      DATABASE_URL: ${DATABASE_URL:-}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-5}
+      BIZ_API: http://api:5174
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?缺少 INTERNAL_TOKEN}
+      GATEWAY_BOOTSTRAP_FIRST_ADMIN: ${GATEWAY_BOOTSTRAP_FIRST_ADMIN:-1}
+      GATEWAY_ADMIN_SUBS: ${GATEWAY_ADMIN_SUBS:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?缺少 PUBLIC_BASE_URL}
+      XINGSHI_ENABLED: ${XINGSHI_ENABLED:-1}
+      XINGSHI_VERSION: ${XINGSHI_VERSION:-1.0.0}
+      XINGSHI_ALLOW_HTTP: ${XINGSHI_ALLOW_HTTP:-0}
+    volumes:
+      - gateway-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    <<: *restart
+
+  api:
+    image: xinghe-workbench-api:latest
+    environment:
+      GATEWAY_MODE: "1"
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?缺少 INTERNAL_TOKEN}
+      ASR_SECRET_ID: ${ASR_SECRET_ID:-}
+      ASR_SECRET_KEY: ${ASR_SECRET_KEY:-}
+      ASR_TOKEN: ${ASR_TOKEN:-}
+      ASR_REGION: ${ASR_REGION:-ap-shanghai}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      CICI_CLAWBOT_BASE: ${CICI_CLAWBOT_BASE:-}
+      CICI_CLAWBOT_TOKEN: ${CICI_CLAWBOT_TOKEN:-}
+      # 微信对话入站：clawbot 服务转发老师消息时用这个口令
+      WECHAT_INBOUND_TOKEN: ${WECHAT_INBOUND_TOKEN:-}
+      CICI_ALLOWED_ORIGINS: ${PUBLIC_BASE_URL}
+      # 容器化部署：关掉两个面向旧 WorkBuddy 托管环境的遗留行为
+      #   CICI_KEEPAUTH=0   不再每 3 分钟向旧平台发认证保温请求
+      #   CICI_PAGE_SYNC=0  不再用外部站点覆盖镜像里的 index.html
+      CICI_KEEPAUTH: ${CICI_KEEPAUTH:-0}
+      CICI_PAGE_SYNC: ${CICI_PAGE_SYNC:-0}
+      # 提醒 / 微信对话取数：容器内不能写 127.0.0.1，走网关服务名
+      REMIND_DATA_API: http://gateway:8000/internal/workbench
+      REMIND_TICK_TOKEN: ${REMIND_TICK_TOKEN:-}
+      REMIND_APP_URL: ${PUBLIC_BASE_URL:-}
+      REMIND_DATA_DIR: /app/data
+    volumes:
+      - api-data:/app/data
+    <<: *restart
+
+  web:
+    image: xinghe-workbench-web:latest
+    ports:
+      # 只绑本地回环：外网入口一律经宿主 nginx（HTTPS 在宿主终止）
+      - "127.0.0.1:${WEB_PORT:-18080}:80"
+    depends_on:
+      - gateway
+    <<: *restart
+
+volumes:
+  redis-data:
+  gateway-data:
+  api-data:
+  pg-data:

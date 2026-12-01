@@ -26,7 +26,10 @@ import traceback
 
 # 只读工具：任何异常都不该让 Node 侧拿到半截输出
 def out(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False))
+    # Windows 控制台默认 GBK，群名/消息里的 emoji 用 ensure_ascii=False 直接写会抛
+    # UnicodeEncodeError，导致整次读取失败。改成 ASCII 转义输出，Node 侧 JSON.parse
+    # 会自动还原成中文和 emoji，功能完全不受影响。
+    sys.stdout.write(json.dumps(obj, ensure_ascii=True))
     sys.stdout.write("\n")
     sys.stdout.flush()
 

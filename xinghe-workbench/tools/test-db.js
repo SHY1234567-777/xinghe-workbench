@@ -550,7 +550,9 @@ const TODAY = (() => {
     const { D, stu } = await mkStu();
     const c = await D.createClass({ level: 'star1', name: '测试班B', openDate: '2026-01-01' });
     const clsId = c.class.id;
-    const week0 = D.weekStart(D.today());
+    /* 用上一周：getHomeworkWeek 会跳过「今天以后」的日期，
+     * 原来取本周一，碰上当天就是周一（d2 = 明天）会让这个用例必挂。 */
+    const week0 = D.addDays(D.weekStart(D.today()), -7);
     const d1 = D.addDays(week0, 0), d2 = D.addDays(week0, 1);
     // 第 1 天正常录入 1 人未交，第 2 天标记无作业
     await D.saveHomeworkDay(clsId, d1, [stu.id]);

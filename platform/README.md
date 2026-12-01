@@ -4,6 +4,27 @@
 
 ---
 
+## 0. 部署环境（读之前必须先确认的事）
+
+**这套系统是自建 VPS + Docker Compose，不接任何云厂商托管服务。**
+
+| 组件 | 实际是什么 | 不要假设成 |
+|---|---|---|
+| 服务器 | 自有 VPS，部署目录 `~/xinghe-workbench`，编排文件 `docker-compose.prod.yml` | 腾讯云 / 阿里云 / AWS |
+| **天关** | **我方自建 IDaaS**（`idaas.xinghexingsui.com`，Keycloak Realm `group-prod`，system code `cici-work`），SDK 在 `vendor/tianguan` | 腾讯 / 阿里 / 任何第三方身份服务 |
+| 数据库 | 当前 SQLite（docker volume），规划迁到 **PostgreSQL 18 容器**，同栈部署 | 云数据库 RDS / Supabase / Neon |
+| 对象存储 | 规划自建 MinIO 或 VPS 本地卷 | 云 COS / OSS |
+| 对外入口 | nginx 容器，域名 `c6o9ex2w.singho-global.com`，**只有它开端口** | — |
+
+本项目说的「云端」= **那台 VPS**，不是云厂商托管平台。数据从老师本地电脑搬到 VPS 就算上云。
+
+任何方案如果引入 RDS、COS、托管 Redis、Serverless 之类的外部托管服务，方向就是错的，先回头看这一节。
+
+> PostgreSQL 18 的官方 Docker 镜像有一个致命变更：`PGDATA` 从 `/var/lib/postgresql/data` 改成了 `/var/lib/postgresql/18/docker`，`VOLUME` 声明改成了 `/var/lib/postgresql`。
+> **挂载点必须写 `pg-data:/var/lib/postgresql`**，照老教程挂 `/var/lib/postgresql/data` 会导致容器起不来，或者更糟——数据写进匿名卷，命名卷一直是空的，`docker compose down` 之后再 up 数据全丢且不报错。
+
+---
+
 ## 1. 为什么是这个结构
 
 天关的 SDK 只有 Python（FastAPI）和 Go 两版，官方明确要求「不要自己手写登录流程和凭证校验」。

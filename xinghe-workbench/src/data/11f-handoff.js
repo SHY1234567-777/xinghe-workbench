@@ -218,6 +218,11 @@
   var HO_T_CAMPUS = 'campus_options';
 
   async function hoIsAdmin() {
+    /* 新部署认后端 role：loadIdentity 把 /api/session 的 is_admin 写进 window.__TG_USER。
+     * 旧云端 admin_registry 只在拿不到身份时兜底（本地 edge 部署仍走这条）。 */
+    if (window.__TG_USER && typeof window.__TG_USER.is_admin === 'boolean') {
+      return !!window.__TG_USER.is_admin;
+    }
     var uid = await hoUid();
     if (!uid || !initCloud()) return false;
     var r = await cloud.database.from(HO_T_ADMIN)
@@ -241,7 +246,9 @@
       var n = String(x.name || '').trim();
       if (n && items.indexOf(n) < 0) items.push(n);
     });
-    if (!items.length && typeof CAMPUSES !== 'undefined' && CAMPUSES) items = CAMPUSES.slice();
+    /* 空就返回空。以前这里会退回内置常量 CAMPUSES，
+     * 结果管理员把候选删光后界面又冒出「武汉校区 / 观时行」，
+     * 看着像「删了没生效」（2026-11-30 修）。 */
     return { ok: true, items: items };
   }
 
@@ -249,9 +256,22 @@
     if (!await hoIsAdmin()) return { ok: false, error: '只有管理员老师能改校区列表' };
     var n = String(name || '').trim().slice(0, 40);
     if (!n) return { ok: false, error: '先写校区名' };
+    var at = new Date().toISOString();
+    /* 先看有没有同名的旧行（之前删过、或重复加过）。
+     * 有就直接改成 active 并复用那一条，避免每加一次就多一行脏数据。 */
+    var found = await cloud.database.from(HO_T_CAMPUS)
+      .select('id, name, active').eq('org_id', HO_ORG).eq('name', n);
+    if (found.error) return { ok: false, error: found.error.message || '没读到候选表' };
+    var exist = (found.data || [])[0];
+    if (exist && exist.id) {
+      var up = await cloud.database.from(HO_T_CAMPUS)
+        .update({ active: true, updated_at: at }).eq('id', exist.id);
+      if (up.error) return { ok: false, error: up.error.message || '没加上，重试一次' };
+      return { ok: true, name: n };
+    }
     var r = await cloud.database.from(HO_T_CAMPUS).upsert({
       org_id: HO_ORG, name: n, sort_order: Date.now() % 1000000,
-      active: true, updated_at: new Date().toISOString()
+      active: true, updated_at: at
     });
     if (r.error) return { ok: false, error: r.error.message || '没加上，重试一次' };
     return { ok: true, name: n };
@@ -265,5 +285,9 @@
       .update({ active: false, updated_at: new Date().toISOString() })
       .eq('org_id', HO_ORG).eq('name', n);
     if (r.error) return { ok: false, error: r.error.message || '没删掉，重试一次' };
+    /* 一行都没改到，说明表里根本没这条（或被权限挡住），必须报错而不是假装成功 */
+    if (Array.isArray(r.data) && !r.data.length) {
+      return { ok: false, error: '候选表里没有「' + n + '」，它没被真正删掉' };
+    }
     return { ok: true, name: n };
   }

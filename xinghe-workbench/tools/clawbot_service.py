@@ -43,6 +43,11 @@ PORT = int(os.environ.get("CLAWBOT_PORT", "8890"))
 QUOTA = 10          # 一条 context_token 的可发条数
 QR_TTL = 75         # 二维码存活秒数, 到点换新
 
+# 老师发来的消息转发给工作台（对话读写数据）。
+# 为空时不转发：服务仍然只做原来的提醒绑定，行为完全不变。
+INBOUND_URL = os.environ.get("CLAWBOT_INBOUND_URL", "")
+INBOUND_TOKEN = os.environ.get("WECHAT_INBOUND_TOKEN", "")
+
 _lock = threading.RLock()
 
 
@@ -127,6 +132,51 @@ def extract_text(msg):
         if item.get("type") == 1 and item.get("text_item"):
             parts.append(str(item["text_item"].get("text") or ""))
     return "".join(parts)
+
+
+# ---------------------------------------------------------------- 转发给工作台
+
+def _msg_id(msg, sender):
+    """稳定消息编号，给工作台去重用。
+
+    微信侧字段名不固定，按可靠性依次退：message_id > msg_id > client_id >
+    「发送者 + 时间」。最后一种在极端情况下会撞车，但比重复投递好。
+    """
+    for k in ("message_id", "msg_id", "client_id", "msgid"):
+        v = msg.get(k)
+        if v:
+            return str(v)
+    return "%s:%s" % (sender, msg.get("create_time") or msg.get("createTime") or "")
+
+
+def forward_inbound(tid, text, msg):
+    """把老师的消息丢给工作台。失败只记日志，绝不影响长轮询。"""
+    if not INBOUND_URL:
+        return
+
+    def run():
+        payload = {
+            "teacherId": tid,
+            "text": text,
+            "messageId": _msg_id(msg, msg.get("from_user_id") or ""),
+        }
+        try:
+            req = urllib.request.Request(
+                INBOUND_URL,
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-inbound-token": INBOUND_TOKEN,
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                resp.read(2048)
+            log("[%s] 已转发消息 %r" % (tid, text[:20]))
+        except Exception as e:
+            log("[%s] 转发失败 %s" % (tid, str(e)[:160]))
+
+    threading.Thread(target=run, name="fwd-" + tid, daemon=True).start()
 
 
 # ---------------------------------------------------------------- 每老师一个工作线程
@@ -276,6 +326,9 @@ class TeacherWorker(threading.Thread):
                         lastError="",
                     )
                     log("[%s] 收到老师消息 %r, context 已刷新, 额度重置 %d" % (self.tid, text[:20], QUOTA))
+                    # 刷新完额度再转发：工作台回消息时用的就是刚更新的 context_token。
+                    if text.strip():
+                        forward_inbound(self.tid, text.strip(), msg)
 
 
 class Manager:

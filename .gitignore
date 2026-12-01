@@ -71,4 +71,17 @@ desktop.ini
 
 # ---------- 8. 含学生真实姓名的文件：只在本地 ----------
 星禾教师工作台_*班*清单_*.md
+星禾教师工作台_*导入文件_*.json
 .workbuddy/memory/
+
+# 生产部署密钥，绝不提交
+deploy/.env.production
+*.env.production
+
+# 本地构建产物
+deploy/.deploy-build/
+.deploy-build/
+.build-agent/
+
+# WorkBuddy 项目数据目录（memory/backups/tmp/archive 只在本地）
+.workbuddy/

@@ -553,15 +553,21 @@
            '</div>';
     }
 
-    /* 存储状态：数据在哪、上次什么时候存的 */
+    /* 存储状态：数据在哪、上次什么时候存的。
+     * 切 PG 后数据主存在云端（已登录时），本机浏览器只是缓存。
+     * 未登录时才退化成「只存在本机」。 */
     var bk = S.bkStatus || { hasData: false, lastAt: null, days: null, count: 0, remindDays: 7 };
     var hl = S.health || { ok: true, error: '' };
     var bkWord = !bk.lastAt ? '还没备份过'
                : (bk.days === 0 ? '今天刚备份过' : bk.days + ' 天前备份过');
     h += '<div class="dstate' + (hl.ok ? '' : ' bad') + '">' +
-         '<b>' + (hl.ok ? '数据存在这台电脑的浏览器里' : '⚠ 现在存不住：' + esc(hl.error)) + '</b>' +
+         '<b>' + (hl.ok
+           ? (cs.signedIn ? '数据存在云端，已自动同步' : '未登录，数据只存在这台电脑的浏览器里')
+           : '⚠ 现在存不住：' + esc(hl.error)) + '</b>' +
          '<span>' + (hl.ok
-           ? ('上次备份：' + bkWord + ' · 一共导出过 ' + bk.count + ' 份')
+           ? (cs.signedIn
+               ? '换设备登录同一个账号，数据自动回来 · 上次备份：' + bkWord
+               : '登录后数据会存到云端，换设备不丢 · 上次备份：' + bkWord + ' · 一共导出过 ' + bk.count + ' 份')
            : '关掉无痕模式，或换 Edge / Chrome 打开这个页面') + '</span></div>';
 
     h += '<div class="data-act"><div class="dt"><b>老师姓名</b>' +
@@ -576,9 +582,10 @@
          '之后抓取时打开「AI 智能核对」，就会按你的模板自动对齐，不用再手动改。没存就还是用默认规则。</div>';
     h += renderTemplateCards();
 
-    /* 校区：候选从云端共享表读（管理员可增删），老师仍可手动输入别的校区。 */
+    /* 校区：候选从云端共享表读（管理员可增删），老师仍可手动输入别的校区。
+     * 不要退回内置常量：管理员删空之后常量会让删掉的校区「复活」。 */
     var campusNow = readCampus();
-    var campusOpts = (S.campusOptions && S.campusOptions.length) ? S.campusOptions : (DB.CAMPUSES || []);
+    var campusOpts = S.campusOptions || [];
     h += '<div class="data-act"><div class="dt"><b>校区</b>' +
          '<span>交接学生时按校区筛老师；这里只改你自己账号的校区</span></div>' +
          '<input class="dtext" data-campus="1" list="campusList" maxlength="40" ' +
@@ -640,7 +647,9 @@
     }
 
     h += '</div>';
-    h += '<div class="fb-foot"><span class="note">数据存在这台电脑的浏览器里</span><span class="sp"></span>' +
+    h += '<div class="fb-foot"><span class="note">' +
+         (S.cloudState && S.cloudState.signedIn ? '数据存在云端，已自动同步' : '未登录，数据只存在这台电脑的浏览器里') +
+         '</span><span class="sp"></span>' +
          '<button class="btn-ghost" data-closedata="1">关闭</button></div>';
     h += '</div></div>';
     root.innerHTML = h;
@@ -687,7 +696,7 @@
          '<input class="dtext" data-hocampus="1" list="hoCampusList" maxlength="40" ' +
          'placeholder="留空显示全部老师" value="' + esc(campus) + '">' +
          '<datalist id="hoCampusList">' +
-         ((S.campusOptions && S.campusOptions.length) ? S.campusOptions : (DB.CAMPUSES || [])).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') +
+         ((S.campusOptions || [])).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') +
          '</datalist></div></div>';
 
     h += '<div class="fld"><label>给哪位老师</label><div><select class="sel" data-hoteacher="1" style="width:100%">' +

@@ -12,16 +12,24 @@ WORKDIR /app
 
 # 依赖先装，改代码不用重装依赖
 COPY platform/gateway/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+# 国内网络直连 pypi.org 经常被 SSL 阻断（SSLError: UNEXPECTED_EOF），指定清华镜像源
+RUN pip install --no-cache-dir -r requirements.txt \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple \
+    --trusted-host pypi.tuna.tsinghua.edu.cn
 
 # SDK 从 vendor 装；星使的 pyproject 把天关钉在 0.10.x，我们用的是 0.14（同样支持委派验签），
 # 所以 --no-deps，由上面的 requirements.txt 统一管依赖版本。
 COPY platform/gateway/vendor ./vendor
 # redis 这个 extra 是多实例部署必需的：TIANGUAN_SESSION_STORE=redis:// 时要用它
 RUN pip install --no-cache-dir -e "./vendor/tianguan[fastapi,redis]" \
+      -i https://pypi.tuna.tsinghua.edu.cn/simple --trusted-host pypi.tuna.tsinghua.edu.cn \
  && pip install --no-cache-dir --no-deps -e ./vendor/xingshi-connector
 
 COPY platform/gateway/app ./app
+# 迁移脚本 + Alembic 骨架：阶段 B 切 PG 时要在容器里跑
+COPY platform/gateway/migrate_sqlite_to_pg.py ./migrate_sqlite_to_pg.py
+COPY platform/gateway/alembic.ini ./alembic.ini
+COPY platform/gateway/migrations ./migrations
 
 # 数据目录挂卷；非 root 运行
 RUN mkdir -p /app/data && useradd -r -u 10001 gateway && chown -R gateway:gateway /app

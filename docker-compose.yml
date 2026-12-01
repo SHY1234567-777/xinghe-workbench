@@ -81,9 +81,12 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
       CICI_CLAWBOT_BASE: ${CICI_CLAWBOT_BASE:-}
       CICI_CLAWBOT_TOKEN: ${CICI_CLAWBOT_TOKEN:-}
+      # 微信对话入站：clawbot 服务转发老师消息时用这个口令
+      WECHAT_INBOUND_TOKEN: ${WECHAT_INBOUND_TOKEN:-}
       # 新域名必须写进来源白名单，否则 /ai、/api/wechat 会被当成跨站拒掉
       CICI_ALLOWED_ORIGINS: ${PUBLIC_BASE_URL}
-      # 提醒推送
+      # 提醒推送 / 微信对话取数：容器里不能用 127.0.0.1，要走网关的服务名
+      REMIND_DATA_API: http://gateway:8000/internal/workbench
       REMIND_TICK_TOKEN: ${REMIND_TICK_TOKEN:-}
       REMIND_APP_URL: ${PUBLIC_BASE_URL:-}
       REMIND_DATA_DIR: /app/data
