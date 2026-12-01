@@ -27,6 +27,7 @@ log = logging.getLogger("gateway.data")
 
 class PayloadBody(BaseModel):
     payload: dict
+    expected_updated_at: str = ""
 
 
 class DbBody(BaseModel):
@@ -53,9 +54,29 @@ def build_router(require_user) -> APIRouter:
         }
 
     @router.put("/data")
-    async def put_data(body: PayloadBody, principal: Principal = Depends(require_user)) -> dict:
+    async def put_data(body: PayloadBody, principal: Principal = Depends(require_user)):
+        """整份覆盖保存，带版本校验。
+
+        前端读到数据后带着 updated_at 写回；版本对不上（别人先改了）返回 409 + conflict，
+        前端应重取数据后合并再提交。旧前端不带 expected_updated_at 时降级为无条件覆盖，
+        保证向后兼容（但会丢掉乐观锁保护，前端应尽快升级带上版本号）。
+        """
         try:
-            at = store.put_workbench(principal.subject, body.payload, principal.name)
+            if body.expected_updated_at:
+                at = store.put_workbench_if_match(
+                    principal.subject, body.payload, body.expected_updated_at, principal.name
+                )
+                if at is None:
+                    return JSONResponse(
+                        {
+                            "ok": False,
+                            "conflict": True,
+                            "error": "数据已被其他设备更新，请刷新后重试",
+                        },
+                        status_code=409,
+                    )
+            else:
+                at = store.put_workbench(principal.subject, body.payload, principal.name)
         except ValueError as exc:
             return {"ok": False, "error": str(exc)}
         return {"ok": True, "updated_at": at}
@@ -89,6 +110,14 @@ def build_router(require_user) -> APIRouter:
         }
 
     return router
+
+
+class InternalWriteBody(BaseModel):
+    """业务服务替老师保存数据。必须带版本号，防止和网页同时写互相覆盖。"""
+
+    payload: dict
+    expected_updated_at: str = ""
+    owner_name: str = ""
 
 
 def build_internal_router() -> APIRouter:
@@ -125,6 +154,70 @@ def build_internal_router() -> APIRouter:
             "updated_at": row["updated_at"],
             "payload": json.loads(row["payload"]),
         })
+
+    @router.put("/workbench")
+    async def internal_workbench_put(
+        request: Request, body: InternalWriteBody, sub: str = ""
+    ) -> JSONResponse:
+        """微信通道写入。必须指定 sub，且版本号对得上才写。
+
+        版本冲突返回 409 + conflict=True，调用方重取数据再试一次即可。
+        """
+        if not check(request.headers.get("x-internal-token")):
+            return JSONResponse({"ok": False, "error": "FORBIDDEN"}, status_code=403)
+        if not sub:
+            return JSONResponse({"ok": False, "error": "缺少 sub"}, status_code=400)
+        try:
+            at = store.put_workbench_if_match(
+                sub, body.payload, body.expected_updated_at, body.owner_name or None
+            )
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=413)
+        if at is None:
+            return JSONResponse(
+                {"ok": False, "conflict": True, "error": "版本冲突，请重新读取后再写"},
+                status_code=409,
+            )
+        return JSONResponse({"ok": True, "updated_at": at})
+
+    @router.get("/config")
+    async def internal_config(request: Request) -> JSONResponse:
+        """业务服务读全局开关。目前只有「微信提醒是否启用」。"""
+        if not check(request.headers.get("x-internal-token")):
+            return JSONResponse({"ok": False, "error": "FORBIDDEN"}, status_code=403)
+        return JSONResponse({
+            "ok": True,
+            "reminder_enabled": store.get_config("wechat_reminder_enabled", "1") == "1",
+        })
+
+    @router.get("/resolve")
+    async def internal_resolve(request: Request, key: str = "") -> JSONResponse:
+        """按 deviceKey（工作台生成的 remindKey）反查天关编号。
+
+        微信通道收到的只有 deviceKey；老绑定迁移时没把 subject 带过来，
+        所以这里直接扫 workbench 里的 settings.remindKey 兜底，避免老师重扫码。
+        """
+        if not check(request.headers.get("x-internal-token")):
+            return JSONResponse({"ok": False, "error": "FORBIDDEN"}, status_code=403)
+        key = (key or "").strip()
+        if not key:
+            return JSONResponse({"ok": False, "error": "缺少 key"}, status_code=400)
+        # 应用层解析 remindKey，而不是用 json_extract：避免 SQLite/PG 两套 JSON 语法差异。
+        rows = db.connection().execute(
+            "SELECT owner_sub, payload FROM workbench"
+        ).fetchall()
+        matched = None
+        for row in rows:
+            try:
+                settings = json.loads(row["payload"]).get("settings") or {}
+                if settings.get("remindKey") == key:
+                    matched = row["owner_sub"]
+                    break
+            except (json.JSONDecodeError, TypeError):
+                continue
+        if matched is None:
+            return JSONResponse({"ok": False, "error": "NOT_FOUND"}, status_code=404)
+        return JSONResponse({"ok": True, "sub": matched})
 
     return router
 

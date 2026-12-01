@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from tianguan.fastapi import Principal
 
-from . import db
+from . import db, store
 from .config import SETTINGS
 
 
@@ -46,6 +46,10 @@ class BindBody(BaseModel):
 
 class RoleBody(BaseModel):
     role: str = Field(pattern="^(member|admin)$")
+
+
+class ReminderSwitchBody(BaseModel):
+    enabled: bool
 
 
 def build_router(auth, require_user) -> APIRouter:
@@ -135,8 +139,48 @@ def build_router(auth, require_user) -> APIRouter:
         db.log_audit("user.role", actor_sub=principal.subject, target_sub=subject, detail=body.role)
         return {"ok": True, "role": body.role}
 
+    @router.get("/admin/config/wechat-reminder")
+    async def get_wechat_reminder(principal: Principal = Depends(require_admin)) -> dict:
+        return {
+            "ok": True,
+            "enabled": store.get_config("wechat_reminder_enabled", "1") == "1",
+        }
+
+    @router.post("/admin/config/wechat-reminder")
+    async def set_wechat_reminder(
+        body: ReminderSwitchBody, principal: Principal = Depends(require_admin)
+    ) -> dict:
+        """一键关掉/打开全站微信提醒。
+
+        关掉后提醒任务照跑但直接退出，不取数、不发消息、不改老师记录；
+        老师端的绑定和设置原样保留，随时能重新打开。
+        """
+        store.set_config("wechat_reminder_enabled", "1" if body.enabled else "0")
+        db.log_audit(
+            "config.wechat_reminder",
+            actor_sub=principal.subject,
+            target_sub="",
+            detail="on" if body.enabled else "off",
+        )
+        return {"ok": True, "enabled": body.enabled}
+
     @router.get("/healthz")
     async def healthz() -> JSONResponse:
-        return JSONResponse({"ok": True, "users": db.count_users()})
+        """存活探针：进程活着就 200。不碰数据库，数据库挂了这里也照样 200，
+        给负载均衡判断「这个副本还能不能留」用。业务就绪看 /readyz。"""
+        return JSONResponse({"ok": True})
+
+    @router.get("/readyz")
+    async def readyz() -> JSONResponse:
+        """就绪探针：数据库连得上才算就绪。连不上返回 503，
+        负载均衡据此摘流量，避免把请求打到数据库挂了的副本上。"""
+        try:
+            db.connection().execute("SELECT 1")
+            return JSONResponse({"ok": True})
+        except Exception:
+            return JSONResponse(
+                {"ok": False, "error": "DATABASE_UNAVAILABLE"},
+                status_code=503,
+            )
 
     return router

@@ -50,6 +50,14 @@ class GatewaySettings:
 
     db_path: Path = field(default_factory=lambda: _path("GATEWAY_DB", "data/gateway.db"))
 
+    db_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", ""))
+    """数据库连接串。留空 = 用 SQLite（db_path）；填 postgresql://... = 用 PostgreSQL。
+    生产环境（docker compose）会注入 postgresql://xinghe:...@postgres:5432/xinghe。
+    本地开发不填，继续走 SQLite 单文件，零依赖。"""
+
+    db_pool_size: int = field(default_factory=lambda: _int("DB_POOL_SIZE", 10))
+    db_max_overflow: int = field(default_factory=lambda: _int("DB_MAX_OVERFLOW", 5))
+
     biz_api: str = field(default_factory=lambda: os.getenv("BIZ_API", "http://127.0.0.1:5174").rstrip("/"))
     """业务后端（现有 Node 服务）的地址。只允许本机或容器内网，不要对外暴露。"""
 
@@ -86,6 +94,7 @@ BIZ_PATHS: tuple[tuple[str, bool], ...] = (
     # (路径前缀, 是否需要登录)
     ("/api/remind/tick", False),   # 外部定时器唤醒：自己的 token 校验在业务后端里，不带浏览器会话
     ("/api/clawbot/qr", False),    # 绑定二维码：给 <img> 用，带的是服务端生成的随机 key
+    ("/api/wechat/inbound", False),  # 微信对话入站：服务器对服务器，靠 x-inbound-token 自校验，不能要求浏览器会话
     ("/asr", True),
     ("/asr/status", True),
     ("/analyze", True),

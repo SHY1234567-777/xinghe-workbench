@@ -12,7 +12,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -27,10 +30,35 @@ from .routes import LocalPermissionDenied, build_router
 from .users import LocalUsers
 from . import xingshi
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+
+class JsonFormatter(logging.Formatter):
+    """结构化日志：一行一个 JSON 对象，带 request_id，方便 nginx → gateway → Node 三层串起来。"""
+
+    def format(self, record: logging.LogRecord) -> str:
+        data = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(record.created))
+            + f".{int(record.msecs):03d}Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "msg": record.getMessage(),
+        }
+        req_id = getattr(record, "request_id", None)
+        if req_id:
+            data["request_id"] = req_id
+        if record.exc_info:
+            data["exc"] = self.formatException(record.exc_info)
+        return json.dumps(data, ensure_ascii=False)
+
+
+def _setup_logging() -> None:
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers = [handler]
+    root.setLevel(logging.INFO)
+
+
+_setup_logging()
 log = logging.getLogger("gateway")
 
 PROXY = BusinessProxy()
@@ -67,12 +95,45 @@ def create_app() -> FastAPI:
     app.include_router(data_api.build_internal_router())  # 业务服务内部取数，外网到不了  # 学生填问卷：匿名，只读开放中的问卷
     xingshi.install(app, auth)  # 星使只读连接器：/agent/v1/manifest、/agent/v1/releases/<版本>/invoke
 
+    @app.middleware("http")
+    async def request_id_middleware(request: Request, call_next):
+        """给每个请求生成 request_id，注入日志上下文，并写进响应头。
+
+        前端和 nginx 日志都能拿到同一个 id，跨层排查不用靠时间戳猜。
+        """
+        req_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+        request.state.request_id = req_id
+        start = time.perf_counter()
+        response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers["x-request-id"] = req_id
+        log.info(
+            "%s %s -> %d %.1fms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+            extra={"request_id": req_id},
+        )
+        return response
+
     @app.exception_handler(LocalPermissionDenied)
     async def _local_denied(request: Request, exc: LocalPermissionDenied) -> JSONResponse:
         return JSONResponse(
             {"error": "LOCAL_PERMISSION_DENIED", "message": exc.message},
             status_code=403,
             headers={"Cache-Control": "no-store"},
+        )
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        """统一兜底：任何没被具体处理器接住的异常，都输出同一种 JSON 结构，
+        而不是 FastAPI 默认的纯文本 500。前端只判断 error/message 两个字段。"""
+        req_id = getattr(request.state, "request_id", "")
+        log.exception("未处理异常 %s %s", request.method, request.url.path, extra={"request_id": req_id})
+        return JSONResponse(
+            {"error": "INTERNAL_ERROR", "message": "服务器开小差了，请稍后再试"},
+            status_code=500,
         )
 
     @app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
