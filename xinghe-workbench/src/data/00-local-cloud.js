@@ -19,6 +19,10 @@
    * 的死循环：内容没变就不发请求，否则每开一次页面都白写 340KB。 */
   var lastSynced = '';
 
+  /* 最近一次 GET 到的服务端版本号（updated_at）。PUT 时带上它做乐观锁：
+   * 服务端校验版本一致才写，不一致返回 409 + conflict，防止两台设备互相覆盖。 */
+  var lastRemoteAt = '';
+
   function request(method, url, body) {
     var opts = { method: method, credentials: 'same-origin', headers: {} };
     if (body !== undefined) {
@@ -74,6 +78,7 @@
           return request('GET', '/api/data').then(function (j) {
             if (!j.payload) return { data: null, error: null };
             lastSynced = stable(j.payload);
+            lastRemoteAt = j.updated_at || '';
             if (wantsPayload()) return { data: { payload: j.payload, updated_at: j.updated_at }, error: null };
             return { data: { id: 'me', updated_at: j.updated_at }, error: null };
           }).catch(function (e) { return { data: null, error: { message: e.message } }; });
@@ -84,8 +89,9 @@
         if (dump && dump === lastSynced) {
           return Promise.resolve({ data: [{ updated_at: new Date().toISOString() }], error: null });
         }
-        return request('PUT', '/api/data', { payload: body }).then(function (j) {
+        return request('PUT', '/api/data', { payload: body, expected_updated_at: lastRemoteAt }).then(function (j) {
           if (!j.ok) return { data: null, error: { message: j.error || '保存失败' } };
+          lastRemoteAt = j.updated_at || '';
           return { data: [{ updated_at: j.updated_at }], error: null };
         }).catch(function (e) { return { data: null, error: { message: e.message } }; });
       }

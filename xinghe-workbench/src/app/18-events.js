@@ -574,7 +574,14 @@
       return;
     }
 
-    /* 校区候选（管理员）：添加 / 移除，改完立刻刷新设置弹层 */
+    /* 校区候选（管理员）：添加 / 移除，改完立刻刷新设置弹层。
+     * 改完必须回读一次真表，不能凭接口没报错就提示成功：
+     * 之前删完回读又被内置常量兜底，于是「提示已移除，标签还在」。 */
+    async function reloadCampusOptions() {
+      var r = await DB.listCampusOptions();
+      if (r && r.ok) { S.campusOptions = r.items; return r.items; }
+      return null;
+    }
     var campusAdd = t.closest && t.closest('[data-campusadd]');
     if (campusAdd) {
       var newCampusEl = document.querySelector('[data-newcampus]');
@@ -582,8 +589,11 @@
       if (!newCampusName) { toast('先写校区名'); return; }
       var addRes = await DB.addCampusOption(newCampusName);
       if (!addRes.ok) { toast(addRes.error || '没加上'); return; }
-      var reloadAdd = await DB.listCampusOptions();
-      if (reloadAdd.ok) S.campusOptions = reloadAdd.items;
+      var afterAdd = await reloadCampusOptions();
+      if (afterAdd && afterAdd.indexOf(newCampusName) < 0) {
+        toast('没加上：「' + newCampusName + '」不在候选里，刷新页面再试');
+        return;
+      }
       toast('校区「' + newCampusName + '」已加入候选');
       renderAllModals();
       return;
@@ -593,8 +603,13 @@
       var delCampusName = campusDel.getAttribute('data-campusdel') || '';
       var delRes = await DB.removeCampusOption(delCampusName);
       if (!delRes.ok) { toast(delRes.error || '没移除'); return; }
-      var reloadDel = await DB.listCampusOptions();
-      if (reloadDel.ok) S.campusOptions = reloadDel.items;
+      var afterDel = await reloadCampusOptions();
+      if (!afterDel) { toast('已提交移除，但列表没刷新，刷新页面确认'); return; }
+      if (afterDel.indexOf(delCampusName) >= 0) {
+        toast('没移除成功：「' + delCampusName + '」还在候选里');
+        renderAllModals();
+        return;
+      }
       toast('已从候选移除「' + delCampusName + '」');
       renderAllModals();
       return;

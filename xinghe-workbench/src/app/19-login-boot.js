@@ -361,6 +361,21 @@
     location.assign(r.url);        /* 必须同标签页跳转，换标签会丢 PKCE 凭证 */
   }
 
+  /* 新部署（天关登录 + 容器 nginx 发静态文件）没有入口层注入 __TG_USER，
+   * 原来的身份只能靠服务端替换 HTML。这里改成页面自己问网关要一次。
+   * 拿到之后：提醒功能有 sub 可用，管理员判定认后端 role，不再查旧云表。 */
+  async function loadIdentity() {
+    try {
+      var r = await fetch('/api/session', { credentials: 'same-origin' });
+      if (!r.ok) return;                     /* 401 = 没登录，走登录页 */
+      var j = await r.json();
+      if (j && j.ok && j.user) {
+        window.__TG_USER = j.user;
+        S.isAdmin = !!j.user.is_admin;
+      }
+    } catch (e) { /* 拿不到就保持原样，不影响使用 */ }
+  }
+
   async function enterApp() {
     document.getElementById('view').innerHTML = '<div class="empty">正在读取云端数据…</div>';
     await DB.cloudBoot();
@@ -368,6 +383,7 @@
     S.cloudSignedIn = !!st0.signedIn;
     bindCloudState();
     if (!S.cloudSignedIn) { renderLogin(); return; }
+    await loadIdentity();
     route();
     scheduleRemindSync();
     scheduleHandoffSync();
@@ -387,7 +403,13 @@
     /* 校区候选和管理员标识：登录后就读一次，打开设置页不用等 */
     (async function () {
       try {
-        S.isAdmin = !!(await DB.isAdmin());
+        /* 管理员标识以后端 role 为准（loadIdentity 已写进 window.__TG_USER）；
+         * 只有拿不到身份时才回退到旧的云端 admin_registry 查表。 */
+        if (window.__TG_USER && typeof window.__TG_USER.is_admin === 'boolean') {
+          S.isAdmin = !!window.__TG_USER.is_admin;
+        } else {
+          S.isAdmin = !!(await DB.isAdmin());
+        }
         var cr = await DB.listCampusOptions();
         if (cr && cr.ok) S.campusOptions = cr.items;
         if (S.dataOpen && typeof renderAllModals === 'function') renderAllModals();
@@ -484,6 +506,7 @@
             bindCloudState();
             S.teacherName = await DB.getSetting('teacherName', '');
             applyTeacherName();
+            await loadIdentity();
             route();
             scheduleRemindSync();
     scheduleHandoffSync();
@@ -497,6 +520,8 @@
       }
       renderLogin(); return;
     }
+    /* 已登录直接进来的主路径：必须在这里拿身份，否则管理员判定又是旧逻辑 */
+    await loadIdentity();
     route();
     scheduleRemindSync();
     scheduleHandoffSync();

@@ -137,7 +137,7 @@
 
     if (!b.hasTpl) {
       h += '<div class="td-hintbox"><b>管理员还没发布' + esc(b.levelName) + '的待办清单</b><br>' +
-           '清单由 Cici 老师在「任务模板」里编辑并发布，发布后这里会自动出现。' +
+           '清单由管理员在「任务模板」里编辑并发布，发布后这里会自动出现。' +
            (adm.admin ? '<br><span class="mx-link" data-tdview="tpl">去编辑</span>' : '') +
            '</div>';
       view.innerHTML = h;
@@ -411,7 +411,7 @@
          '</div>';
 
     if (e.isSeed) {
-      h += '<div class="td-hintbox">这是一份<b>预置草稿</b>（按 Cici 老师的表格整理）。' +
+      h += '<div class="td-hintbox">这是一份<b>预置草稿</b>（由管理员整理）。' +
            '改完点下面的「保存草稿」→「发布」，老师那边才会出现。' +
            (level === 'star1' ? '' : '<br>星' + (level === 'star2' ? '2' : '3') + ' 是空的，可以点右上角「从星1 复制」当起点。') +
            '</div>';

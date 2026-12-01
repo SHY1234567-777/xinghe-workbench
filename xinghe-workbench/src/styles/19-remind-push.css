@@ -1,6 +1,22 @@
-  /* 微信提醒设置页（2026-11-24） */
-  .rp-status{padding:14px 16px;margin-bottom:14px;background:#FBF9F3;border-color:var(--line)}
-  .rp-status.on{background:var(--brand-soft);border-color:rgba(110,140,102,.35)}
+  /* 微信提醒设置页（2026-11-24，2026-11-30 重排：状态条 + 两栏） */
+  .rp-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;margin-bottom:16px}
+  .rp-hero-main{display:flex;align-items:center;gap:12px;flex:1;min-width:260px}
+  .rp-badge{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 11px;
+            border-radius:999px;font-size:12.5px;font-weight:600;
+            background:var(--brand-soft);color:var(--ink)}
+  .rp-badge.off{background:#EFEDE7;color:var(--ink-3)}
+  .rp-hero-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .rp-hero-txt b{font-size:15px;color:var(--ink)}
+  .rp-hero-txt span{font-size:13px;color:var(--ink-3);line-height:1.5}
+  .rp-warn{flex-basis:100%;margin-top:2px;padding:9px 12px;border-radius:8px;
+           font-size:13px;line-height:1.6;background:rgba(192,86,63,.07);color:var(--danger)}
+
+  .rp-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
+  .rp-card{padding:18px 20px}
+  .rp-card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+  .rp-card-h b{font-size:15.5px;color:var(--ink)}
+  .rp-card-h span{font-size:12.5px;color:var(--ink-3)}
+
   .rps-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
   .rps-h b{font-size:16px;color:var(--ink)}
   .rps-h span{font-size:13.5px;color:var(--ink-3)}
@@ -10,7 +26,6 @@
   .rpk .rp-err{color:var(--danger)}
   .rpk .rp-ok{color:var(--ok);font-weight:600}
 
-  .rp-form{padding:16px 16px 18px}
   .rp-form .fld{gap:12px}
   .rp-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--ink-2)}
   .rp-check{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);font-size:14px}
@@ -21,21 +36,26 @@
   .rp-out{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
           background:#FBF9F3;white-space:pre-wrap;font-size:13.5px;line-height:1.7;
           color:var(--ink-2);max-height:340px;overflow:auto}
-  .rp-note{margin:14px 2px 0;font-size:12.5px;line-height:1.75;color:var(--ink-3)}
+  .rp-note{margin:16px 2px 0;font-size:12.5px;line-height:1.75;color:var(--ink-3)}
 
   /* 微信绑定（ClawBot） */
-  .rp-bind{padding:14px 16px 16px;margin-bottom:14px;background:#FBF9F3;border-color:var(--line)}
+  .rp-bind{background:#FBF9F3;border-color:var(--line)}
   .rp-bind.on{background:var(--brand-soft);border-color:rgba(110,140,102,.35)}
   .rp-bind-tip{margin-top:8px;font-size:13px;line-height:1.7;color:var(--ink-3)}
   .rp-bind-tip b{color:var(--ink-2);font-weight:600}
-  .rp-qr-wrap{margin:14px 0 6px;display:flex;justify-content:center}
-  .rp-qr-wrap img{width:196px;height:196px;border-radius:10px;background:#fff;
+  .rp-bind-extra{margin-top:6px;color:var(--ink-2)}
+  .rp-qr-wrap{margin:16px 0 8px;display:flex;justify-content:center}
+  .rp-qr-wrap img{width:176px;height:176px;border-radius:10px;background:#fff;
                   border:1px solid var(--line);padding:6px;image-rendering:pixelated}
-  .rp-qr-st{margin-top:6px;font-size:13px;line-height:1.6;color:var(--ink-2);text-align:center}
+  .rp-qr-st{margin-top:4px;font-size:13px;line-height:1.6;color:var(--ink-2);text-align:center}
   .rp-err{color:var(--danger);font-size:13px;line-height:1.6}
 
+  @media (max-width:980px){
+    .rp-grid{grid-template-columns:1fr}
+  }
   @media (max-width:860px){
-    .rp-form{padding:14px}
+    .rp-card{padding:14px}
     .rp-form .fld{grid-template-columns:86px minmax(0,1fr)}
     .rpk span{width:62px}
+    .rp-hero{padding:14px}
   }

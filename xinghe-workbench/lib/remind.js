@@ -848,6 +848,87 @@ async function fetchLocalPayload(sub) {
   return body.payload;
 }
 
+/* ---------------- 微信对话通道：取数 / 落盘 / 回复 ---------------- */
+
+/* 网关的全局开关（管理员可一键关掉微信提醒）。
+ * 读不到时按「开着」处理：接口挂了不该把老师原有的提醒悄悄停掉。 */
+const CONFIG_API = process.env.REMIND_CONFIG_API ||
+  DATA_API.replace(/\/workbench$/, '/config');
+let switchCache = { at: 0, enabled: true };
+
+async function reminderEnabled() {
+  if (Date.now() - switchCache.at < 60000) return switchCache.enabled;
+  try {
+    const res = await fetch(CONFIG_API, { headers: { 'x-internal-token': DATA_TOKEN } });
+    const body = await res.json();
+    const enabled = !(body && body.reminder_enabled === false);
+    switchCache = { at: Date.now(), enabled: enabled };
+    return enabled;
+  } catch (e) {
+    return switchCache.enabled;
+  }
+}
+
+/* 取一份最新的数据和它的版本号。
+ * 写回时要带上这个版本号，防止老师在网页上同时改的时候互相覆盖。 */
+async function fetchWorkbench(sub) {
+  const url = DATA_API + (sub ? ('?sub=' + encodeURIComponent(sub)) : '');
+  const res = await fetch(url, { headers: { 'x-internal-token': DATA_TOKEN } });
+  const body = await res.json().catch(function () { return {}; });
+  if (!res.ok || !body.ok || !body.payload) {
+    throw new Error(body.error || ('本地数据接口 ' + res.status));
+  }
+  return { payload: body.payload, updatedAt: body.updated_at || '', sub: body.sub || sub || '' };
+}
+
+async function putWorkbench(sub, payload, expectedUpdatedAt) {
+  const url = DATA_API + '?sub=' + encodeURIComponent(sub || '');
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'x-internal-token': DATA_TOKEN },
+    body: JSON.stringify({ payload: payload, expected_updated_at: expectedUpdatedAt || '' })
+  });
+  const body = await res.json().catch(function () { return {}; });
+  if (res.status === 409 || (body && body.conflict)) return { ok: false, conflict: true };
+  if (!res.ok || !body.ok) throw new Error(body.error || ('保存失败 ' + res.status));
+  return { ok: true, updatedAt: body.updated_at || '' };
+}
+
+/* 回复老师。不带「回复 1」尾巴 —— 那是提醒专属的。 */
+async function sendRaw(tid, text) {
+  if (!CLAWBOT.base || !CLAWBOT.token) throw new Error('这台服务器还没配置 ClawBot 通道');
+  return await clawBot(tid, String(text || ''));
+}
+
+function teacherRecord(tid) {
+  return state.teachers[String(tid || '')] || null;
+}
+
+/* 老绑定没带 subject 时的兜底：拿 deviceKey 反查天关编号。
+ * 命中后顺手写回 remind.json，后面就不用每次都查。 */
+const RESOLVE_API = process.env.REMIND_RESOLVE_API ||
+  DATA_API.replace(/\/workbench$/, '/resolve');
+
+async function resolveSubjectByKey(tid) {
+  const key = String(tid || '').trim();
+  if (!key) return '';
+  try {
+    const res = await fetch(RESOLVE_API + '?key=' + encodeURIComponent(key), {
+      headers: { 'x-internal-token': DATA_TOKEN }
+    });
+    const body = await res.json().catch(function () { return {}; });
+    if (!res.ok || !body.ok || !body.sub) return '';
+    const rec = state.teachers[key];
+    if (rec && !rec.subject) {
+      rec.subject = String(body.sub).slice(0, 64);
+      save();
+    }
+    return String(body.sub);
+  } catch (e) {
+    return '';
+  }
+}
+
 async function loadPayload(rec, forceFresh) {
   let payload = null;
   let source = 'snapshot';
@@ -1098,6 +1179,9 @@ async function handle(action, body) {
       state.teachers[key] = r0;
     }
     r0.clawbotId = cid;
+    /* 微信通道靠天关编号定位这个人的数据。
+     * 提醒关掉以后老师不会再走 register，所以绑定这一步就必须记住 subject。 */
+    if (body.subject) r0.subject = String(body.subject).slice(0, 64);
     r0.lastError = '';
     save();
     log('绑定微信：' + key.slice(0, 6) + '…');
@@ -1292,6 +1376,11 @@ async function runDue(force) {
   let pre = 0;
   let wrap = 0;
   try {
+    /* 管理员全局关闭后，这里直接退出：不取数、不发消息、不改任何老师记录。
+     * 定时任务照跑，只是空转，随时可以重新打开。 */
+    if (!(await reminderEnabled())) {
+      return { checked: 0, sent: 0, pre: 0, wrap: 0, disabled: true };
+    }
     const keys = Object.keys(state.teachers);
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
@@ -1514,5 +1603,12 @@ module.exports = {
   nextSendLabel: nextSendLabel,
   clawbotProxy: clawbotProxy,
   clawbotQr: clawbotQr,
-  clawbotReady: function () { return !!(CLAWBOT.base && CLAWBOT.token); }
+  clawbotReady: function () { return !!(CLAWBOT.base && CLAWBOT.token); },
+  /* 微信对话通道 */
+  teacherRecord: teacherRecord,
+  resolveSubjectByKey: resolveSubjectByKey,
+  fetchWorkbench: fetchWorkbench,
+  putWorkbench: putWorkbench,
+  sendRaw: sendRaw,
+  reminderEnabled: reminderEnabled
 };

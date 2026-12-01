@@ -22,6 +22,7 @@ const ai = require('./lib/ai');
 const pageSync = require('./lib/page-sync');
 const wechat = require('./lib/wechat');
 const remind = require('./lib/remind');
+const wechatInbound = require('./lib/wechat-inbound');
 
 /* AI 精修：微信拉回来的周自评/信息表原文 → 按字段表抠值 + 按花名册对应学生。
  * 输入 kind=weekly|profile；fields=[{key,label}]；students=[{id,name,en_name}]；
@@ -238,8 +239,12 @@ buildGzipCache();
  * 老师电脑上装的是解压包，页面是打进去的；网页一改就重发 54MB 安装包不现实。
  * 这里启动时去线上取一次页面：构建号不同就换掉（内存 + 本机文件），
  * 取不到（断网 / 被墙）就继续用本机那份，不影响使用。
- * 只换页面，不换 server.js / lib —— 后端逻辑变了仍然要发新包。 */
-const PAGE_URL = (cfg && cfg.pageUrl) ||
+ * 只换页面，不换 server.js / lib —— 后端逻辑变了仍然要发新包。
+ *
+ * 2026-11-29 容器化部署：镜像里的页面就是这份代码的页面，不该再被外部站点覆盖。
+ * 设 CICI_PAGE_SYNC=0 关掉这条路径（生产容器默认关），本地解压包仍可开。 */
+const PAGE_SYNC_ON = process.env.CICI_PAGE_SYNC !== '0';
+const PAGE_URL = process.env.CICI_PAGE_URL || (cfg && cfg.pageUrl) ||
   'https://xinghe-workbench-20448.app.workbuddy.host/?sharecode=JTJCEA3UE7';
 
 let pageState = { at: 0, ok: false, build: '', updatedAt: 0, count: 0, error: '' };
@@ -280,8 +285,12 @@ async function syncPage() {
 }
 
 /* 启动 2 秒后查一次（别跟首屏抢网络），之后每 30 分钟一次 */
-setTimeout(function () { syncPage(); }, 2000);
-setInterval(function () { syncPage(); }, 30 * 60 * 1000);
+if (PAGE_SYNC_ON) {
+  setTimeout(function () { syncPage(); }, 2000);
+  setInterval(function () { syncPage(); }, 30 * 60 * 1000);
+} else {
+  pageState = Object.assign({}, pageState, { ok: true, build: localPageBuild(), error: '页面同步已关闭（CICI_PAGE_SYNC=0）' });
+}
 
 function sendJSON(res, status, obj, origin) {
   const body = JSON.stringify(obj);
@@ -424,6 +433,48 @@ const server = http.createServer(async function (req, res) {
     } catch (e) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end(String((e && e.message) || e));
+    }
+    return;
+  }
+
+  /* ---------- 微信对话入站（POST，只给 clawbot 服务调用） ----------
+   * 和浏览器接口分开鉴权：调用方是服务器，没有 Origin，也不该带页面令牌。
+   * 默认立刻回 202，真正的模型调用和回复放到后台跑，避免卡住 clawbot 的长轮询。
+   * 排障时可以加 ?sync=1 同步等结果。 */
+  if (req.method === 'POST' && url === '/api/wechat/inbound') {
+    const want = String(process.env.WECHAT_INBOUND_TOKEN || '');
+    if (!want) {
+      sendJSON(res, 503, { ok: false, message: '还没配置 WECHAT_INBOUND_TOKEN' }, null);
+      return;
+    }
+    if (String(req.headers['x-inbound-token'] || '') !== want) {
+      sendJSON(res, 401, { ok: false, message: '令牌不对' }, null);
+      return;
+    }
+    let ib = null;
+    try {
+      const raw = await readBody(req, 64 * 1024);
+      if (!raw.ok) { sendJSON(res, 413, { ok: false, message: raw.message }, null); return; }
+      ib = JSON.parse(raw.buf.toString('utf8') || '{}');
+    } catch (e) {
+      sendJSON(res, 400, { ok: false, message: '请求体不是 JSON' }, null);
+      return;
+    }
+    const q = new URLSearchParams((req.url || '').split('?')[1] || '');
+    const sync = String(q.get('sync') || '') === '1';
+    const job = wechatInbound.handle({
+      teacherId: String(ib.teacherId || ''),
+      text: String(ib.text || ''),
+      messageId: String(ib.messageId || '')
+    }).catch(function (e) {
+      console.error('[wechat-inbound] 处理失败：' + String((e && e.message) || e));
+      return { ok: false, error: String((e && e.message) || e) };
+    });
+    if (sync) {
+      const out = await job;
+      sendJSON(res, 200, out, null);
+    } else {
+      sendJSON(res, 202, { ok: true, accepted: true }, null);
     }
     return;
   }

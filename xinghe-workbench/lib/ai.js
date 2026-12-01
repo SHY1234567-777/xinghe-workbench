@@ -50,17 +50,19 @@ const GUARD = [
   '10) 每轮只调用一个工具，拿到结果再决定下一步。'
 ].join('\n');
 
-/* messages: [{role, content, tool_calls?, tool_call_id?}]  tools: OpenAI schema 数组 */
-async function chat(cfg, messages, tools) {
+/* messages: [{role, content, tool_calls?, tool_call_id?}]  tools: OpenAI schema 数组
+ * opts.system 覆盖默认护栏、opts.maxTokens 覆盖输出长度（微信通道要短回复）。 */
+async function chat(cfg, messages, tools, opts) {
   if (!cfg || !cfg.apiKey) {
     return { ok: false, code: 'NoKey', message: '服务端没有配置 DeepSeek 密钥，AI 暂不可用' };
   }
-  const msgs = [{ role: 'system', content: GUARD }].concat(Array.isArray(messages) ? messages : []);
+  const o = opts || {};
+  const msgs = [{ role: 'system', content: o.system || GUARD }].concat(Array.isArray(messages) ? messages : []);
   const body = {
     model: cfg.model || 'deepseek-chat',
     messages: msgs,
     temperature: 0.3,
-    max_tokens: 1400,
+    max_tokens: o.maxTokens || 1400,
     stream: false
   };
   if (Array.isArray(tools) && tools.length) {

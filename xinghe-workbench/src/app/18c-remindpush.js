@@ -186,37 +186,66 @@
       '<span class="ph-sub">每天固定时间把今天要做的事发到你微信，手机不用开着</span></div>' +
       '<div class="ph-ops"><button class="btn-ghost" data-nav="#/remind">← 提醒中心</button></div></div>';
 
-    h += '<div class="card rp-status' + (on ? ' on' : '') + '">' +
-      '<div class="rps-h"><b>' + (on ? '已开启' : (bound ? '已暂停' : '还没开启')) + '</b>' +
-      '<span>' + (on
-        ? ('每天 ' + esc(time) + ' 发汇总' + (preOn ? ' · 待办前 ' + preMin + ' 分钟再提醒' : '') +
-           (wrapOn ? ' · ' + esc(wrapTime) + ' 发当日收尾' : ''))
-        : '先扫码绑定你的微信，之后每天到点直接推给你') + '</span></div>' +
-      kv + '</div>';
+    /* ---------- 管理员：全站开关（2026-11-30） ----------
+     * 关掉后提醒任务照跑但直接退出，不取数不发消息；老师绑定和数据都不动。
+     * 非管理员、或本地模式下拿不到接口，这一块整段不出现。 */
+    var isAdmin = !!(window.__TG_USER && window.__TG_USER.is_admin);
+    var gwSwitch = null;
+    if (isAdmin) {
+      try {
+        var swr = await fetch('/api/admin/config/wechat-reminder', { credentials: 'same-origin' });
+        if (swr.ok) {
+          var swj = await swr.json();
+          if (swj && swj.ok) gwSwitch = !!swj.enabled;
+        }
+      } catch (e) { gwSwitch = null; }
+    }
 
-    /* ---------- 微信绑定（ClawBot） ---------- */
+    /* ---------- 顶部状态条：一条说清现在是什么状态 ---------- */
+    var stateTxt = !bound ? '未绑定微信' : (on ? '提醒已开启' : '提醒已暂停');
+    var stateCls = (bound && on) ? 'on' : 'off';
+    var stateSub = !bound
+      ? '先扫码绑定，再在微信里给机器人发一句话'
+      : (on
+        ? ('每天 ' + esc(time) + ' 发汇总' + (preOn ? '，待办前 ' + preMin + ' 分钟再提醒' : '') +
+           (wrapOn ? '，' + esc(wrapTime) + ' 发当日收尾' : ''))
+        : '绑定还在，定时推送已暂停');
+    h += '<div class="card rp-hero">' +
+      '<div class="rp-hero-main">' +
+        '<span class="rp-badge ' + stateCls + '">' + stateTxt + '</span>' +
+        '<div class="rp-hero-txt"><b>每日提醒</b><span>' + stateSub + '</span></div>' +
+      '</div>' +
+      (isAdmin && gwSwitch !== null
+        ? '<button class="' + (gwSwitch ? 'btn-ghost rp-danger' : 'btn-primary') +
+          '" id="rpGlobalSw">' + (gwSwitch ? '关闭全站提醒' : '重新开启全站提醒') + '</button>'
+        : '') +
+      (isAdmin && gwSwitch === false
+        ? '<div class="rp-warn">全站提醒已被管理员关闭，下面的发送设置暂不生效；重新开启后自动恢复。扫码绑定和微信对话不受影响。</div>'
+        : '') +
+      '</div>';
+
+    h += '<div class="rp-grid">';
+
+    /* ---------- 左：绑定微信 ---------- */
     var cb = st.hasClawBot;
-    h += '<div class="card rp-bind' + (cb ? ' on' : '') + '">';
+    h += '<div class="card rp-card rp-bind' + (cb ? ' on' : '') + '">';
+    h += '<div class="rp-card-h"><b>绑定微信</b><span>' + (cb ? '已绑定' : '未绑定') + '</span></div>';
+    h += '<div id="rpBindBody">';
     if (cb) {
-      h += '<div class="rps-h"><b>微信已绑定</b><span>' +
-        (cbLeft === null ? '通道正常' :
-          (cbLeft > 0 ? ('本轮还能发 ' + cbLeft + ' 条 · 回一句「1」就补满 10 条')
-                      : '10 条已用完 · 等你回一句「1」')) +
-        '</span></div>';
-      h += '<div class="rp-bind-tip">提醒直接发到你微信里的 ClawBot，不经过第三方推送服务。' +
-        '<b>每条提醒末尾会请你回一个「1」</b>，回了之后额度补满，可以继续收。</div>';
+      h += kv;
+      h += '<div class="rp-bind-tip">直接在微信里给机器人发消息，就能查学生、改状态、加待办。' +
+        '改数据的操作会先让你确认，回「确认」才生效。</div>';
       h += '<div class="rp-btns"><button class="btn-ghost" id="rpTestCh">发条测试消息</button>' +
         '<button class="btn-ghost" id="rpRebind">重新绑定</button></div>';
     } else {
-      h += '<div class="rps-h"><b>绑定你的微信</b><span>扫一次码，之后的提醒直接进你微信</span></div>';
-      h += '<div class="rp-bind-tip">不需要注册任何账号，也不用复制 token。扫码后给出现的 bot 发一句话就完成。</div>';
-      h += '<div id="rpBindBody"><button class="btn-primary" id="rpBindStart">生成二维码</button></div>';
+      h += '<div class="rp-bind-tip">不用注册账号，也不用复制 token。扫码后给机器人发一句话就完成。</div>';
+      h += '<div class="rp-bind-tip rp-bind-extra">绑定后还能直接在微信里问：查学生情况、改升学状态、加待办。</div>';
+      h += '<div class="rp-btns"><button class="btn-primary" id="rpBindStart">生成二维码</button></div>';
     }
-    h += '</div>';
+    h += '</div></div>';
 
-    h += '<div class="card rp-form">';
-    h += '<div class="rps-h" style="margin-bottom:16px"><b>发送设置</b>' +
-      '<span>改完点最下面的「保存设置」才生效</span></div>';
+    h += '<div class="card rp-card">';
+    h += '<div class="rp-card-h"><b>发送设置</b><span>改完点「保存设置」才生效</span></div>';
     h += '<div class="fld"><label>每天发送</label><input id="rpTime" type="time" value="' + esc(time) + '"></div>';
     h += '<div class="fld"><label>汇总内容</label><select id="rpScope">' +
       '<option value="todo"' + (scope === 'todo' ? ' selected' : '') + '>只发待办（今天到期 + 逾期）</option>' +
@@ -259,6 +288,7 @@
       '</div>';
     h += '<div id="rpOut" class="rp-out" style="display:none"></div>';
     h += '</div>';
+    h += '</div>';
 
     h += '<p class="rp-note">提醒走微信「ClawBot」发到你自己微信，是微信官方提供的通道，不挂机器人、不封号。' +
       '微信限制一条会话最多连发 10 条，所以每条提醒末尾都会请你回一个「1」，回了就能继续收。<br>' +
@@ -267,6 +297,29 @@
 
     view.innerHTML = h;
     renderAllModals();
+
+    /* 管理员全站开关：改完立刻重渲染，状态直接反映出来 */
+    var gswBtn = document.getElementById('rpGlobalSw');
+    if (gswBtn) gswBtn.addEventListener('click', async function () {
+      var want = !gwSwitch;
+      if (!want && !confirm('关闭后所有老师都收不到每日提醒。确认关闭？')) return;
+      gswBtn.disabled = true;
+      gswBtn.textContent = '正在保存…';
+      try {
+        var res = await fetch('/api/admin/config/wechat-reminder', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: want })
+        });
+        var j = await res.json().catch(function () { return null; });
+        if (j && j.ok) { toast(want ? '已重新开启全站提醒' : '已关闭全站提醒'); await renderRemindPush(); }
+        else { toast((j && (j.message || j.error)) || '保存失败'); gswBtn.disabled = false; }
+      } catch (e) {
+        toast('连不上服务：' + String((e && e.message) || e));
+        gswBtn.disabled = false;
+      }
+    });
 
     /* ---------- 微信绑定（扫码 → 发一句话 → 自动落库） ---------- */
     var rpPollTimer = null;
@@ -313,11 +366,9 @@
       }, 2000);
     }
     async function rpShowQr() {
-      var card = document.querySelector('.rp-bind');
-      if (!card) return;
-      card.innerHTML = '<div class="rps-h"><b>绑定你的微信</b><span>扫一次码，之后提醒直接进微信</span></div>' +
-        '<div id="rpBindBody"><div class="rp-dim">正在生成二维码…</div></div>';
       var box = document.getElementById('rpBindBody');
+      if (!box) return;
+      box.innerHTML = '<div class="rp-dim">正在生成二维码…</div>';
       var r = await rpClawbot('bind', {});
       if (!r.ok) {
         box.innerHTML = '<div class="rp-err">' + esc(r.message || '二维码生成失败') + '</div>';
@@ -325,7 +376,7 @@
       }
       box.innerHTML =
         '<div class="rp-qr-wrap"><img id="rpQr" src="' + esc(rpQrUrl(r.qrcodeUrl)) + '" alt="绑定二维码"></div>' +
-        '<div class="rp-qr-st" id="rpQrSt">用微信扫码…码会自动换新，什么时候扫都行</div>';
+        '<div class="rp-qr-st" id="rpQrSt">用微信扫码，扫完给机器人发一句话</div>';
       rpStartPoll();
     }
     var bStart = document.getElementById('rpBindStart');

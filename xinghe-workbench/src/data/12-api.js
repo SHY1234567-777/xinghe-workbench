@@ -3954,7 +3954,8 @@
     },
 
     /* ---------- 备份台账 ----------
-     * 数据只在老师这台电脑的浏览器里，清缓存 / 换电脑就没了。
+     * 数据主存在云端（已登录时）；本地浏览器只是缓存。
+     * 但导出备份仍有价值：万一云端出问题，本机还有一份可恢复。
      * 所以记一个"上次导出时间"，到点就在首页提醒她存一份。 */
 
     async backupStatus() {
@@ -5341,10 +5342,14 @@
      * 界面层只认 DB，别直接调内部函数。
      * 老师端只能读模板（云端 RLS 卡死），管理员判据见 TODO_ADMIN_UID。 */
 
-    /* 是不是管理员（Cici）。前端标记只用来决定 tab 出不出现，
-     * 真正拦写入的是云端策略，改这里没用。 */
+    /* 是不是管理员。前端标记只用来决定 tab 出不出现。
+     * 新部署（天关登录）以后端 role 为准：loadIdentity 把 is_admin 写进 window.__TG_USER。
+     * 旧平台写死的 Cici UID 只在拿不到身份时兜底。 */
     async todoIsAdmin() {
-      var uid = await this.myUid();
+      var uid = (window.__TG_USER && window.__TG_USER.sub) || await this.myUid();
+      if (window.__TG_USER && typeof window.__TG_USER.is_admin === 'boolean') {
+        return { ok: true, admin: !!window.__TG_USER.is_admin, uid: String(uid || '') };
+      }
       return { ok: true, admin: String(uid) === TODO_ADMIN_UID, uid: String(uid || '') };
     },
 

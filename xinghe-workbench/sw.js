@@ -4,7 +4,7 @@
  * 策略是「网络优先，失败回缓存」——不用缓存优先，是因为这个工作台更新频繁，
  * 缓存优先会让老师看到旧版本还以为数据没存上。
  */
-var CACHE = 'cici-shell-v1';
+var CACHE = 'cici-shell-v2';
 var SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', function (e) {
