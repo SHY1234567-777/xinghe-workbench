@@ -131,6 +131,42 @@
   .save-state .sd{width:5px;height:5px;border-radius:50%;background:var(--ok)}
   .appmain{margin-left:var(--side-w);min-width:0}
 
+  /* ---------- 教务同步（锁 / 字段） ---------- */
+  .edulock{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+    border-radius:5px;border:1px solid var(--line);color:var(--ink-3);cursor:pointer;
+    font-size:11px;line-height:1;background:transparent;transition:all .12s;flex:none}
+  .edulock:hover{border-color:var(--brand);color:var(--brand)}
+  .edulock.locked{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .edulock svg{width:10px;height:10px;display:block}
+  .edufield{display:flex;align-items:center;gap:6px}
+  .edufield .edulock{margin-left:2px}
+  .edu-num{font-weight:700;font-variant-numeric:tabular-nums}
+  .edu-src{font-size:11px;color:var(--ink-3);font-weight:400}
+  .edu-locked .edu-num{color:var(--brand)}
+  .eduspin{display:inline-block;animation:eduspin 1s linear infinite}
+  .kpis-edu{grid-template-columns:repeat(8,1fr)}
+  @media (max-width:1280px){.kpis-edu{grid-template-columns:repeat(4,1fr)}}
+  @media (max-width:640px){.kpis-edu{grid-template-columns:repeat(2,1fr)}}
+  .stu-namewrap{display:flex;align-items:center;gap:6px;min-width:0}
+  /* 姓名永远整块，不许拆成两行：三个字的名字被列宽压成「熊建 / 豪」很难看。
+     超宽时让「已上 N 次」「业绩归」这些标签整体折到下一行，而不是拆姓名。 */
+  .stu-namewrap .rname{min-width:0;flex-wrap:wrap;row-gap:2px}
+  .stu-namewrap .rname .nm{white-space:nowrap}
+  .xedu{display:inline-block;font-size:11px;color:var(--brand);background:var(--brand-soft, #FDF3F2);
+    border-radius:4px;padding:0 5px;margin-left:4px;font-weight:500;white-space:nowrap}
+  .xedu.none{color:var(--ink-3);background:transparent;border:1px dashed var(--line);font-weight:400}
+  .xedu.locked{color:var(--brand);background:var(--brand-soft, #FDF3F2)}
+  .edu-cls{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+  .edu-cls.locked{border-color:var(--brand)}
+  .edu-cls-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .edu-cls-head b{font-size:15px}
+  .edubadge{font-size:11px;color:#fff;background:var(--brand);border-radius:4px;padding:1px 6px}
+  .edu-stu-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .edu-stu{font-size:12.5px;color:var(--ink-2);background:var(--bg);border:1px solid var(--line-soft);
+    border-radius:6px;padding:3px 8px}
+  .edu-stu.locked{border-color:var(--brand);color:var(--brand)}
+  .edu-hint{font-size:12px;color:var(--ink-3);margin-top:4px;padding-top:8px;border-top:1px dashed var(--line)}
+
   /* ---------- 页头 ---------- */
   /* 登录页：数据存云端，所以必须先有账号 */
   .login-wrap{
@@ -377,12 +413,15 @@
   .crumb{margin-bottom:12px;font-size:14.5px}
   .crumb a{color:var(--ink-3)}
   .crumb a:hover{color:var(--brand)}
+  .crumb .crumb-sep{color:var(--ink-3);margin:0 4px;opacity:.6}
+  .crumb .crumb-cur{color:var(--ink-2);font-weight:600}
   .phead{
     display:flex;align-items:center;gap:11px;flex-wrap:wrap;
     padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line-soft);
   }
   .phead h1{margin:0;font-size:23px;font-weight:700;letter-spacing:-.025em;line-height:1.25}
   .phead .tag{font-size:14px;color:var(--ink-2);background:#fff;border:1px solid var(--line);padding:2px 8px;border-radius:5px}
+  .phead .tag.tag-cls{color:var(--brand);background:var(--brand-soft, #FDF3F2);border-color:var(--brand);font-weight:600}
   .phead .sp{flex:1}
   .phead .lock{font-size:14.5px;color:var(--ink-3);display:flex;align-items:center;gap:5px}
   .phead.closed h1{color:var(--ink-3)}
@@ -484,10 +523,11 @@
   .roster tbody tr.urgent{background:#FFF6E3}
   .roster tbody tr.urgent:hover{background:#FFF2E3}
   .roster tbody tr.urgent td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
-  .rname{display:flex;align-items:baseline;gap:8px;font-weight:650;font-size:18px;letter-spacing:-0.01em;cursor:pointer}
+  .rname{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;row-gap:2px;font-weight:650;font-size:18px;letter-spacing:-0.01em;cursor:pointer}
   .rname:hover > :first-child{color:var(--brand);text-decoration:underline;text-underline-offset:2px}
+  .rname .nm{white-space:nowrap}
   .rname em{font-style:normal;font-size:15px;font-weight:400;color:var(--ink-3)}
-  .rname .xclass{font-size:14px;color:var(--warn);background:var(--warn-soft);padding:1px 6px;border-radius:4px;font-weight:600}
+  .rname .xclass{font-size:14px;color:var(--warn);background:var(--warn-soft);padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap}
   .rnote{font-size:15.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
   td.notecell{cursor:pointer}
   td.notecell:hover .rnote{color:var(--brand)}
@@ -595,6 +635,8 @@
     background:var(--brand-soft);border:1px solid #FFD9C7;border-radius:10px;
     padding:9px 14px;margin-bottom:12px;
   }
+  .ho-bulk{display:flex;gap:8px;margin-bottom:8px}
+  .ho-bulk .btn-ghost{font-size:13px;padding:3px 10px}
   .ho-bar .ho-tip{font-size:14.5px;color:var(--brand-deep);line-height:1.6}
   .ho-bar .ho-tip b{font-weight:700}
   .ho-bar .sp{flex:1}

@@ -4,7 +4,7 @@
     return S.newClassOpen || S.newStuOpen || S.dataOpen || !!S.hoOpen ||
            S.impOpen || S.exportOpen || !!S.delStu || !!S.delCls || !!S.dateEdit ||
            !!S.schEdit || !!S.lessonRec || !!S.promo || !!S.planDraft ||
-           !!S.todoCell ||
+           !!S.todoCell || !!S.eduOpen ||
            !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open);
   }
 
@@ -12,6 +12,7 @@
     renderNewClassModal();
     renderNewStuModal();
     renderDataModal();
+    renderEduModal();
     renderDeleteModal();
     renderOpenDateModal();
     renderScheduleModal();
@@ -24,6 +25,56 @@
     renderHandoffModal();
     var root = document.getElementById('modalRoot');
     if (root && !anyModalOpen()) root.innerHTML = '';
+  }
+
+  function renderEduModal() {
+    var root = document.getElementById('modalRoot');
+    if (!S.eduOpen) return;
+    var snap = (DB.getEduSnapshot().classes) || [];
+    var syncAt = DB.getEduSnapshot().at || '';
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(720px,100%)">';
+    h += '<div class="pm-head"><b>教务信息</b><span class="muted small">' +
+         (snap.length ? '从教务同步到 ' + snap.length + ' 个班' : '还没有同步过') +
+         (syncAt ? ' · ' + syncAt : '') +
+         '</span><span class="sp"></span>' +
+         '<button class="btn-ghost" data-edusyncnow="1">' + (S.eduSyncing ? '同步中…' : '立即同步') + '</button>' +
+         '<button class="x" data-closeedu="1">×</button></div>';
+    h += '<div class="fb-body" style="max-height:62vh;overflow:auto">';
+
+    if (!snap.length) {
+      h += '<div class="empty" style="padding:28px 16px">还没有从教务同步过数据。<br>点右上角「立即同步」拉取班级上课次数、出勤和学生已上课次。</div>';
+    } else {
+      snap.forEach(function (c) {
+        var locked = DB.isClassLocked(c.classId);
+        h += '<div class="edu-cls' + (locked ? ' locked' : '') + '">';
+        h += '<div class="edu-cls-head">' +
+             '<b>' + esc(c.name) + '</b>' +
+             (c.class_no ? '<span class="muted small">' + esc(c.class_no) + '</span>' : '') +
+             '<span class="muted small">上课 ' + (c.lesson_done == null ? '—' : c.lesson_done) +
+             (c.lesson_total != null ? ' / ' + c.lesson_total : '') + ' 次 · ' +
+             (c.student_count || 0) + ' 人</span>' +
+             (locked ? '<span class="edubadge">已锁定</span>' : '') +
+             '</div>';
+        var stus = c.students || [];
+        if (stus.length) {
+          h += '<div class="edu-stu-list">';
+          stus.forEach(function (s) {
+            var sl = DB.isStudentLocked(s.studentId);
+            h += '<span class="edu-stu' + (sl ? ' locked' : '') + '">' + esc(s.name) +
+                 (s.my_done == null ? '' : ' · 已上 ' + s.my_done + ' 次') +
+                 (sl ? ' 🔒' : '') + '</span>';
+          });
+          h += '</div>';
+        } else {
+          h += '<div class="muted small" style="padding:4px 0 0">名单未匹配到本地学生（班级名或学生名对不上）</div>';
+        }
+        h += '</div>';
+      });
+    }
+    h += '<div class="edu-hint">锁了锁的班级和学生，同步时保留本地值、不被教务覆盖。每个字段旁的锁图标就是开关。</div>';
+    h += '</div></div></div>';
+    root.innerHTML = h;
   }
 
   function renderDeleteModal() {
@@ -683,14 +734,19 @@
     });
     h += '</div></div></div>';
 
-    h += '<div class="fld"><label>选学生' + (picked.length ? '（已选 ' + picked.length + ' 人）' : '') + '</label><div><div class="abpick">';
+    h += '<div class="fld"><label>选学生' + (picked.length ? '（已选 ' + picked.length + ' 人）' : '') + '</label><div>';
+    h += '<div class="ho-bulk">' +
+         '<button type="button" class="btn-ghost" data-hoall="1">全选</button>' +
+         '<button type="button" class="btn-ghost" data-honone="1">全不选</button>' +
+         '</div>';
+    h += '<div class="abpick">';
     if (!roster.length) h += '<span class="muted small">这个班没有学生</span>';
     roster.forEach(function (x) {
       h += '<button type="button" class="abchip' + (S.hoSelected[x.id] ? ' on' : '') +
            '" data-hostu="' + esc(x.id) + '">' + esc(x.name) +
            (x.transferredOut ? '<em style="opacity:.6">·已转出</em>' : '') + '</button>';
     });
-    h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个。</div></div></div>';
+    h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个，或点「全选」整班交接。</div></div></div>';
 
     h += '<div class="fld"><label>校区筛选（可留空）</label><div>' +
          '<input class="dtext" data-hocampus="1" list="hoCampusList" maxlength="40" ' +

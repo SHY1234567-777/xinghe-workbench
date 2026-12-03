@@ -251,7 +251,7 @@
      * 最后一列空白是故意的：把「改状态」从表格最右边往里收一截，
      * 不然按钮贴着屏幕边，鼠标总要点到边上去。 */
     t += '<table class="roster"><thead><tr>' +
-         '<th style="width:160px">姓名</th><th style="width:88px">标记</th>' +
+         '<th style="width:186px">姓名</th><th style="width:88px">标记</th>' +
          '<th style="width:184px">状态</th><th class="notecol">备注</th>' +
          (showFill ? '<th style="width:76px" class="filcol">资料</th>' : '') +
          (showWeekly ? '<th style="width:76px" class="wkcount">周自评</th>' : '') +
@@ -271,9 +271,28 @@
       var open = S.openPanel === s.id;
       var urgent = isUrgentStu(s);
       var allowN2 = !!showNew2 && (showNew2 === 'row' ? !!s.classClosed : true);
+      /* 教务已上课次：未同步 null；锁上显示本地反推值（缺勤少的课次） */
+      var eduDone = DB.studentEduDone(s.id);
+      var stuLocked = DB.isStudentLocked(s.id);
+      var doneVal = null;
+      if (eduDone && !stuLocked) doneVal = eduDone.my_done;
+      /* 已上标签：有值显示数字；没同步显示「已上 —」占位，让老师知道这个字段存在 */
+      var doneTag;
+      if (doneVal != null) {
+        doneTag = '<span class="xedu" title="教务：已上 ' + doneVal + ' 次">已上 ' + doneVal + ' 次</span>';
+      } else if (stuLocked) {
+        doneTag = '<span class="xedu locked" title="已锁定，同步不覆盖">已上 · 本地</span>';
+      } else {
+        doneTag = '<span class="xedu none" title="点「教务信息」从教务拉取">已上 —</span>';
+      }
       t += '<tr data-sid="' + s.id + '"' + (urgent ? ' class="urgent"' : '') + '>';
-      t += '<td><a class="rname" href="#/student/' + s.id + '" data-nav="#/student/' + s.id + '">' + esc(s.name) + '<em>' + esc(s.enName) + '</em>' +
-           (s.crossClass ? '<span class="xclass">业绩归 ' + esc(s.revenueClassName) + '</span>' : '') + '</a></td>';
+      t += '<td><div class="stu-namewrap">' +
+           '<a class="rname" href="#/student/' + s.id + '" data-nav="#/student/' + s.id + '"><span class="nm">' + esc(s.name) + '</span><em>' + esc(s.enName) + '</em>' +
+           (s.crossClass ? '<span class="xclass">业绩归 ' + esc(s.revenueClassName) + '</span>' : '') +
+           doneTag +
+           '</a>' +
+           '<button class="edulock' + (stuLocked ? ' locked' : '') + '" data-edulock-stu="' + s.id + '" title="' + (stuLocked ? '已锁定：同步教务不会覆盖这个学生' : '点此锁定，让同步跳过这个学生') + '">' +
+           lockSvg(stuLocked) + '</button></div></td>';
       t += '<td class="fcell">' + flagTags(s.flags) + '</td>';
       t += '<td class="stcell">' + stPill(s) +
            (pendingOf(s.id) && pendingOf(s.id).ops.length
@@ -365,6 +384,13 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  /* 锁图标：locked=true 闭合锁，false 开锁 */
+  function lockSvg(locked) {
+    return locked
+      ? '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1Zm1 0h4V5a2 2 0 1 0-4 0v2Z"/></svg>'
+      : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 7V5a3 3 0 0 1 6 0v2"/><rect x="3.5" y="7" width="9" height="6.5" rx="1"/></svg>';
   }
   /* 全站百分比统一口径：两位小数（73.33%）。
    * 升学率、完成率、进度都走这两个函数，别再各处 toFixed。 */

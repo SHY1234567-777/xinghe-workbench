@@ -15,7 +15,7 @@ from .provider import Provider
 # 只接受非对称签名算法。none 和 HS* 一律拒绝。
 ALLOWED_ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384")
 PRINCIPAL_TYPES = {"user": "USER", "service": "SERVICE"}
-PERSON_TYPES = {"full_time": "FULL_TIME", "part_time": "PART_TIME", "learner": "LEARNER"}
+PERSON_TYPES = {"full_time": "FULL_TIME", "part_time": "PART_TIME", "external": "EXTERNAL"}
 
 
 class TokenVerifier:

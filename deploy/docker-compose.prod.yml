@@ -95,6 +95,8 @@ services:
       XINGSHI_ENABLED: ${XINGSHI_ENABLED:-1}
       XINGSHI_VERSION: ${XINGSHI_VERSION:-1.0.0}
       XINGSHI_ALLOW_HTTP: ${XINGSHI_ALLOW_HTTP:-0}
+      EDU_BASE_URL: ${EDU_BASE_URL:-https://cons.singho-global.com}
+      EDU_SYSTEM_CODE: ${EDU_SYSTEM_CODE:-singho-tms}
     volumes:
       - gateway-data:/app/data
     depends_on:

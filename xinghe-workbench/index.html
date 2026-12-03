@@ -7,7 +7,7 @@
 <title>星禾教师工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261201.1516">
+<meta name="app-build" content="20261203.1813">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -151,6 +151,42 @@
   .save-state{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-3);padding:0 4px}
   .save-state .sd{width:5px;height:5px;border-radius:50%;background:var(--ok)}
   .appmain{margin-left:var(--side-w);min-width:0}
+
+  /* ---------- 教务同步（锁 / 字段） ---------- */
+  .edulock{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+    border-radius:5px;border:1px solid var(--line);color:var(--ink-3);cursor:pointer;
+    font-size:11px;line-height:1;background:transparent;transition:all .12s;flex:none}
+  .edulock:hover{border-color:var(--brand);color:var(--brand)}
+  .edulock.locked{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .edulock svg{width:10px;height:10px;display:block}
+  .edufield{display:flex;align-items:center;gap:6px}
+  .edufield .edulock{margin-left:2px}
+  .edu-num{font-weight:700;font-variant-numeric:tabular-nums}
+  .edu-src{font-size:11px;color:var(--ink-3);font-weight:400}
+  .edu-locked .edu-num{color:var(--brand)}
+  .eduspin{display:inline-block;animation:eduspin 1s linear infinite}
+  .kpis-edu{grid-template-columns:repeat(8,1fr)}
+  @media (max-width:1280px){.kpis-edu{grid-template-columns:repeat(4,1fr)}}
+  @media (max-width:640px){.kpis-edu{grid-template-columns:repeat(2,1fr)}}
+  .stu-namewrap{display:flex;align-items:center;gap:6px;min-width:0}
+  /* 姓名永远整块，不许拆成两行：三个字的名字被列宽压成「熊建 / 豪」很难看。
+     超宽时让「已上 N 次」「业绩归」这些标签整体折到下一行，而不是拆姓名。 */
+  .stu-namewrap .rname{min-width:0;flex-wrap:wrap;row-gap:2px}
+  .stu-namewrap .rname .nm{white-space:nowrap}
+  .xedu{display:inline-block;font-size:11px;color:var(--brand);background:var(--brand-soft, #FDF3F2);
+    border-radius:4px;padding:0 5px;margin-left:4px;font-weight:500;white-space:nowrap}
+  .xedu.none{color:var(--ink-3);background:transparent;border:1px dashed var(--line);font-weight:400}
+  .xedu.locked{color:var(--brand);background:var(--brand-soft, #FDF3F2)}
+  .edu-cls{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--card)}
+  .edu-cls.locked{border-color:var(--brand)}
+  .edu-cls-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .edu-cls-head b{font-size:15px}
+  .edubadge{font-size:11px;color:#fff;background:var(--brand);border-radius:4px;padding:1px 6px}
+  .edu-stu-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .edu-stu{font-size:12.5px;color:var(--ink-2);background:var(--bg);border:1px solid var(--line-soft);
+    border-radius:6px;padding:3px 8px}
+  .edu-stu.locked{border-color:var(--brand);color:var(--brand)}
+  .edu-hint{font-size:12px;color:var(--ink-3);margin-top:4px;padding-top:8px;border-top:1px dashed var(--line)}
 
   /* ---------- 页头 ---------- */
   /* 登录页：数据存云端，所以必须先有账号 */
@@ -398,12 +434,15 @@
   .crumb{margin-bottom:12px;font-size:14.5px}
   .crumb a{color:var(--ink-3)}
   .crumb a:hover{color:var(--brand)}
+  .crumb .crumb-sep{color:var(--ink-3);margin:0 4px;opacity:.6}
+  .crumb .crumb-cur{color:var(--ink-2);font-weight:600}
   .phead{
     display:flex;align-items:center;gap:11px;flex-wrap:wrap;
     padding:0 0 14px;margin-bottom:14px;border-bottom:1px solid var(--line-soft);
   }
   .phead h1{margin:0;font-size:23px;font-weight:700;letter-spacing:-.025em;line-height:1.25}
   .phead .tag{font-size:14px;color:var(--ink-2);background:#fff;border:1px solid var(--line);padding:2px 8px;border-radius:5px}
+  .phead .tag.tag-cls{color:var(--brand);background:var(--brand-soft, #FDF3F2);border-color:var(--brand);font-weight:600}
   .phead .sp{flex:1}
   .phead .lock{font-size:14.5px;color:var(--ink-3);display:flex;align-items:center;gap:5px}
   .phead.closed h1{color:var(--ink-3)}
@@ -505,10 +544,11 @@
   .roster tbody tr.urgent{background:#FFF6E3}
   .roster tbody tr.urgent:hover{background:#FFF2E3}
   .roster tbody tr.urgent td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
-  .rname{display:flex;align-items:baseline;gap:8px;font-weight:650;font-size:18px;letter-spacing:-0.01em;cursor:pointer}
+  .rname{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;row-gap:2px;font-weight:650;font-size:18px;letter-spacing:-0.01em;cursor:pointer}
   .rname:hover > :first-child{color:var(--brand);text-decoration:underline;text-underline-offset:2px}
+  .rname .nm{white-space:nowrap}
   .rname em{font-style:normal;font-size:15px;font-weight:400;color:var(--ink-3)}
-  .rname .xclass{font-size:14px;color:var(--warn);background:var(--warn-soft);padding:1px 6px;border-radius:4px;font-weight:600}
+  .rname .xclass{font-size:14px;color:var(--warn);background:var(--warn-soft);padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap}
   .rnote{font-size:15.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
   td.notecell{cursor:pointer}
   td.notecell:hover .rnote{color:var(--brand)}
@@ -616,6 +656,8 @@
     background:var(--brand-soft);border:1px solid #FFD9C7;border-radius:10px;
     padding:9px 14px;margin-bottom:12px;
   }
+  .ho-bulk{display:flex;gap:8px;margin-bottom:8px}
+  .ho-bulk .btn-ghost{font-size:13px;padding:3px 10px}
   .ho-bar .ho-tip{font-size:14.5px;color:var(--brand-deep);line-height:1.6}
   .ho-bar .ho-tip b{font-weight:700}
   .ho-bar .sp{flex:1}
@@ -5661,6 +5703,9 @@ body.login-mode .ai-fab { display: none; }
     <button class="sidebtn" id="btnData" title="账号、校区、备份、回收站">
       <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><ellipse cx="8" cy="4.2" rx="4.6" ry="1.9"/><path d="M3.4 4.2v7.4c0 1 2.1 1.9 4.6 1.9s4.6-.9 4.6-1.9V4.2"/><path d="M3.4 7.9c0 1 2.1 1.9 4.6 1.9s4.6-.9 4.6-1.9"/></svg>设置与数据
     </button>
+    <button class="sidebtn" id="btnEduSync" title="查看教务信息：班级上课次数、出勤和学生已上课次，可在此一键同步">
+      <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 1.8v2.6h-2.6"/></svg>教务信息
+    </button>
     <div class="save-state"><span class="sd"></span><span id="syncTxt">连接中…</span></div>
   </div>
 </aside>
@@ -8367,6 +8412,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     (db.tasks || []).forEach(function (t) {
       if (!Object.prototype.hasOwnProperty.call(t, 'ref')) { t.ref = ''; touched = true; }
     });
+    /* 教务同步（2026-12-02）：锁状态 + 最近一次从教务拉回的进度快照。
+     * eduLocks = { classes: {班级id: true}, students: {学生id: true} } —— 锁了的班级/学生，刷新不覆盖。
+     * eduSync  = { at, classes: [{classId, lesson_done, students:[{studentId, my_done}]}] }
+     *   只存教务的进度值，不覆盖老师本地的学生/班级记录；展示时读它，没有就是「未同步」。 */
+    if (!db.eduLocks || typeof db.eduLocks !== 'object') { db.eduLocks = { classes: {}, students: {} }; }
+    if (!db.eduLocks.classes) db.eduLocks.classes = {};
+    if (!db.eduLocks.students) db.eduLocks.students = {};
+    if (!db.eduSync) db.eduSync = { at: '', classes: [] };
     if (touched) save();
     return db;
   }
@@ -11117,6 +11170,117 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return {
         count: mine.length,
         dates: mine.slice(0, 5).map(function (l) { return l.date; })
+      };
+    },
+
+    /* ---------------- 教务同步 ---------------- */
+
+    /* 教务快照（eduSync）：给 UI 层读最近一次同步结果。UI 层访问不到 db，只能走这里。 */
+    getEduSnapshot() {
+      ensure();
+      return db.eduSync || { at: '', classes: [] };
+    },
+
+    /* 锁状态：某班级 / 某学生是否上锁（上锁后刷新不覆盖教务值） */
+    isClassLocked(classId) {
+      ensure();
+      return !!(db.eduLocks && db.eduLocks.classes && db.eduLocks.classes[classId]);
+    },
+    isStudentLocked(studentId) {
+      ensure();
+      return !!(db.eduLocks && db.eduLocks.students && db.eduLocks.students[studentId]);
+    },
+    async toggleClassLock(classId) {
+      ensure();
+      var cur = !DB.isClassLocked(classId);
+      db.eduLocks.classes[classId] = cur;
+      save();
+      return cur;
+    },
+    async toggleStudentLock(studentId) {
+      ensure();
+      var cur = !DB.isStudentLocked(studentId);
+      db.eduLocks.students[studentId] = cur;
+      save();
+      return cur;
+    },
+
+    /* 班级的上课次数 / 出勤，来自教务快照（未同步返回 null） */
+    classEduProgress(classId) {
+      ensure();
+      var snap = (db.eduSync && db.eduSync.classes || []).filter(function (c) {
+        return c.classId === classId;
+      })[0];
+      return snap || null;
+    },
+    /* 学生的已上课次，来自教务快照（未同步返回 null） */
+    studentEduDone(studentId) {
+      ensure();
+      var found = null;
+      (db.eduSync && db.eduSync.classes || []).forEach(function (c) {
+        (c.students || []).forEach(function (s) {
+          if (s.studentId === studentId) found = s;
+        });
+      });
+      return found;
+    },
+
+    /* 一键同步：调网关 /api/edu/sync，把教务的进度快照落库。
+     * 只覆盖「未上锁」的班级 / 学生字段。返回 {ok, synced, skipped, message}。
+     * 用原生 fetch 而非上层 request：request 是数据通道 IIFE 里的私有函数，这里访问不到。 */
+    async eduSyncAll() {
+      ensure();
+      var r;
+      try {
+        var resp = await fetch('/api/edu/sync', { method: 'POST', credentials: 'same-origin' });
+        r = await resp.json().catch(function () { return {}; });
+      } catch (e) {
+        return { ok: false, message: (e && e.message) || '同步失败，请稍后再试' };
+      }
+      if (!r || !r.ok) {
+        return { ok: false, message: (r && r.message) || '教务信息暂不可用' };
+      }
+      /* 建立 教务班级 → 本地班级 的对齐（按班级名匹配，存 edu_class_id 映射） */
+      var byName = {};
+      db.classes.forEach(function (c) { byName[String(c.name || '').trim()] = c.id; });
+      var snapClasses = [];
+      var syncedClass = 0, skippedClass = 0, syncedStu = 0, skippedStu = 0;
+      (r.classes || []).forEach(function (ec) {
+        var localId = byName[String(ec.name || '').trim()] || null;
+        if (!localId) { skippedClass += 1; return; }
+        var locked = DB.isClassLocked(localId);
+        var stuArr = [];
+        (ec.students || []).forEach(function (es) {
+          var stu = db.students.filter(function (s) {
+            return s.class_id === localId && s.name === es.name;
+          })[0];
+          if (!stu) return;
+          var stuLocked = DB.isStudentLocked(stu.id);
+          if (stuLocked) { skippedStu += 1; } else { syncedStu += 1; }
+          stuArr.push({ studentId: stu.id, name: es.name, my_done: (es.my_progress && typeof es.my_progress.done === 'number') ? es.my_progress.done : null });
+        });
+        if (locked) { skippedClass += 1; } else { syncedClass += 1; }
+        snapClasses.push({
+          classId: localId,
+          eduClassId: ec.id,
+          name: ec.name,
+          class_no: ec.class_no || '',
+          lesson_done: (ec.progress && typeof ec.progress.done === 'number') ? ec.progress.done : null,
+          lesson_total: (ec.progress && typeof ec.progress.total === 'number') ? ec.progress.total : null,
+          student_count: ec.student_count || 0,
+          students: stuArr
+        });
+      });
+      db.eduSync = { at: todayStr(), classes: snapClasses };
+      save();
+      return {
+        ok: true,
+        synced: syncedClass,
+        skipped: skippedClass,
+        syncedStu: syncedStu,
+        skippedStu: skippedStu,
+        message: '已同步 ' + syncedClass + ' 个班、' + syncedStu + ' 名学生' +
+          ((skippedClass + skippedStu) ? '，跳过 ' + (skippedClass + skippedStu) + ' 个已锁定' : '')
       };
     },
 
@@ -16216,7 +16380,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
      * 最后一列空白是故意的：把「改状态」从表格最右边往里收一截，
      * 不然按钮贴着屏幕边，鼠标总要点到边上去。 */
     t += '<table class="roster"><thead><tr>' +
-         '<th style="width:160px">姓名</th><th style="width:88px">标记</th>' +
+         '<th style="width:186px">姓名</th><th style="width:88px">标记</th>' +
          '<th style="width:184px">状态</th><th class="notecol">备注</th>' +
          (showFill ? '<th style="width:76px" class="filcol">资料</th>' : '') +
          (showWeekly ? '<th style="width:76px" class="wkcount">周自评</th>' : '') +
@@ -16236,9 +16400,28 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var open = S.openPanel === s.id;
       var urgent = isUrgentStu(s);
       var allowN2 = !!showNew2 && (showNew2 === 'row' ? !!s.classClosed : true);
+      /* 教务已上课次：未同步 null；锁上显示本地反推值（缺勤少的课次） */
+      var eduDone = DB.studentEduDone(s.id);
+      var stuLocked = DB.isStudentLocked(s.id);
+      var doneVal = null;
+      if (eduDone && !stuLocked) doneVal = eduDone.my_done;
+      /* 已上标签：有值显示数字；没同步显示「已上 —」占位，让老师知道这个字段存在 */
+      var doneTag;
+      if (doneVal != null) {
+        doneTag = '<span class="xedu" title="教务：已上 ' + doneVal + ' 次">已上 ' + doneVal + ' 次</span>';
+      } else if (stuLocked) {
+        doneTag = '<span class="xedu locked" title="已锁定，同步不覆盖">已上 · 本地</span>';
+      } else {
+        doneTag = '<span class="xedu none" title="点「教务信息」从教务拉取">已上 —</span>';
+      }
       t += '<tr data-sid="' + s.id + '"' + (urgent ? ' class="urgent"' : '') + '>';
-      t += '<td><a class="rname" href="#/student/' + s.id + '" data-nav="#/student/' + s.id + '">' + esc(s.name) + '<em>' + esc(s.enName) + '</em>' +
-           (s.crossClass ? '<span class="xclass">业绩归 ' + esc(s.revenueClassName) + '</span>' : '') + '</a></td>';
+      t += '<td><div class="stu-namewrap">' +
+           '<a class="rname" href="#/student/' + s.id + '" data-nav="#/student/' + s.id + '"><span class="nm">' + esc(s.name) + '</span><em>' + esc(s.enName) + '</em>' +
+           (s.crossClass ? '<span class="xclass">业绩归 ' + esc(s.revenueClassName) + '</span>' : '') +
+           doneTag +
+           '</a>' +
+           '<button class="edulock' + (stuLocked ? ' locked' : '') + '" data-edulock-stu="' + s.id + '" title="' + (stuLocked ? '已锁定：同步教务不会覆盖这个学生' : '点此锁定，让同步跳过这个学生') + '">' +
+           lockSvg(stuLocked) + '</button></div></td>';
       t += '<td class="fcell">' + flagTags(s.flags) + '</td>';
       t += '<td class="stcell">' + stPill(s) +
            (pendingOf(s.id) && pendingOf(s.id).ops.length
@@ -16330,6 +16513,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  /* 锁图标：locked=true 闭合锁，false 开锁 */
+  function lockSvg(locked) {
+    return locked
+      ? '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1Zm1 0h4V5a2 2 0 1 0-4 0v2Z"/></svg>'
+      : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 7V5a3 3 0 0 1 6 0v2"/><rect x="3.5" y="7" width="9" height="6.5" rx="1"/></svg>';
   }
   /* 全站百分比统一口径：两位小数（73.33%）。
    * 升学率、完成率、进度都走这两个函数，别再各处 toFixed。 */
@@ -16760,6 +16950,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var info = await DB.getClass(classId);
     if (!info) { go('#/'); return; }
     var list = await DB.listStudents(classId);
+    /* 教务快照：这个班的上课次数 / 出勤（未同步则 null） */
+    var eduProg = DB.classEduProgress(classId);
+    var clsLocked = DB.isClassLocked(classId);
     /* 市场连报的人照常出现在名单里，带「市场」小标签，
      * 只是不进有效人数（升学率的分母）。 */
     var main = list.slice();
@@ -16812,8 +17005,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     }
 
     var h = '';
-    h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a></div>';
+    h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a> <span class="crumb-sep">›</span> <span class="crumb-cur">班级</span></div>';
     h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +
+         '<span class="tag tag-cls">班级</span>' +
          '<span class="tag">' + esc(info.note || '') + '</span>' +
          (info.closed ? '<span class="tag closed">已结课 · 数据保留</span>' : '') +
          (info.closed ? '<span class="tag">已开班 <b>' + n2Started + '</b> · 未开班 <b>' + (list.length - n2Started) + '</b></span>' : '') +
@@ -16824,18 +17018,32 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
          '<button class="tinybtn" data-toggleclosed="' + info.id + '" data-wasclosed="' + (info.closed ? '1' : '0') + '">' +
          (info.closed ? '恢复开课' : '标记结课') + '</button>' +
          '<span class="sp"></span>' +
-         '<button class="btn-ghost" data-promote="' + info.id + '">整班升学</button>' +
-         '<button class="btn-ghost" data-hoopen="1">交接学生</button>' +
+         '<button class="btn-ghost" data-promote="' + info.id + '" title="把全班学生批量复制到目标老师的班级（原班保留）">整班交接</button>' +
+         '<button class="btn-ghost" data-hoopen="1" title="挑几个学生复制到目标老师的班级（原班保留）">交接学生</button>' +
          '<button class="btn-ghost danger" data-delcls="' + info.id + '">删除班级</button></div>';
 
     /* 指标条 */
-    h += '<div class="kpis">';
+    h += '<div class="kpis kpis-edu">';
     h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + info.den + '<small> / ' + info.total + ' 人</small></div></div>';
     h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
     h += '<div class="kpi"><div class="k">单报</div><div class="v num">' + info.single + '</div></div>';
     h += '<div class="kpi"><div class="k">连报</div><div class="v num">' + info.joint + '</div></div>';
     h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '<small> ' + pct(info.refundRate) + '</small></div></div>';
     h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div>';
+    /* 教务同步的两项：上课次数 + 出勤（已上/总）。锁上后显示本地手工值，解锁显示教务值。 */
+    h += '<div class="kpi' + (clsLocked ? ' edu-locked' : '') + '"><div class="k">上课次数' +
+         '<button class="edulock' + (clsLocked ? ' locked' : '') + '" data-edulock-cls="' + info.id + '" title="' + (clsLocked ? '已锁定：同步教务不会覆盖这个班' : '点此锁定，让同步跳过这个班') + '">' +
+         lockSvg(clsLocked) + '</button></div>' +
+         '<div class="v num edu-num">' + (clsLocked || !eduProg ? info.lesson_no : (eduProg.lesson_done == null ? info.lesson_no : eduProg.lesson_done)) +
+         (eduProg ? '<small class="edu-src">' + (clsLocked ? '本地' : '教务') + '</small>' : '<small class="edu-src">未同步</small>') + '</div></div>';
+    h += '<div class="kpi' + (clsLocked ? ' edu-locked' : '') + '"><div class="k">出勤进度' +
+         '<button class="edulock' + (clsLocked ? ' locked' : '') + '" data-edulock-cls="' + info.id + '" title="' + (clsLocked ? '已锁定：同步教务不会覆盖这个班' : '点此锁定，让同步跳过这个班') + '">' +
+         lockSvg(clsLocked) + '</button></div>' +
+         '<div class="v num edu-num">' +
+         (eduProg && !clsLocked
+           ? (eduProg.lesson_done == null ? '—' : (eduProg.lesson_done + '<small class="edu-src"> / ' + (eduProg.lesson_total == null ? '?' : eduProg.lesson_total) + ' 课</small>'))
+           : '—<small class="edu-src">' + (clsLocked ? '本地' : '未同步') + '</small>') +
+         '</div></div>';
     h += '</div>';
 
     /* 分布条：8 个阶段 + 2 个标记。
@@ -18231,7 +18439,7 @@ async function tdNavWeek(delta) {
     return S.newClassOpen || S.newStuOpen || S.dataOpen || !!S.hoOpen ||
            S.impOpen || S.exportOpen || !!S.delStu || !!S.delCls || !!S.dateEdit ||
            !!S.schEdit || !!S.lessonRec || !!S.promo || !!S.planDraft ||
-           !!S.todoCell ||
+           !!S.todoCell || !!S.eduOpen ||
            !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open);
   }
 
@@ -18239,6 +18447,7 @@ async function tdNavWeek(delta) {
     renderNewClassModal();
     renderNewStuModal();
     renderDataModal();
+    renderEduModal();
     renderDeleteModal();
     renderOpenDateModal();
     renderScheduleModal();
@@ -18251,6 +18460,56 @@ async function tdNavWeek(delta) {
     renderHandoffModal();
     var root = document.getElementById('modalRoot');
     if (root && !anyModalOpen()) root.innerHTML = '';
+  }
+
+  function renderEduModal() {
+    var root = document.getElementById('modalRoot');
+    if (!S.eduOpen) return;
+    var snap = (DB.getEduSnapshot().classes) || [];
+    var syncAt = DB.getEduSnapshot().at || '';
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(720px,100%)">';
+    h += '<div class="pm-head"><b>教务信息</b><span class="muted small">' +
+         (snap.length ? '从教务同步到 ' + snap.length + ' 个班' : '还没有同步过') +
+         (syncAt ? ' · ' + syncAt : '') +
+         '</span><span class="sp"></span>' +
+         '<button class="btn-ghost" data-edusyncnow="1">' + (S.eduSyncing ? '同步中…' : '立即同步') + '</button>' +
+         '<button class="x" data-closeedu="1">×</button></div>';
+    h += '<div class="fb-body" style="max-height:62vh;overflow:auto">';
+
+    if (!snap.length) {
+      h += '<div class="empty" style="padding:28px 16px">还没有从教务同步过数据。<br>点右上角「立即同步」拉取班级上课次数、出勤和学生已上课次。</div>';
+    } else {
+      snap.forEach(function (c) {
+        var locked = DB.isClassLocked(c.classId);
+        h += '<div class="edu-cls' + (locked ? ' locked' : '') + '">';
+        h += '<div class="edu-cls-head">' +
+             '<b>' + esc(c.name) + '</b>' +
+             (c.class_no ? '<span class="muted small">' + esc(c.class_no) + '</span>' : '') +
+             '<span class="muted small">上课 ' + (c.lesson_done == null ? '—' : c.lesson_done) +
+             (c.lesson_total != null ? ' / ' + c.lesson_total : '') + ' 次 · ' +
+             (c.student_count || 0) + ' 人</span>' +
+             (locked ? '<span class="edubadge">已锁定</span>' : '') +
+             '</div>';
+        var stus = c.students || [];
+        if (stus.length) {
+          h += '<div class="edu-stu-list">';
+          stus.forEach(function (s) {
+            var sl = DB.isStudentLocked(s.studentId);
+            h += '<span class="edu-stu' + (sl ? ' locked' : '') + '">' + esc(s.name) +
+                 (s.my_done == null ? '' : ' · 已上 ' + s.my_done + ' 次') +
+                 (sl ? ' 🔒' : '') + '</span>';
+          });
+          h += '</div>';
+        } else {
+          h += '<div class="muted small" style="padding:4px 0 0">名单未匹配到本地学生（班级名或学生名对不上）</div>';
+        }
+        h += '</div>';
+      });
+    }
+    h += '<div class="edu-hint">锁了锁的班级和学生，同步时保留本地值、不被教务覆盖。每个字段旁的锁图标就是开关。</div>';
+    h += '</div></div></div>';
+    root.innerHTML = h;
   }
 
   function renderDeleteModal() {
@@ -18910,14 +19169,19 @@ async function tdNavWeek(delta) {
     });
     h += '</div></div></div>';
 
-    h += '<div class="fld"><label>选学生' + (picked.length ? '（已选 ' + picked.length + ' 人）' : '') + '</label><div><div class="abpick">';
+    h += '<div class="fld"><label>选学生' + (picked.length ? '（已选 ' + picked.length + ' 人）' : '') + '</label><div>';
+    h += '<div class="ho-bulk">' +
+         '<button type="button" class="btn-ghost" data-hoall="1">全选</button>' +
+         '<button type="button" class="btn-ghost" data-honone="1">全不选</button>' +
+         '</div>';
+    h += '<div class="abpick">';
     if (!roster.length) h += '<span class="muted small">这个班没有学生</span>';
     roster.forEach(function (x) {
       h += '<button type="button" class="abchip' + (S.hoSelected[x.id] ? ' on' : '') +
            '" data-hostu="' + esc(x.id) + '">' + esc(x.name) +
            (x.transferredOut ? '<em style="opacity:.6">·已转出</em>' : '') + '</button>';
     });
-    h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个。</div></div></div>';
+    h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个，或点「全选」整班交接。</div></div></div>';
 
     h += '<div class="fld"><label>校区筛选（可留空）</label><div>' +
          '<input class="dtext" data-hocampus="1" list="hoCampusList" maxlength="40" ' +
@@ -23859,7 +24123,6 @@ async function tdNavWeek(delta) {
       ['#/show', 'nav-teach'],
       ['#/students', 'nav-students'],
       ['#/student/', 'nav-students'],
-      ['#/class/', 'nav-students'],
       ['#/promo', 'nav-promo'],
       ['#/follow', 'nav-promo'],
       ['#/forms', 'nav-forms'],
@@ -24048,8 +24311,47 @@ async function tdNavWeek(delta) {
     }
   });
 
+  /* 打开学生交接弹层。preSelectAll=true 时把当前班学生全部预选（整班批量交接用）。 */
+  async function openHandoff(preSelectAll) {
+    S.hoOpen = true;
+    S.hoBusy = false;
+    S.hoSelected = {};
+    S.hoCampus = await DB.getCampus();
+    S.hoMyClasses = await DB.listClasses();
+    S.hoStudents = await DB.listAllStudents();
+    var hashClass = (S.currentHash && S.currentHash.indexOf('#/class/') === 0)
+      ? S.currentHash.replace('#/class/', '').split('/')[0] : '';
+    S.hoFromClass = (S.stuClass && S.stuClass !== 'all') ? S.stuClass
+      : (hashClass || ((S.hoMyClasses[0] && S.hoMyClasses[0].id) || ''));
+    if (preSelectAll && S.hoFromClass) {
+      var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
+      roster.forEach(function (x) { S.hoSelected[x.id] = true; });
+    }
+    var trAll = await DB.listHandoffTeachers(S.hoCampus);
+    S.hoTeachers = trAll.ok ? trAll.items : [];
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
+    renderAllModals();
+  }
+
   document.addEventListener('click', async function (e) {
     var t = e.target;
+
+    /* 教务锁：点班级锁 / 学生锁，切换锁定状态，重画当前视图 */
+    var edulockBtn = t.closest && t.closest('[data-edulock-cls], [data-edulock-stu]');
+    if (edulockBtn) {
+      var clsLockId = edulockBtn.getAttribute('data-edulock-cls');
+      var stuLockId = edulockBtn.getAttribute('data-edulock-stu');
+      if (clsLockId) {
+        await DB.toggleClassLock(clsLockId);
+        toast(DB.isClassLocked(clsLockId) ? '已锁定：同步教务不再覆盖这个班' : '已解锁：同步教务会覆盖这个班');
+        renderClass(clsLockId);
+      } else if (stuLockId) {
+        await DB.toggleStudentLock(stuLockId);
+        toast(DB.isStudentLocked(stuLockId) ? '已锁定：同步教务不再覆盖这个学生' : '已解锁：同步教务会覆盖这个学生');
+        refreshRoster();
+      }
+      return;
+    }
 
     /* 从其它表自动补全：程序先抽候选，AI 对着原文核对一遍，只补认可的 */
     if (t.closest && t.closest('[data-afauto]')) {
@@ -24455,20 +24757,8 @@ async function tdNavWeek(delta) {
 
     /* ---------- 学生交接 ---------- */
     if (t.closest && t.closest('[data-hoopen]')) {
-      S.hoOpen = true;
-      S.hoBusy = false;
-      S.hoSelected = {};
-      S.hoCampus = await DB.getCampus();
-      S.hoMyClasses = await DB.listClasses();
-      S.hoStudents = await DB.listAllStudents();
-      var hashClass = (S.currentHash && S.currentHash.indexOf('#/class/') === 0)
-        ? S.currentHash.replace('#/class/', '').split('/')[0] : '';
-      S.hoFromClass = (S.stuClass && S.stuClass !== 'all') ? S.stuClass
-        : (hashClass || ((S.hoMyClasses[0] && S.hoMyClasses[0].id) || ''));
-      var trAll = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = trAll.ok ? trAll.items : [];
-      S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
-      renderAllModals(); return;
+      await openHandoff(false);
+      return;
     }
     if (t.closest && t.closest('[data-hoclose]')) { S.hoOpen = false; renderAllModals(); return; }
 
@@ -24482,6 +24772,15 @@ async function tdNavWeek(delta) {
     if (hoStuEl) {
       var hsid = hoStuEl.getAttribute('data-hostu');
       S.hoSelected[hsid] = !S.hoSelected[hsid];
+      renderAllModals(); return;
+    }
+    if (t.closest && t.closest('[data-hoall]')) {
+      var rosterAll = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
+      rosterAll.forEach(function (x) { S.hoSelected[x.id] = true; });
+      renderAllModals(); return;
+    }
+    if (t.closest && t.closest('[data-honone]')) {
+      S.hoSelected = {};
       renderAllModals(); return;
     }
     if (t.closest && t.closest('[data-hosend]')) {
@@ -24901,23 +25200,8 @@ async function tdNavWeek(delta) {
     /* ---- 整班升学 ---- */
     var pst = t.closest('[data-promote]');
     if (pst) {
-      var pid = pst.getAttribute('data-promote');
-      var pc = await DB.getClass(pid);
-      var proster = await DB.listStudents(pid);
-      var pcls = await DB.listClasses();
-      var mv0 = {};
-      proster.forEach(function (r) { mv0[r.id] = 'move'; });
-      S.promo = {
-        fromId: pid, fromName: (pc && pc.name) || '',
-        toMode: 'new', toClassId: '', newName: '', newDate: DB.today(),
-        moves: mv0,
-        roster: proster.map(function (r) {
-          return { id: r.id, name: r.name, statusId: r.statusId, statusName: r.statusName };
-        }),
-        classList: pcls.filter(function (c) { return c.id !== pid; })
-          .map(function (c) { return { id: c.id, name: c.name }; })
-      };
-      renderAllModals();
+      /* 「整班升学」改为批量交接：预选当前班全部学生，走交接流程（复制到目标班，原班保留）。 */
+      await openHandoff(true);
       return;
     }
     if (t.hasAttribute('data-promomode')) {
@@ -25235,6 +25519,15 @@ async function tdNavWeek(delta) {
     if (t.closest('[data-closedata]')) {
       S.dataOpen = false; S.dataClearArm = false;
       renderAllModals();
+      return;
+    }
+    if (t.closest('[data-closeedu]')) {
+      S.eduOpen = false;
+      renderAllModals();
+      return;
+    }
+    if (t.closest('[data-edusyncnow]')) {
+      await doEduSync();
       return;
     }
     if (t.closest('[data-armclear]')) {
@@ -26691,6 +26984,34 @@ async function tdNavWeek(delta) {
       S.dataClearArm = false;
       S.cloudOutArm = false;
       renderAllModals();
+    });
+  }
+
+  /* 教务信息：打开查询窗口（查看上次同步结果），并可一键同步。
+   * doEduSync = 真正调教务拉数据的动作；打开窗口只是查询，不强制同步。 */
+  async function doEduSync() {
+    if (S.eduSyncing) return;
+    S.eduSyncing = true;
+    var btn = document.querySelector('[data-edusyncnow]');
+    if (btn) btn.textContent = '同步中…';
+    var res = await DB.eduSyncAll();
+    S.eduSyncing = false;
+    toast(res.message || (res.ok ? '已同步' : '同步失败'), null, res.ok ? '' : 'err');
+    renderEduModal();
+    /* 刷新当前视图，让三个字段显示新值 */
+    if (S.currentHash && S.currentHash.indexOf('#/class/') === 0) {
+      renderClass(S.currentHash.replace('#/class/', ''));
+    } else if (S.currentHash && S.currentHash.indexOf('#/students') === 0) {
+      renderStudents(true);
+    }
+  }
+
+  var btnEduSyncEl = document.getElementById('btnEduSync');
+  if (btnEduSyncEl) {
+    btnEduSyncEl.addEventListener('click', function () {
+      /* 打开教务信息查询窗口（先看上次结果，需要刷新就点窗口里的「立即同步」） */
+      S.eduOpen = true;
+      renderEduModal();
     });
   }
 

@@ -28,8 +28,11 @@ else
   sudo sqlite3 /var/lib/docker/volumes/xinghe-workbench_gateway-data/_data/gateway.db \
     ".backup '/home/deployed/xinghe-workbench/backups/gateway-${TAG}.db'"
   # PostgreSQL 备份（若 postgres 容器在跑）
-  if sudo docker ps --format '{{.Names}}' | grep -q 'postgres'; then
-    sudo docker exec postgres pg_dump -U xinghe -Fc xinghe \
+  # 注意：用 compose 服务名定位，不能写死容器名 postgres —— 实际容器名是 xinghe-workbench-postgres-1，
+  # 之前写 docker exec postgres 找不到容器，pg_dump 静默失败，备份出的是 0 字节空文件（2026-12-02 发现）。
+  # 另外这台机器上还有赛务系统的 postgres（xinghe-saiwu-postgres-1），必须精确匹配本项目的容器。
+  if sudo docker ps --format '{{.Names}}' | grep -q 'xinghe-workbench-postgres'; then
+    sudo docker compose -f "$COMPOSE" exec -T postgres pg_dump -U xinghe -Fc xinghe \
       > "backups/pg-${TAG}.dump" 2>/dev/null \
       && echo "已备份 PostgreSQL：backups/pg-${TAG}.dump" || echo "⚠ PG 备份失败（容器可能未就绪）"
   fi

@@ -900,6 +900,117 @@
       };
     },
 
+    /* ---------------- 教务同步 ---------------- */
+
+    /* 教务快照（eduSync）：给 UI 层读最近一次同步结果。UI 层访问不到 db，只能走这里。 */
+    getEduSnapshot() {
+      ensure();
+      return db.eduSync || { at: '', classes: [] };
+    },
+
+    /* 锁状态：某班级 / 某学生是否上锁（上锁后刷新不覆盖教务值） */
+    isClassLocked(classId) {
+      ensure();
+      return !!(db.eduLocks && db.eduLocks.classes && db.eduLocks.classes[classId]);
+    },
+    isStudentLocked(studentId) {
+      ensure();
+      return !!(db.eduLocks && db.eduLocks.students && db.eduLocks.students[studentId]);
+    },
+    async toggleClassLock(classId) {
+      ensure();
+      var cur = !DB.isClassLocked(classId);
+      db.eduLocks.classes[classId] = cur;
+      save();
+      return cur;
+    },
+    async toggleStudentLock(studentId) {
+      ensure();
+      var cur = !DB.isStudentLocked(studentId);
+      db.eduLocks.students[studentId] = cur;
+      save();
+      return cur;
+    },
+
+    /* 班级的上课次数 / 出勤，来自教务快照（未同步返回 null） */
+    classEduProgress(classId) {
+      ensure();
+      var snap = (db.eduSync && db.eduSync.classes || []).filter(function (c) {
+        return c.classId === classId;
+      })[0];
+      return snap || null;
+    },
+    /* 学生的已上课次，来自教务快照（未同步返回 null） */
+    studentEduDone(studentId) {
+      ensure();
+      var found = null;
+      (db.eduSync && db.eduSync.classes || []).forEach(function (c) {
+        (c.students || []).forEach(function (s) {
+          if (s.studentId === studentId) found = s;
+        });
+      });
+      return found;
+    },
+
+    /* 一键同步：调网关 /api/edu/sync，把教务的进度快照落库。
+     * 只覆盖「未上锁」的班级 / 学生字段。返回 {ok, synced, skipped, message}。
+     * 用原生 fetch 而非上层 request：request 是数据通道 IIFE 里的私有函数，这里访问不到。 */
+    async eduSyncAll() {
+      ensure();
+      var r;
+      try {
+        var resp = await fetch('/api/edu/sync', { method: 'POST', credentials: 'same-origin' });
+        r = await resp.json().catch(function () { return {}; });
+      } catch (e) {
+        return { ok: false, message: (e && e.message) || '同步失败，请稍后再试' };
+      }
+      if (!r || !r.ok) {
+        return { ok: false, message: (r && r.message) || '教务信息暂不可用' };
+      }
+      /* 建立 教务班级 → 本地班级 的对齐（按班级名匹配，存 edu_class_id 映射） */
+      var byName = {};
+      db.classes.forEach(function (c) { byName[String(c.name || '').trim()] = c.id; });
+      var snapClasses = [];
+      var syncedClass = 0, skippedClass = 0, syncedStu = 0, skippedStu = 0;
+      (r.classes || []).forEach(function (ec) {
+        var localId = byName[String(ec.name || '').trim()] || null;
+        if (!localId) { skippedClass += 1; return; }
+        var locked = DB.isClassLocked(localId);
+        var stuArr = [];
+        (ec.students || []).forEach(function (es) {
+          var stu = db.students.filter(function (s) {
+            return s.class_id === localId && s.name === es.name;
+          })[0];
+          if (!stu) return;
+          var stuLocked = DB.isStudentLocked(stu.id);
+          if (stuLocked) { skippedStu += 1; } else { syncedStu += 1; }
+          stuArr.push({ studentId: stu.id, name: es.name, my_done: (es.my_progress && typeof es.my_progress.done === 'number') ? es.my_progress.done : null });
+        });
+        if (locked) { skippedClass += 1; } else { syncedClass += 1; }
+        snapClasses.push({
+          classId: localId,
+          eduClassId: ec.id,
+          name: ec.name,
+          class_no: ec.class_no || '',
+          lesson_done: (ec.progress && typeof ec.progress.done === 'number') ? ec.progress.done : null,
+          lesson_total: (ec.progress && typeof ec.progress.total === 'number') ? ec.progress.total : null,
+          student_count: ec.student_count || 0,
+          students: stuArr
+        });
+      });
+      db.eduSync = { at: todayStr(), classes: snapClasses };
+      save();
+      return {
+        ok: true,
+        synced: syncedClass,
+        skipped: skippedClass,
+        syncedStu: syncedStu,
+        skippedStu: skippedStu,
+        message: '已同步 ' + syncedClass + ' 个班、' + syncedStu + ' 名学生' +
+          ((skippedClass + skippedStu) ? '，跳过 ' + (skippedClass + skippedStu) + ' 个已锁定' : '')
+      };
+    },
+
     /* ---------------- 待办 ---------------- */
 
     async listTasks(from, to) {

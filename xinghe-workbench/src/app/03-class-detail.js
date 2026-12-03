@@ -3,6 +3,9 @@
     var info = await DB.getClass(classId);
     if (!info) { go('#/'); return; }
     var list = await DB.listStudents(classId);
+    /* 教务快照：这个班的上课次数 / 出勤（未同步则 null） */
+    var eduProg = DB.classEduProgress(classId);
+    var clsLocked = DB.isClassLocked(classId);
     /* 市场连报的人照常出现在名单里，带「市场」小标签，
      * 只是不进有效人数（升学率的分母）。 */
     var main = list.slice();
@@ -55,8 +58,9 @@
     }
 
     var h = '';
-    h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a></div>';
+    h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a> <span class="crumb-sep">›</span> <span class="crumb-cur">班级</span></div>';
     h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +
+         '<span class="tag tag-cls">班级</span>' +
          '<span class="tag">' + esc(info.note || '') + '</span>' +
          (info.closed ? '<span class="tag closed">已结课 · 数据保留</span>' : '') +
          (info.closed ? '<span class="tag">已开班 <b>' + n2Started + '</b> · 未开班 <b>' + (list.length - n2Started) + '</b></span>' : '') +
@@ -67,18 +71,32 @@
          '<button class="tinybtn" data-toggleclosed="' + info.id + '" data-wasclosed="' + (info.closed ? '1' : '0') + '">' +
          (info.closed ? '恢复开课' : '标记结课') + '</button>' +
          '<span class="sp"></span>' +
-         '<button class="btn-ghost" data-promote="' + info.id + '">整班升学</button>' +
-         '<button class="btn-ghost" data-hoopen="1">交接学生</button>' +
+         '<button class="btn-ghost" data-promote="' + info.id + '" title="把全班学生批量复制到目标老师的班级（原班保留）">整班交接</button>' +
+         '<button class="btn-ghost" data-hoopen="1" title="挑几个学生复制到目标老师的班级（原班保留）">交接学生</button>' +
          '<button class="btn-ghost danger" data-delcls="' + info.id + '">删除班级</button></div>';
 
     /* 指标条 */
-    h += '<div class="kpis">';
+    h += '<div class="kpis kpis-edu">';
     h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + info.den + '<small> / ' + info.total + ' 人</small></div></div>';
     h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
     h += '<div class="kpi"><div class="k">单报</div><div class="v num">' + info.single + '</div></div>';
     h += '<div class="kpi"><div class="k">连报</div><div class="v num">' + info.joint + '</div></div>';
     h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '<small> ' + pct(info.refundRate) + '</small></div></div>';
     h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div>';
+    /* 教务同步的两项：上课次数 + 出勤（已上/总）。锁上后显示本地手工值，解锁显示教务值。 */
+    h += '<div class="kpi' + (clsLocked ? ' edu-locked' : '') + '"><div class="k">上课次数' +
+         '<button class="edulock' + (clsLocked ? ' locked' : '') + '" data-edulock-cls="' + info.id + '" title="' + (clsLocked ? '已锁定：同步教务不会覆盖这个班' : '点此锁定，让同步跳过这个班') + '">' +
+         lockSvg(clsLocked) + '</button></div>' +
+         '<div class="v num edu-num">' + (clsLocked || !eduProg ? info.lesson_no : (eduProg.lesson_done == null ? info.lesson_no : eduProg.lesson_done)) +
+         (eduProg ? '<small class="edu-src">' + (clsLocked ? '本地' : '教务') + '</small>' : '<small class="edu-src">未同步</small>') + '</div></div>';
+    h += '<div class="kpi' + (clsLocked ? ' edu-locked' : '') + '"><div class="k">出勤进度' +
+         '<button class="edulock' + (clsLocked ? ' locked' : '') + '" data-edulock-cls="' + info.id + '" title="' + (clsLocked ? '已锁定：同步教务不会覆盖这个班' : '点此锁定，让同步跳过这个班') + '">' +
+         lockSvg(clsLocked) + '</button></div>' +
+         '<div class="v num edu-num">' +
+         (eduProg && !clsLocked
+           ? (eduProg.lesson_done == null ? '—' : (eduProg.lesson_done + '<small class="edu-src"> / ' + (eduProg.lesson_total == null ? '?' : eduProg.lesson_total) + ' 课</small>'))
+           : '—<small class="edu-src">' + (clsLocked ? '本地' : '未同步') + '</small>') +
+         '</div></div>';
     h += '</div>';
 
     /* 分布条：8 个阶段 + 2 个标记。

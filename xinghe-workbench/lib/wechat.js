@@ -13,7 +13,7 @@
  */
 'use strict';
 
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -35,9 +35,27 @@ function pythonCandidates() {
   return list;
 }
 
+/* 光有 python.exe 不算装好：建了一半的环境（venv 建好、库没装上）也会留着一个
+ * python.exe，排在正确环境前面就会一路报 "No module named 'wechatauto'"。
+ * 所以必须真的 import 一次。 */
+function usablePython(p) {
+  try {
+    if (!p || !fs.existsSync(p)) return false;
+    const r = spawnSync(p, ['-c', 'import wechatauto'], { windowsHide: true, timeout: 30000 });
+    return !!r && r.status === 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+/* 只缓存「找到可用环境」的结果。失败不缓存——老师装完环境回来点重试，
+ * 不重启服务也能立刻生效。 */
+let PY_OK = '';
+
 function findPython() {
+  if (PY_OK) return PY_OK;
   for (const p of pythonCandidates()) {
-    try { if (p && fs.existsSync(p)) return p; } catch (e) {}
+    if (usablePython(p)) { PY_OK = p; return p; }
   }
   return '';
 }
@@ -49,7 +67,8 @@ function runBridge(payload, timeoutMs) {
     const py = findPython();
     if (!py) {
       return resolve({ ok: false, code: 'NoPython',
-        message: '没找到微信读取环境（Python）。双击工作台目录里的 tools\\setup-wechat.bat 装一次就好。' });
+        message: '没找到能用的微信读取环境。双击工作台目录里的 tools\\setup-wechat.bat 装一次；'
+          + '装过也要重跑一次——上次可能只建了环境、库没装成。' });
     }
     try { fs.mkdirSync(BRIDGE_CWD, { recursive: true }); } catch (e) {}
     let child;

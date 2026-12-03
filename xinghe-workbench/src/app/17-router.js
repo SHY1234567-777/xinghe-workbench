@@ -104,7 +104,6 @@
       ['#/show', 'nav-teach'],
       ['#/students', 'nav-students'],
       ['#/student/', 'nav-students'],
-      ['#/class/', 'nav-students'],
       ['#/promo', 'nav-promo'],
       ['#/follow', 'nav-promo'],
       ['#/forms', 'nav-forms'],

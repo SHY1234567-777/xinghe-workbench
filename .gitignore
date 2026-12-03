@@ -85,3 +85,7 @@ deploy/.deploy-build/
 
 # WorkBuddy 项目数据目录（memory/backups/tmp/archive 只在本地）
 .workbuddy/
+
+# ---------- 5. 发布/运行临时产物 ----------
+output/
+.deploy-tag.txt

@@ -541,6 +541,14 @@
     (db.tasks || []).forEach(function (t) {
       if (!Object.prototype.hasOwnProperty.call(t, 'ref')) { t.ref = ''; touched = true; }
     });
+    /* 教务同步（2026-12-02）：锁状态 + 最近一次从教务拉回的进度快照。
+     * eduLocks = { classes: {班级id: true}, students: {学生id: true} } —— 锁了的班级/学生，刷新不覆盖。
+     * eduSync  = { at, classes: [{classId, lesson_done, students:[{studentId, my_done}]}] }
+     *   只存教务的进度值，不覆盖老师本地的学生/班级记录；展示时读它，没有就是「未同步」。 */
+    if (!db.eduLocks || typeof db.eduLocks !== 'object') { db.eduLocks = { classes: {}, students: {} }; }
+    if (!db.eduLocks.classes) db.eduLocks.classes = {};
+    if (!db.eduLocks.students) db.eduLocks.students = {};
+    if (!db.eduSync) db.eduSync = { at: '', classes: [] };
     if (touched) save();
     return db;
   }

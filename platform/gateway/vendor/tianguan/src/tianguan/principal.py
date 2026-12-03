@@ -18,7 +18,7 @@ class Principal:
     """USER（人）或 SERVICE（服务账号）。"""
 
     person_type: str | None
-    """FULL_TIME / PART_TIME / LEARNER（学员）。只用于展示，不要拿它做权限判断。"""
+    """FULL_TIME / PART_TIME / EXTERNAL（外部人员，如学员）。只用于展示，不要拿它做权限判断。"""
 
     name: str | None
     client_id: str | None

@@ -113,8 +113,47 @@
     }
   });
 
+  /* 打开学生交接弹层。preSelectAll=true 时把当前班学生全部预选（整班批量交接用）。 */
+  async function openHandoff(preSelectAll) {
+    S.hoOpen = true;
+    S.hoBusy = false;
+    S.hoSelected = {};
+    S.hoCampus = await DB.getCampus();
+    S.hoMyClasses = await DB.listClasses();
+    S.hoStudents = await DB.listAllStudents();
+    var hashClass = (S.currentHash && S.currentHash.indexOf('#/class/') === 0)
+      ? S.currentHash.replace('#/class/', '').split('/')[0] : '';
+    S.hoFromClass = (S.stuClass && S.stuClass !== 'all') ? S.stuClass
+      : (hashClass || ((S.hoMyClasses[0] && S.hoMyClasses[0].id) || ''));
+    if (preSelectAll && S.hoFromClass) {
+      var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
+      roster.forEach(function (x) { S.hoSelected[x.id] = true; });
+    }
+    var trAll = await DB.listHandoffTeachers(S.hoCampus);
+    S.hoTeachers = trAll.ok ? trAll.items : [];
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
+    renderAllModals();
+  }
+
   document.addEventListener('click', async function (e) {
     var t = e.target;
+
+    /* 教务锁：点班级锁 / 学生锁，切换锁定状态，重画当前视图 */
+    var edulockBtn = t.closest && t.closest('[data-edulock-cls], [data-edulock-stu]');
+    if (edulockBtn) {
+      var clsLockId = edulockBtn.getAttribute('data-edulock-cls');
+      var stuLockId = edulockBtn.getAttribute('data-edulock-stu');
+      if (clsLockId) {
+        await DB.toggleClassLock(clsLockId);
+        toast(DB.isClassLocked(clsLockId) ? '已锁定：同步教务不再覆盖这个班' : '已解锁：同步教务会覆盖这个班');
+        renderClass(clsLockId);
+      } else if (stuLockId) {
+        await DB.toggleStudentLock(stuLockId);
+        toast(DB.isStudentLocked(stuLockId) ? '已锁定：同步教务不再覆盖这个学生' : '已解锁：同步教务会覆盖这个学生');
+        refreshRoster();
+      }
+      return;
+    }
 
     /* 从其它表自动补全：程序先抽候选，AI 对着原文核对一遍，只补认可的 */
     if (t.closest && t.closest('[data-afauto]')) {
@@ -520,20 +559,8 @@
 
     /* ---------- 学生交接 ---------- */
     if (t.closest && t.closest('[data-hoopen]')) {
-      S.hoOpen = true;
-      S.hoBusy = false;
-      S.hoSelected = {};
-      S.hoCampus = await DB.getCampus();
-      S.hoMyClasses = await DB.listClasses();
-      S.hoStudents = await DB.listAllStudents();
-      var hashClass = (S.currentHash && S.currentHash.indexOf('#/class/') === 0)
-        ? S.currentHash.replace('#/class/', '').split('/')[0] : '';
-      S.hoFromClass = (S.stuClass && S.stuClass !== 'all') ? S.stuClass
-        : (hashClass || ((S.hoMyClasses[0] && S.hoMyClasses[0].id) || ''));
-      var trAll = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = trAll.ok ? trAll.items : [];
-      S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
-      renderAllModals(); return;
+      await openHandoff(false);
+      return;
     }
     if (t.closest && t.closest('[data-hoclose]')) { S.hoOpen = false; renderAllModals(); return; }
 
@@ -547,6 +574,15 @@
     if (hoStuEl) {
       var hsid = hoStuEl.getAttribute('data-hostu');
       S.hoSelected[hsid] = !S.hoSelected[hsid];
+      renderAllModals(); return;
+    }
+    if (t.closest && t.closest('[data-hoall]')) {
+      var rosterAll = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
+      rosterAll.forEach(function (x) { S.hoSelected[x.id] = true; });
+      renderAllModals(); return;
+    }
+    if (t.closest && t.closest('[data-honone]')) {
+      S.hoSelected = {};
       renderAllModals(); return;
     }
     if (t.closest && t.closest('[data-hosend]')) {
@@ -966,23 +1002,8 @@
     /* ---- 整班升学 ---- */
     var pst = t.closest('[data-promote]');
     if (pst) {
-      var pid = pst.getAttribute('data-promote');
-      var pc = await DB.getClass(pid);
-      var proster = await DB.listStudents(pid);
-      var pcls = await DB.listClasses();
-      var mv0 = {};
-      proster.forEach(function (r) { mv0[r.id] = 'move'; });
-      S.promo = {
-        fromId: pid, fromName: (pc && pc.name) || '',
-        toMode: 'new', toClassId: '', newName: '', newDate: DB.today(),
-        moves: mv0,
-        roster: proster.map(function (r) {
-          return { id: r.id, name: r.name, statusId: r.statusId, statusName: r.statusName };
-        }),
-        classList: pcls.filter(function (c) { return c.id !== pid; })
-          .map(function (c) { return { id: c.id, name: c.name }; })
-      };
-      renderAllModals();
+      /* 「整班升学」改为批量交接：预选当前班全部学生，走交接流程（复制到目标班，原班保留）。 */
+      await openHandoff(true);
       return;
     }
     if (t.hasAttribute('data-promomode')) {
@@ -1300,6 +1321,15 @@
     if (t.closest('[data-closedata]')) {
       S.dataOpen = false; S.dataClearArm = false;
       renderAllModals();
+      return;
+    }
+    if (t.closest('[data-closeedu]')) {
+      S.eduOpen = false;
+      renderAllModals();
+      return;
+    }
+    if (t.closest('[data-edusyncnow]')) {
+      await doEduSync();
       return;
     }
     if (t.closest('[data-armclear]')) {
@@ -2756,6 +2786,34 @@
       S.dataClearArm = false;
       S.cloudOutArm = false;
       renderAllModals();
+    });
+  }
+
+  /* 教务信息：打开查询窗口（查看上次同步结果），并可一键同步。
+   * doEduSync = 真正调教务拉数据的动作；打开窗口只是查询，不强制同步。 */
+  async function doEduSync() {
+    if (S.eduSyncing) return;
+    S.eduSyncing = true;
+    var btn = document.querySelector('[data-edusyncnow]');
+    if (btn) btn.textContent = '同步中…';
+    var res = await DB.eduSyncAll();
+    S.eduSyncing = false;
+    toast(res.message || (res.ok ? '已同步' : '同步失败'), null, res.ok ? '' : 'err');
+    renderEduModal();
+    /* 刷新当前视图，让三个字段显示新值 */
+    if (S.currentHash && S.currentHash.indexOf('#/class/') === 0) {
+      renderClass(S.currentHash.replace('#/class/', ''));
+    } else if (S.currentHash && S.currentHash.indexOf('#/students') === 0) {
+      renderStudents(true);
+    }
+  }
+
+  var btnEduSyncEl = document.getElementById('btnEduSync');
+  if (btnEduSyncEl) {
+    btnEduSyncEl.addEventListener('click', function () {
+      /* 打开教务信息查询窗口（先看上次结果，需要刷新就点窗口里的「立即同步」） */
+      S.eduOpen = true;
+      renderEduModal();
     });
   }
 

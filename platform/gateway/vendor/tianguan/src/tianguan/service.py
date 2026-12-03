@@ -58,6 +58,17 @@ DELEGATION_GRANT = "urn:tianguan:params:oauth:grant-type:delegation"
 DELEGATION_MAX_LIFETIME = 300
 
 
+def _external_item(person: dict[str, Any]) -> dict[str, Any]:
+    """只发接口认识的字段；org_nodes 缺省为空列表（表示不在本类任何部门）。"""
+    return {
+        "ref": person.get("ref", ""),
+        "real_name": person.get("real_name", ""),
+        "name": person.get("name"),
+        "phone": person.get("phone", ""),
+        "org_nodes": [str(n) for n in person.get("org_nodes") or []],
+    }
+
+
 class DelegationClient:
     """代某人访问别的系统（设计规范第 12.2 节）：本系统由天关管理员设为发起方、目标系统允许了本系统之后，
     用本系统的密钥向天关换此人在目标系统的令牌（sub 是此人在目标系统的编号，act.sub 是本系统代码）。
@@ -289,6 +300,54 @@ class CoreClient:
         """
         body = {"login": login, "client_ip": client_ip}
         return await self._call("POST", "/api/v1/password-resets", json=body)
+
+    # ── 写入外部人员（v4.33：要有「写入外部人员」数据权限，且天关管理员允许本系统写这个类别） ──────
+
+    async def write_external_persons(
+        self, category: str, persons: list[dict[str, Any]], *, dry_run: bool = False
+    ) -> dict[str, Any]:
+        """按类别写入外部人员（如 category="learner" 写学员），一次最多 100 条，每分钟最多 60 次。
+
+        persons 每项：{"ref": 本系统里的编号, "real_name": 实名, "name": 昵称（可空）, "phone": 主手机号,
+        "org_nodes": [此人应在的本类部门编号]}。部门以本次为准：多出的开设，少了的结束；空列表结束此人在本类的
+        全部任职。同一条重复写入结果不变，可以放心重试。
+
+        返回 {"category", "dry_run", "results": [{"ref", "result", "sub", "warnings", "error"?, "message"?}]}，
+        result 是 created / attached / updated / unchanged / ended / pending_review / held / rejected 之一，
+        一条出错不影响其他条。dry_run=True 只算结果、不写入，供首次导入前预演。
+        类别不存在抛 CoreRejected（code 为 CATEGORY_NOT_FOUND）；不允许写这个类别为 CATEGORY_NOT_GRANTED；
+        写得太频繁为 RATE_LIMITED。
+        """
+        params: dict[str, Any] = {"category": category}
+        if dry_run:
+            params["dry_run"] = "true"
+        body = {"persons": [_external_item(p) for p in persons]}
+        return await self._call("POST", "/api/v1/external-persons:batch", json=body, params=params)
+
+    async def list_external_persons(
+        self, category: str, cursor: str = "", limit: int = 100
+    ) -> dict[str, Any]:
+        """翻页列出本系统写入的这一类外部人员（按编号排序），供对账：
+        {"category", "persons": [{"ref", "sub", "org_nodes", "status"}], "next_cursor": "..." 或 None}。
+
+        status 是 active / ended / pending_review / rejected。"""
+        params: dict[str, Any] = {"category": category, "limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        return await self._call("GET", "/api/v1/external-persons", params=params)
+
+    async def iter_external_persons(
+        self, category: str, page_size: int = 200
+    ) -> AsyncIterator[dict[str, Any]]:
+        """逐个取出本系统写入的这一类外部人员（自动翻页）。"""
+        cursor = ""
+        while True:
+            page = await self.list_external_persons(category, cursor=cursor, limit=page_size)
+            for person in page["persons"]:
+                yield person
+            cursor = page.get("next_cursor") or ""
+            if not cursor:
+                return
 
     async def _call(
         self,

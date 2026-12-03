@@ -85,6 +85,15 @@ class GatewaySettings:
     xingshi_allow_http: bool = field(default_factory=lambda: _bool("XINGSHI_ALLOW_HTTP", True))
     """星使要求调用地址是 HTTPS；本机联调时才允许 http（星使那边也要开本机 HTTP 接入）。"""
 
+    edu_base_url: str = field(default_factory=lambda: os.getenv("EDU_BASE_URL", "https://cons.singho-global.com").rstrip("/"))
+    """教务系统的对外地址。委派接口挂在它下面的 /api/v1/delegated/。"""
+
+    edu_system_code: str = field(default_factory=lambda: os.getenv("EDU_SYSTEM_CODE", "singho-tms"))
+    """教务在天关注册的系统代码（委派的 audience）。实测 = singho-tms。"""
+
+    edu_timeout: float = field(default_factory=lambda: float(os.getenv("EDU_TIMEOUT", "15")))
+    """调教务委派接口的超时（秒）。"""
+
 
 SETTINGS = GatewaySettings()
 
