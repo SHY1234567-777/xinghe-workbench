@@ -15,6 +15,8 @@ platform/gateway/data/
 
 # 不属于运行时的东西
 _入包解压/
+.deploy-build/
+output/
 dist/
 design/
 docs/
@@ -22,6 +24,7 @@ tools/
 .git/
 .playwright-cli/
 **/*.bak*
+**/*.tar
 **/*.tar.gz
 **/*.zip
 **/*.apk
