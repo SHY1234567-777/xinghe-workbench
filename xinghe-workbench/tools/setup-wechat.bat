@@ -46,11 +46,14 @@ if not defined PYEXE (
   )
 )
 rem uv 装的 Python（py 启动器认不出来，但完全能用）
-for /d %%D in ("%LOCALAPPDATA%\uv\python\cpython-3.12*") do (
-  if not defined PYEXE if exist "%%D\python.exe" set "PYEXE=%%D\python.exe"
-)
-for /d %%D in ("%LOCALAPPDATA%\uv\python\cpython-3.11*") do (
-  if not defined PYEXE if exist "%%D\python.exe" set "PYEXE=%%D\python.exe"
+rem uv 在 Windows 默认放 %APPDATA%\uv\python，老版本可能放 %LOCALAPPDATA%，两处都查
+for %%R in ("%APPDATA%\uv\python" "%LOCALAPPDATA%\uv\python") do (
+  for /d %%D in ("%%~R\cpython-3.12*") do (
+    if not defined PYEXE if exist "%%D\python.exe" set "PYEXE=%%D\python.exe"
+  )
+  for /d %%D in ("%%~R\cpython-3.11*") do (
+    if not defined PYEXE if exist "%%D\python.exe" set "PYEXE=%%D\python.exe"
+  )
 )
 
 if not defined PYEXE (

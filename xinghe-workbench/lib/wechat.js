@@ -67,7 +67,8 @@ function runBridge(payload, timeoutMs) {
     const py = findPython();
     if (!py) {
       return resolve({ ok: false, code: 'NoPython',
-        message: '没找到能用的微信读取环境。双击工作台目录里的 tools\\setup-wechat.bat 装一次；'
+        message: '没找到能用的微信读取环境。双击 setup-wechat.bat 装一次'
+          + '（在助手安装目录里，或工作台的 tools\\ 目录下）；'
           + '装过也要重跑一次——上次可能只建了环境、库没装成。' });
     }
     try { fs.mkdirSync(BRIDGE_CWD, { recursive: true }); } catch (e) {}
