@@ -238,17 +238,18 @@
 
     view.innerHTML = h;
 
-    /* 只读：禁掉所有可点击格子 + 组级凭证 + 照片缩略图（换成占位，不加载真实图） */
+    /* 只读：禁掉所有可点击格子 + 组级凭证，保证不能改动 */
     var cells = view.querySelectorAll('[data-tdcell], [data-tdproof]');
     for (var i = 0; i < cells.length; i++) {
       cells[i].removeAttribute('data-tdcell');
       cells[i].removeAttribute('data-tdproof');
       cells[i].style.cursor = 'default';
     }
-    /* 照片缩略图：只读视角不签名加载，隐藏破图标，保留 state 文字 */
-    var thumbs = view.querySelectorAll('.td-thumb');
-    for (var k = 0; k < thumbs.length; k++) {
-      thumbs[k].style.display = 'none';
+    /* 照片缩略图：复用现有的批量签名填充（todoHydrateThumbs），
+     * 照片路径是 users/{老师uid}/todo/... 完整路径，签名的 URL 谁拿到谁可读，
+     * 所以管理员能直接看到目标老师拍的照片。签不到就自动隐藏，不显示破图。 */
+    if (typeof todoHydrateThumbs === 'function') {
+      todoHydrateThumbs();
     }
   }
 
