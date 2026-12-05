@@ -292,6 +292,48 @@ if (PAGE_SYNC_ON) {
   pageState = Object.assign({}, pageState, { ok: true, build: localPageBuild(), error: '页面同步已关闭（CICI_PAGE_SYNC=0）' });
 }
 
+/* ---------- 接口限流 ----------
+ * 页面里那个 tk_ 口令是「门闩」不是安全边界（前端代码谁都能看），
+ * 所以它挡不住有人拿去刷转写接口 —— ASR 按量计费，刷的是真金白银。
+ * 这里按真实客户端 IP 做 60 秒窗口限流：
+ *   /asr         每分钟 60 次   正常一次转写最多 24 段（40 分钟音频、3 段并发）
+ *   /asr/status  每分钟 300 次  每段要轮询若干次
+ * 阈值留足余量，只有明显异常的机器频率会被挡，正常老师碰不到。
+ */
+const RL_WINDOW = 60 * 1000;
+const RL_LIMITS = { '/asr': 60, '/asr/status': 300 };
+const rlBuckets = new Map();          /* key -> { ts, n } */
+
+function clientIp(req) {
+  /* nginx 用 $remote_addr 强制覆盖 X-Real-IP，客户端自己带的会被冲掉，可以信 */
+  const real = String(req.headers['x-real-ip'] || '').trim();
+  if (real) return real;
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  if (xff) return xff;
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function rateLimited(req, url) {
+  const limit = RL_LIMITS[url];
+  if (!limit) return false;
+  const key = clientIp(req) + '|' + url;
+  const now = Date.now();
+  let b = rlBuckets.get(key);
+  if (!b || now - b.ts >= RL_WINDOW) {
+    b = { ts: now, n: 1 };
+    rlBuckets.set(key, b);
+    /* 桶只增不减会一直涨内存：攒到一定量顺手扫掉过期的 */
+    if (rlBuckets.size > 5000) {
+      for (const [k, v] of rlBuckets) {
+        if (now - v.ts >= RL_WINDOW) rlBuckets.delete(k);
+      }
+    }
+    return false;
+  }
+  b.n += 1;
+  return b.n > limit;
+}
+
 function sendJSON(res, status, obj, origin) {
   const body = JSON.stringify(obj);
   const headers = {
@@ -529,6 +571,10 @@ const server = http.createServer(async function (req, res) {
   }
   if (origin && !cfg.originAllowed(origin)) {
     sendJSON(res, 403, { ok: false, message: '不允许的来源' }, origin);
+    return;
+  }
+  if (rateLimited(req, url)) {
+    sendJSON(res, 429, { ok: false, code: 'TooMany', message: '请求太频繁，等一分钟再试' }, origin);
     return;
   }
   if (String(req.headers['x-asr-token'] || '') !== cfg.token) {
