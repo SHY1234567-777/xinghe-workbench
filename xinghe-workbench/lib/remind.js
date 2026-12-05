@@ -9,7 +9,7 @@
  *   2) 收件人 = 老师自己的微信 ClawBot。老师扫码一次即绑定，
  *      不用注册第三方服务，也不挂个人微信机器人。
  *   3) 微信限制一条会话最多连发 10 条，老师回一句「1」额度重置。
- *      所以每条提醒末尾都会带「回复 1 可继续接收」。
+ *      所以每条提醒末尾都会报「还剩几条可发 + 回复 1 重置」。
  *   4) 凭据最小化。只存 deviceKey 与通道标识；登录密码可选——填了就能每天拉到最新数据，
  *      不填就只用 App 最近一次同步的快照（加密存储，只在发提醒时用于登录）。
  *
@@ -469,7 +469,32 @@ function loadClawBotConfig() {
 }
 
 const CLAWBOT = loadClawBotConfig();
-const CLAWBOT_TAIL = '\n\n回复 1 可继续接收提醒';
+/* 查不到额度时的兜底尾巴：口径和上面一致，只是不报数字 */
+const CLAWBOT_TAIL = '\n\n—— 回复 1 可重置消息额度';
+
+/* 剩余可发条数的本地估算：tid -> { used, quota, at }
+ * 通道服务每发一条会把 sentSinceCtx 加一，老师回一句话就清零。
+ * 主动推送之间往往隔很久，这里缓存 20 秒只是为了同一分钟内连发几条时
+ * 不重复打接口，而不是为了省那一次请求。 */
+const quotaCache = new Map();
+const QUOTA_TTL = 20000;
+
+async function readQuota(tid) {
+  const now = Date.now();
+  const c = quotaCache.get(tid);
+  if (c && now - c.at < QUOTA_TTL) return c;
+  try {
+    const s = await clawbotJson('/api/status?teacherId=' + encodeURIComponent(tid), null);
+    if (s && s.ok !== false && Number(s.quota) > 0) {
+      const rec = { used: Number(s.used) || 0, quota: Number(s.quota), at: now };
+      quotaCache.set(tid, rec);
+      return rec;
+    }
+  } catch (e) {
+    /* 额度查不到也要照发：提醒本身比那条尾巴重要，尾巴降级成通用提示 */
+  }
+  return c || null;
+}
 
 function hasClawBot(rec) {
   return !!(CLAWBOT.base && CLAWBOT.token && rec && rec.clawbotId);
@@ -491,10 +516,20 @@ function clawPlain(text) {
     .trim();
 }
 
-function withTail(text) {
+/* 尾巴：告诉老师「还能收几条 + 怎么续」。
+ * left 是这条发出去之后还剩几条；查不到额度（null）就走通用文案。
+ * 微信的额度是「老师每发一句话重置 10 条」，不是按天算，所以数字必须自己报，
+ * 老师不看的话发到第 11 条就会静默丢消息（2026-11-26 那次就是这么丢的）。 */
+function tailText(left) {
+  if (left === null || typeof left === 'undefined') return CLAWBOT_TAIL;
+  if (left > 0) return '\n\n—— 还剩 ' + left + ' 条可发消息，回复 1 可重置';
+  return '\n\n—— 本轮可发消息已用完，回复 1 可重置';
+}
+
+function withTail(text, left) {
   const t = String(text || '');
   if (/回复\s*1/.test(t)) return t;
-  return t + CLAWBOT_TAIL;
+  return t + tailText(left);
 }
 
 async function clawBot(tid, text) {
@@ -522,7 +557,23 @@ async function clawBot(tid, text) {
 async function sendVia(rec, title, content) {
   if (!hasClawBot(rec)) throw new Error('还没绑定微信，请先扫码绑定');
   const body = title ? (title + '\n' + content) : content;
-  const id = await clawBot(rec.clawbotId, withTail(clawPlain(body)));
+  /* 先问通道「本轮已经发了几条」，再算这条发出去之后还剩几条。
+   * 这条本身也占额度，所以要再减 1。 */
+  const q = await readQuota(rec.clawbotId);
+  const left = q ? Math.max(0, q.quota - q.used - 1) : null;
+  let id;
+  try {
+    id = await clawBot(rec.clawbotId, withTail(clawPlain(body), left));
+  } catch (e) {
+    /* 发失败（多半是额度真的用完了）：把本地估算作废，下一条重新问通道 */
+    quotaCache.delete(rec.clawbotId);
+    throw e;
+  }
+  if (q) {
+    quotaCache.set(rec.clawbotId, {
+      used: Math.min(q.quota, q.used + 1), quota: q.quota, at: Date.now()
+    });
+  }
   rec.lastChannel = 'clawbot';
   return id;
 }
