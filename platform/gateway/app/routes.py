@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from tianguan.fastapi import Principal
 
 from . import db, store
+from . import admin_overview
 from .config import SETTINGS
 
 
@@ -138,6 +139,23 @@ def build_router(auth, require_user) -> APIRouter:
         db.update_user(user["id"], {"role": body.role, "updated_at": db.now_iso()})
         db.log_audit("user.role", actor_sub=principal.subject, target_sub=subject, detail=body.role)
         return {"ok": True, "role": body.role}
+
+    @router.get("/admin/overview")
+    async def get_admin_overview(principal: Principal = Depends(require_admin)) -> dict:
+        """管理员总览：所有老师的教学数据 + 升学待办完成情况，按校区分组。"""
+        return admin_overview.overview()
+
+    @router.get("/admin/teacher/{subject}")
+    async def get_admin_teacher(subject: str, principal: Principal = Depends(require_admin)) -> dict:
+        """管理员以只读视角查看某个老师的完整数据。"""
+        return admin_overview.teacher_detail(subject)
+
+    @router.get("/admin/teacher/{subject}/matrix")
+    async def get_admin_teacher_matrix(
+        subject: str, class_id: str = "", principal: Principal = Depends(require_admin)
+    ) -> dict:
+        """管理员以只读视角查看某个老师的升学待办完整矩阵（与老师端口径一致）。"""
+        return admin_overview.teacher_matrix(subject, class_id)
 
     @router.get("/admin/config/wechat-reminder")
     async def get_wechat_reminder(principal: Principal = Depends(require_admin)) -> dict:

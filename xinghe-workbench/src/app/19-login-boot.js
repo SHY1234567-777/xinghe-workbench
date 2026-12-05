@@ -372,6 +372,7 @@
       if (j && j.ok && j.user) {
         window.__TG_USER = j.user;
         S.isAdmin = !!j.user.is_admin;
+        if (typeof updateAdminNav === 'function') updateAdminNav();
       }
     } catch (e) { /* 拿不到就保持原样，不影响使用 */ }
   }
@@ -410,6 +411,7 @@
         } else {
           S.isAdmin = !!(await DB.isAdmin());
         }
+        if (typeof updateAdminNav === 'function') updateAdminNav();
         var cr = await DB.listCampusOptions();
         if (cr && cr.ok) S.campusOptions = cr.items;
         if (S.dataOpen && typeof renderAllModals === 'function') renderAllModals();
@@ -545,4 +547,3 @@
         '<br><br>刷新页面重试；一直不行就清一下浏览器数据。</div>';
     });
   }
-})();

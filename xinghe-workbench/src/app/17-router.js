@@ -112,7 +112,8 @@
       ['#/report', 'nav-report'],
       ['#/todo', 'nav-today'],
       ['#/remind', 'nav-remind'],
-      ['#/remindpush', 'nav-remind']
+      ['#/remindpush', 'nav-remind'],
+      ['#/admin', 'nav-admin']
     ];
     var hitNav = '';
     for (var ni = 0; ni < NAV_MAP.length; ni++) {
@@ -122,7 +123,7 @@
      * AI 页不属于任何一区，干脆不高亮，避免"明明在 AI 页，今天却亮着"。 */
     var isHome = (hash === '#/' || hash === '#' || hash === '');
     var onNav = hitNav || (isHome ? 'nav-today' : '');
-    ['nav-today', 'nav-teach', 'nav-students', 'nav-promo', 'nav-forms', 'nav-homework', 'nav-report', 'nav-remind'
+    ['nav-today', 'nav-teach', 'nav-students', 'nav-promo', 'nav-forms', 'nav-homework', 'nav-report', 'nav-remind', 'nav-admin'
     ].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.className = (id === onNav) ? 'on' : '';
@@ -162,6 +163,8 @@
       await renderRemind();
     } else if (hash === '#/remindpush' || hash === '#/remindpush/') {
       await renderRemindPush();
+    } else if (hash === '#/admin' || hash === '#/admin/') {
+      await renderAdminOverview();
     } else if (hash === '#/report' || hash === '#/report/') {
       await renderReport();
     } else if (hash.indexOf('#/student/') === 0) {
