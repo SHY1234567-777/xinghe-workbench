@@ -7,7 +7,7 @@
 <title>星禾教师工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261205.2043">
+<meta name="app-build" content="20261205.2243">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -5803,7 +5803,30 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
   /* ---- 查询构造器：只实现项目里真正用到的那几个方法 ---- */
   function builder(table) {
-    var q = { table: table, op: 'select', filters: [], values: null, columns: null, single: false, limit: 0 };
+    var q = { table: table, op: 'select', filters: [], values: null, columns: null, single: false, limit: 0, orders: [] };
+
+    /* 排序：后端查询接口只吃 filters/limit，没有 order 参数，所以在拿到 rows 之后本地排。
+     * 这个方法必须存在 —— 缺了它 from().eq().order() 会在取数前抛 TypeError，
+     * 被 async 调用方吞成 unhandled rejection，界面上就是「点按钮没反应」
+     * （2026-12-05 学生交接弹层打不开就是这个原因）。 */
+    function sortRows(rows) {
+      if (!q.orders.length || !rows || rows.length < 2) return rows;
+      var out = rows.slice();
+      out.sort(function (a, b) {
+        for (var i = 0; i < q.orders.length; i++) {
+          var col = q.orders[i][0], asc = q.orders[i][1];
+          var av = a ? a[col] : null, bv = b ? b[col] : null;
+          var cmp;
+          if (av === null || av === undefined) cmp = (bv === null || bv === undefined) ? 0 : -1;
+          else if (bv === null || bv === undefined) cmp = 1;
+          else if (typeof av === 'number' && typeof bv === 'number') cmp = av - bv;
+          else cmp = String(av).localeCompare(String(bv), 'zh-Hans-CN');
+          if (cmp) return asc ? cmp : -cmp;
+        }
+        return 0;
+      });
+      return out;
+    }
 
     function wantsPayload() {
       return !q.columns || q.columns.indexOf('*') >= 0 || q.columns.indexOf('payload') >= 0;
@@ -5857,7 +5880,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
       return request('POST', '/api/db', payload).then(function (j) {
         if (!j.ok) return { data: null, error: { message: j.error || '操作失败' } };
-        var rows = j.data || [];
+        var rows = sortRows(j.data || []);
         if (q.op === 'select') return { data: q.single ? (rows[0] || null) : rows, error: null };
         if (q.single) return { data: rows[0] || null, error: null };
         return { data: rows, error: null };
@@ -5874,6 +5897,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       update: function (values) { q.op = 'update'; q.values = values; return api; },
       delete: function () { q.op = 'delete'; return api; },
       eq: function (col, val) { q.filters.push([col, val]); return api; },
+      order: function (col, opts) {
+        q.orders.push([String(col), !(opts && opts.ascending === false)]);
+        return api;
+      },
       limit: function (n) { q.limit = n; return api; },
       maybeSingle: function () { q.single = true; return run(); },
       then: function (onOk, onErr) { return run().then(onOk, onErr); }
@@ -24332,9 +24359,18 @@ async function tdNavWeek(delta) {
       var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
       roster.forEach(function (x) { S.hoSelected[x.id] = true; });
     }
-    var trAll = await DB.listHandoffTeachers(S.hoCampus);
-    S.hoTeachers = trAll.ok ? trAll.items : [];
-    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
+    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。 */
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = [];
+    renderAllModals();
+    try {
+      var trAll = await DB.listHandoffTeachers(S.hoCampus);
+      S.hoTeachers = trAll.ok ? trAll.items : [];
+      if (!trAll.ok && trAll.error) toast('老师列表没拉到：' + trAll.error);
+    } catch (e) {
+      /* 以前这里不兜底，query 构造器少一个方法就整条链路静默失败 */
+      S.hoTeachers = [];
+      toast('老师列表没拉到：' + String((e && e.message) || e));
+    }
     renderAllModals();
   }
 
@@ -32777,8 +32813,39 @@ var qrcode = function() {
     tdAddFromForm(e.target);
   });
 
-  /* 测试钩子（只有 t.html 被 mk.js 注入 __CICI_TEST 才有值）：
-   * 登录页的状态都在 IIFE 里，外面够不着 —— 暴露只读引用给测试断言。 */
+  /* 兜底：任何处理器里抛的异常都不许静默消失。
+   * 为什么必须加：页面的事件处理器全是委托的 async 函数，里面一句 TypeError
+   * 就会变成 unhandled rejection —— 老师看到的是「点了没反应」，既没有 toast
+   * 也没有报错弹窗，只能截图来问。2026-12-05 的「交接学生」就是这么漏的。
+   * 现在至少会弹一句「操作没完成：xxx」，同时把完整堆栈留在控制台。 */
+  var errToastAt = {};                 /* 同一条错误 5 秒内只弹一次，避免刷屏 */
+  /* 断网/中断类的 rejection 不弹（切页时被取消的请求很常见），只留控制台 */
+  var QUIET_ERR = /(abort|aborted|failed to fetch|networkerror|load failed|network request failed|请求失败)/i;
+  function reportRuntimeError(kind, err) {
+    var raw = (err && (err.message || err.reason && (err.reason.message || err.reason))) || '';
+    var msg = String(raw || '未知错误').split('\n')[0].slice(0, 80);
+    try {
+      console.error('[' + kind + ']', err && (err.reason || err));
+      /* 给冒烟测试留个标记：tools/smoke-buttons.js 靠它判断有没有真异常 */
+      window.__ciciLastError = msg;
+      window.__ciciLastErrorAt = Date.now();
+    } catch (e) { /* 控制台不可用也继续 */ }
+    if (QUIET_ERR.test(msg)) return;
+    var now = Date.now();
+    if (errToastAt[msg] && now - errToastAt[msg] < 5000) return;
+    errToastAt[msg] = now;
+    if (typeof toast === 'function') toast('操作没完成：' + msg, null, 'err');
+  }
+  window.addEventListener('unhandledrejection', function (e) {
+    reportRuntimeError('unhandledRejection', e.reason);
+    if (e.preventDefault) e.preventDefault();
+  });
+  window.addEventListener('error', function (e) {
+    /* 资源加载失败（img/script 404）没有 message 上的业务含义，跳过 */
+    if (!e || !e.message) return;
+    reportRuntimeError('error', e.error || e.message);
+  });
+
   if (window.__CICI_TEST) {
     window.__ciciLogin = loginState;
     window.__ciciAi = { state: aiState, render: renderAi, send: aiSend, confirm: aiConfirm, cancel: aiCancel, execRead: aiExecRead, execWrite: aiExecWrite, tools: AI_TOOLS, picker: aiExportPicker, undo: aiUndo, trim: aiTrimMessages, call: aiCallModel };

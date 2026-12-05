@@ -66,7 +66,30 @@
 
   /* ---- 查询构造器：只实现项目里真正用到的那几个方法 ---- */
   function builder(table) {
-    var q = { table: table, op: 'select', filters: [], values: null, columns: null, single: false, limit: 0 };
+    var q = { table: table, op: 'select', filters: [], values: null, columns: null, single: false, limit: 0, orders: [] };
+
+    /* 排序：后端查询接口只吃 filters/limit，没有 order 参数，所以在拿到 rows 之后本地排。
+     * 这个方法必须存在 —— 缺了它 from().eq().order() 会在取数前抛 TypeError，
+     * 被 async 调用方吞成 unhandled rejection，界面上就是「点按钮没反应」
+     * （2026-12-05 学生交接弹层打不开就是这个原因）。 */
+    function sortRows(rows) {
+      if (!q.orders.length || !rows || rows.length < 2) return rows;
+      var out = rows.slice();
+      out.sort(function (a, b) {
+        for (var i = 0; i < q.orders.length; i++) {
+          var col = q.orders[i][0], asc = q.orders[i][1];
+          var av = a ? a[col] : null, bv = b ? b[col] : null;
+          var cmp;
+          if (av === null || av === undefined) cmp = (bv === null || bv === undefined) ? 0 : -1;
+          else if (bv === null || bv === undefined) cmp = 1;
+          else if (typeof av === 'number' && typeof bv === 'number') cmp = av - bv;
+          else cmp = String(av).localeCompare(String(bv), 'zh-Hans-CN');
+          if (cmp) return asc ? cmp : -cmp;
+        }
+        return 0;
+      });
+      return out;
+    }
 
     function wantsPayload() {
       return !q.columns || q.columns.indexOf('*') >= 0 || q.columns.indexOf('payload') >= 0;
@@ -120,7 +143,7 @@
 
       return request('POST', '/api/db', payload).then(function (j) {
         if (!j.ok) return { data: null, error: { message: j.error || '操作失败' } };
-        var rows = j.data || [];
+        var rows = sortRows(j.data || []);
         if (q.op === 'select') return { data: q.single ? (rows[0] || null) : rows, error: null };
         if (q.single) return { data: rows[0] || null, error: null };
         return { data: rows, error: null };
@@ -137,6 +160,10 @@
       update: function (values) { q.op = 'update'; q.values = values; return api; },
       delete: function () { q.op = 'delete'; return api; },
       eq: function (col, val) { q.filters.push([col, val]); return api; },
+      order: function (col, opts) {
+        q.orders.push([String(col), !(opts && opts.ascending === false)]);
+        return api;
+      },
       limit: function (n) { q.limit = n; return api; },
       maybeSingle: function () { q.single = true; return run(); },
       then: function (onOk, onErr) { return run().then(onOk, onErr); }

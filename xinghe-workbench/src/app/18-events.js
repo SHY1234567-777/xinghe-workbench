@@ -129,9 +129,18 @@
       var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
       roster.forEach(function (x) { S.hoSelected[x.id] = true; });
     }
-    var trAll = await DB.listHandoffTeachers(S.hoCampus);
-    S.hoTeachers = trAll.ok ? trAll.items : [];
-    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
+    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。 */
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = [];
+    renderAllModals();
+    try {
+      var trAll = await DB.listHandoffTeachers(S.hoCampus);
+      S.hoTeachers = trAll.ok ? trAll.items : [];
+      if (!trAll.ok && trAll.error) toast('老师列表没拉到：' + trAll.error);
+    } catch (e) {
+      /* 以前这里不兜底，query 构造器少一个方法就整条链路静默失败 */
+      S.hoTeachers = [];
+      toast('老师列表没拉到：' + String((e && e.message) || e));
+    }
     renderAllModals();
   }
 

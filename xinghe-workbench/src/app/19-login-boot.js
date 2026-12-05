@@ -347,8 +347,39 @@
     tdAddFromForm(e.target);
   });
 
-  /* 测试钩子（只有 t.html 被 mk.js 注入 __CICI_TEST 才有值）：
-   * 登录页的状态都在 IIFE 里，外面够不着 —— 暴露只读引用给测试断言。 */
+  /* 兜底：任何处理器里抛的异常都不许静默消失。
+   * 为什么必须加：页面的事件处理器全是委托的 async 函数，里面一句 TypeError
+   * 就会变成 unhandled rejection —— 老师看到的是「点了没反应」，既没有 toast
+   * 也没有报错弹窗，只能截图来问。2026-12-05 的「交接学生」就是这么漏的。
+   * 现在至少会弹一句「操作没完成：xxx」，同时把完整堆栈留在控制台。 */
+  var errToastAt = {};                 /* 同一条错误 5 秒内只弹一次，避免刷屏 */
+  /* 断网/中断类的 rejection 不弹（切页时被取消的请求很常见），只留控制台 */
+  var QUIET_ERR = /(abort|aborted|failed to fetch|networkerror|load failed|network request failed|请求失败)/i;
+  function reportRuntimeError(kind, err) {
+    var raw = (err && (err.message || err.reason && (err.reason.message || err.reason))) || '';
+    var msg = String(raw || '未知错误').split('\n')[0].slice(0, 80);
+    try {
+      console.error('[' + kind + ']', err && (err.reason || err));
+      /* 给冒烟测试留个标记：tools/smoke-buttons.js 靠它判断有没有真异常 */
+      window.__ciciLastError = msg;
+      window.__ciciLastErrorAt = Date.now();
+    } catch (e) { /* 控制台不可用也继续 */ }
+    if (QUIET_ERR.test(msg)) return;
+    var now = Date.now();
+    if (errToastAt[msg] && now - errToastAt[msg] < 5000) return;
+    errToastAt[msg] = now;
+    if (typeof toast === 'function') toast('操作没完成：' + msg, null, 'err');
+  }
+  window.addEventListener('unhandledrejection', function (e) {
+    reportRuntimeError('unhandledRejection', e.reason);
+    if (e.preventDefault) e.preventDefault();
+  });
+  window.addEventListener('error', function (e) {
+    /* 资源加载失败（img/script 404）没有 message 上的业务含义，跳过 */
+    if (!e || !e.message) return;
+    reportRuntimeError('error', e.error || e.message);
+  });
+
   if (window.__CICI_TEST) {
     window.__ciciLogin = loginState;
     window.__ciciAi = { state: aiState, render: renderAi, send: aiSend, confirm: aiConfirm, cancel: aiCancel, execRead: aiExecRead, execWrite: aiExecWrite, tools: AI_TOOLS, picker: aiExportPicker, undo: aiUndo, trim: aiTrimMessages, call: aiCallModel };

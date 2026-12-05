@@ -27,7 +27,7 @@ const BASE = '_baseline_index.html';
  * 用 process.execPath 调脚本，不依赖 PATH 里有没有 node。
  * 测试脚本自己会打印通过/失败；这里只看退出码，失败就阻断构建。 */
 const SKIP_TESTS = process.argv.includes('--skip-tests');
-const TESTS = ['tools/test-db.js', 'tools/test-todo-20261114.js'];
+const TESTS = ['tools/test-db.js', 'tools/test-todo-20261114.js', 'tools/test-local-cloud-order.js'];
 
 function runPreflight() {
   if (SKIP_TESTS) {
