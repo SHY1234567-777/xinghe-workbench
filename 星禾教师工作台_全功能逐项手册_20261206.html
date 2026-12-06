@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>星禾教师工作台 · 全功能逐项手册</title>
+<style>
+  :root{
+    --brand:#6E8C66; --brand-deep:#4d6a47; --brand-soft:#eef3ec; --brand-line:#d6e2d2;
+    --ink:#1f2420; --ink2:#4a534c; --ink3:#7b857d; --line:#e3e8e0; --line2:#eef1ec;
+    --bg:#fbfcfa; --card:#fff; --warn:#b8791a; --warnbg:#fdf8ef; --danger:#b4453a; --dangerbg:#fcf5f4;
+    --ok:#3f7a4c; --okbg:#f1f7f0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    font-size:14.5px;line-height:1.72;-webkit-font-smoothing:antialiased}
+
+  .layout{display:flex;align-items:flex-start;max-width:1400px;margin:0 auto}
+
+  /* 左目录 */
+  .toc{position:sticky;top:0;width:264px;flex:0 0 264px;height:100vh;overflow-y:auto;
+    padding:22px 14px 40px 24px;border-right:1px solid var(--line);background:#f7f9f5}
+  .toc h1{font-size:15px;margin:0 0 2px;letter-spacing:.2px}
+  .toc .ver{font-size:11.5px;color:var(--ink3);margin-bottom:14px;line-height:1.5}
+  .toc input{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:6px;
+    font-size:12.5px;margin-bottom:12px;background:#fff;outline:none}
+  .toc input:focus{border-color:var(--brand)}
+  .toc a{display:block;padding:4px 8px;font-size:12.8px;color:var(--ink2);text-decoration:none;border-radius:5px;line-height:1.5}
+  .toc a:hover{background:var(--brand-soft);color:var(--brand-deep)}
+  .toc a.grp{margin-top:10px;font-weight:600;color:var(--ink);font-size:12px;letter-spacing:.4px;pointer-events:none;padding-left:0}
+  .toc a.sub{padding-left:16px;font-size:12.3px;color:var(--ink3)}
+
+  /* 正文 */
+  .doc{flex:1;min-width:0;padding:30px 44px 120px;max-width:1000px}
+  .doc-head{border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:8px}
+  .doc-head h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  .doc-head p{margin:0;color:var(--ink3);font-size:13px}
+  .lead{background:var(--brand-soft);border-left:3px solid var(--brand);
+    padding:12px 14px;border-radius:0 6px 6px 0;margin:20px 0 6px;font-size:13.5px;color:var(--ink2)}
+  .lead b{color:var(--brand-deep)}
+
+  section{padding-top:34px}
+  h2{font-size:19px;margin:0 0 4px;letter-spacing:-.2px;scroll-margin-top:20px}
+  h2 .num{color:var(--brand);font-size:14px;font-weight:600;margin-right:8px;letter-spacing:0}
+  h2 + .desc{color:var(--ink3);font-size:13px;margin:0 0 14px}
+  h3{font-size:15.5px;margin:24px 0 8px;color:var(--ink);scroll-margin-top:20px}
+  h3 .tagline{font-weight:400;font-size:12.5px;color:var(--ink3);margin-left:8px}
+
+  table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.3px}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line2)}
+  th{background:#f5f8f3;font-size:12px;color:var(--ink2);font-weight:600;letter-spacing:.3px;white-space:nowrap}
+  td:first-child{width:170px;font-weight:600;color:var(--brand-deep)}
+  td:first-child small{display:block;font-weight:400;color:var(--ink3);font-size:11.5px}
+  tr:last-child td{border-bottom:none}
+  table.plain td:first-child{width:auto;font-weight:400;color:var(--ink)}
+
+  .btn{display:inline-block;font-size:12px;padding:1px 6px;border:1px solid var(--line);
+    border-radius:4px;background:#fff;color:var(--ink2);white-space:nowrap;font-weight:500}
+  .btn.p{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-deep)}
+
+  .note,.warn,.danger,.tip{border-radius:6px;padding:9px 12px;font-size:13px;margin:10px 0}
+  .warn{background:var(--warnbg);border-left:3px solid var(--warn);color:#7a5313}
+  .danger{background:var(--dangerbg);border-left:3px solid var(--danger);color:#8c3a31}
+  .tip{background:var(--okbg);border-left:3px solid var(--ok);color:#33603c}
+  .note{background:#f5f7f4;border-left:3px solid var(--ink3);color:var(--ink2)}
+
+  code{font-family:ui-monospace,Consolas,monospace;font-size:12.4px;
+    background:#eef2ec;padding:1px 5px;border-radius:3px;border:1px solid #e2e8df}
+  .path{color:var(--ink3);font-size:12px}
+
+  /* 状态色块 */
+  .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .d-done{background:#7ba97b}.d-lack{background:#e0b45c}.d-over{background:#c9635a}
+  .d-todo{background:#c8d3c5}.d-fut{background:#e6eae4}.d-dup{background:#9a8fbf}.d-skip{background:#d8dcd6}
+
+  ul.tight{margin:6px 0;padding-left:20px;font-size:13.4px}
+  ul.tight li{margin:2px 0}
+
+  .kbd{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:#fff;
+    border:1px solid #cfd8cb;border-bottom-width:2px;border-radius:4px;padding:0 5px}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;font-size:12.5px}
+  .flow span{background:#fff;border:1px solid var(--line);border-radius:20px;padding:3px 11px;color:var(--ink2)}
+  .flow span i{color:var(--ink3);font-style:normal;margin-left:6px;font-size:11px}
+
+  @media print{
+    .toc{display:none} .doc{padding:0;max-width:none} body{font-size:11pt}
+    section{page-break-inside:auto} h2{page-break-after:avoid} table{page-break-inside:auto}
+    th{background:#f0f0f0 !important;-webkit-print-color-adjust:exact}
+  }
+  @media (max-width:900px){
+    .toc{display:none} .doc{padding:20px 16px 80px}
+    td:first-child{width:auto}
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside class="toc">
+  <h1>全功能逐项手册</h1>
+  <div class="ver">星禾教师工作台 · 按 2026-12-06 线上实际界面逐项核对<br>每个按钮 = 它做什么 + 点了会怎样</div>
+  <input id="tocq" placeholder="筛一下：录作业 / 反馈单 / 备份">
+  <nav id="tocnav">
+    <a href="#s0">读这份手册的方式</a>
+    <a class="grp">一、门与框架</a>
+    <a class="sub" href="#s1">1 登录</a>
+    <a class="sub" href="#s2">2 侧栏与三个常驻入口</a>
+    <a class="grp">二、每天要用的</a>
+    <a class="sub" href="#s3">3 今天（首页）</a>
+    <a class="sub" href="#s4">4 教学 · 排课与课次</a>
+    <a class="sub" href="#s5">5 教学 · 课堂展示</a>
+    <a class="sub" href="#s6">6 学生 · 名单与搜索</a>
+    <a class="sub" href="#s7">7 学生 · 班级详情</a>
+    <a class="sub" href="#s8">8 学生 · 学生档案</a>
+    <a class="sub" href="#s9">9 作业</a>
+    <a class="grp">三、升学</a>
+    <a class="sub" href="#s10">10 升学 · 数据视角</a>
+    <a class="sub" href="#s11">11 升学 · 我的数据</a>
+    <a class="sub" href="#s12">12 升学 · 跟进视角</a>
+    <a class="sub" href="#s13">13 升学 · 升学待办</a>
+    <a class="grp">四、收集与复盘</a>
+    <a class="sub" href="#s14">14 问卷（老师端）</a>
+    <a class="sub" href="#s15">15 问卷（学生填写页）</a>
+    <a class="sub" href="#s16">16 复盘</a>
+    <a class="sub" href="#s17">17 提醒中心</a>
+    <a class="sub" href="#s18">18 微信提醒</a>
+    <a class="sub" href="#s19">19 问小星（AI）</a>
+    <a class="grp">五、设置与后台</a>
+    <a class="sub" href="#s20">20 设置与数据</a>
+    <a class="sub" href="#s21">21 教务信息</a>
+    <a class="sub" href="#s22">22 管理后台（仅管理员）</a>
+    <a class="grp">六、附录</a>
+    <a class="sub" href="#s23">23 所有数字怎么算的</a>
+    <a class="sub" href="#s24">24 限制与红线</a>
+  </nav>
+</aside>
+
+<main class="doc">
+
+<div class="doc-head">
+  <h1>星禾教师工作台 · 全功能逐项手册</h1>
+  <p>覆盖 8 个主菜单、23 个页面、40 多个弹层与面板。每个按钮都写明「做什么、点了会怎样、别踩什么坑」。</p>
+</div>
+
+<div class="lead">
+<b>先记住一件事：这个工作台没有「保存按钮」的地方，都是改完立刻存。</b>
+会明确出现「保存」的只有三种场景：编辑学生资料、编辑问卷、改微信提醒设置。其余所有地方（作业格子、状态按钮、待办勾选、跟进信息）点完就已经写进云端了，不用再找确认。
+</div>
+
+<!-- ================= 0 ================= -->
+<section id="s0">
+<h2><span class="num">00</span>读这份手册的方式</h2>
+<p class="desc">它不是教程，是字典。培训时可以按顺序讲，日常查的时候直接跳。</p>
+
+<table>
+<tr><th>你现在的状态</th><th>从哪一节开始看</th></tr>
+<tr><td>第一次打开，什么都不知道</td><td>1 → 2 → 3。看完这三节就能用起来，其余按需查。</td></tr>
+<tr><td>要建班、加学生</td><td>7（班级详情里的按钮）+ 8（学生档案）</td></tr>
+<tr><td>要录作业、算完成率</td><td>9</td></tr>
+<tr><td>要给家长发反馈单</td><td>5 · 课堂展示</td></tr>
+<tr><td>要看升学率、跟学生</td><td>10 → 12 → 13</td></tr>
+<tr><td>要发问卷收时间</td><td>14 → 15</td></tr>
+<tr><td>数据出问题、要备份</td><td>20 · 设置与数据</td></tr>
+</table>
+
+<div class="note">
+文中 <span class="btn">蓝色小方块</span> 里的字，就是界面上按钮的原字，一个字都没改。照着在屏幕上找就能找到。
+</div>
+</section>
+
+<!-- ================= 1 ================= -->
+<section id="s1">
+<h2><span class="num">01</span>登录</h2>
+<p class="desc">打开 <code>https://c6o9ex2w.singho-global.com</code>，<b>会自动跳到集团统一登录页（天关）</b>。工作台自己没有登录页。</p>
+
+<div class="warn">
+<b>2026-12-06 已改版，这条务必记住：</b>老师用的是<b>集团统一账号（天关）</b>，不是在工作台里注册的手机号密码。旧版页面上的「手机号 + 密码 / 验证码登录 / 使用 WorkBuddy 登录」三个入口已经<b>全部作废</b>，在页面上点它们永远不会成功。
+</div>
+
+<h3>正确的登录路径</h3>
+<div class="flow">
+  <span>打开网址<i>c6o9ex2w.singho-global.com</i></span>
+  <span>自动跳转集团登录页<i>天关 · 不用手动点</i></span>
+  <span>用集团账号登录<i>工号/手机号 + 密码</i></span>
+  <span>自动回到工作台<i>落在「今天」</i></span>
+</div>
+
+<table>
+<tr><td>跳转是自动的</td><td>没登录时会 302 到 <code>/auth/login</code>，再进天关的登录页。老师不需要做任何操作，直接输账号密码。</td></tr>
+<tr><td>账号从哪来</td><td>集团身份系统（天关）里的账号。通常是工号或手机号。<b>不是</b>工作台里单独注册的。</td></tr>
+<tr><td>密码忘了</td><td>找集团身份系统的管理员重置。<b>工作台里没有「忘记密码」这个功能</b>，别在工作台里找。</td></tr>
+<tr><td>登录成功后</td><td>直接进首页「今天」，左上角显示你的姓名（第一次登录后建议点招牌改成自己的名字）。</td></tr>
+<tr><td>以后每次</td><td>浏览器会记住会话，一段时间内不用重复登录。过期了又是同样的自动跳转。</td></tr>
+</table>
+
+<h3>看到「老师工作台」登录页怎么办</h3>
+<p class="desc">如果屏幕上出现了带手机号密码框的旧登录页，说明你打开的是<b>缓存里的旧页面</b>（浏览器缓存、或某个 App 内嵌的旧版），不是服务器上的新页面。</p>
+
+<table>
+<tr><td>第一步</td><td>关掉这个页面，重新在浏览器地址栏输入完整网址打开。不要在这个旧页面上反复点登录。</td></tr>
+<tr><td>还是旧的</td><td>清一次浏览器缓存（Edge：设置 → 隐私 → 清除浏览数据 → 缓存的图片和文件），或换 Chrome 打开。</td></tr>
+<tr><td>App 里打开的</td><td>App 内嵌的是旧页面，换用手机浏览器打开同一个网址。</td></tr>
+<tr><td>旧页面的三个按钮</td><td><span class="btn">登录</span> <span class="btn">验证码登录</span> <span class="btn">使用 WorkBuddy 登录</span> —— <b>三个都是死路</b>，点了只会跳到一句「云端认证这会儿不稳定」。看到这句话就说明你走错入口了，不是服务器坏了。</td></tr>
+</table>
+
+<div class="tip">
+判断自己是不是在用新页面：地址栏里没有 <code>/auth/login</code>，页面左上角是「星禾教师工作台」而不是「老师工作台」的登录框，侧栏直接出现八个菜单。
+</div>
+
+<div class="note">
+本地开发版（<code>node platform/dev.js</code>，地址 <code>localhost:5173</code>）没有天关，才会显示手机号密码登录页。老师用的线上环境永远不会看到它。
+</div>
+</section>
+
+<!-- ================= 2 ================= -->
+<section id="s2">
+<h2><span class="num">02</span>侧栏与三个常驻入口</h2>
+<p class="desc">登录后左边永远有一条竖栏。它是唯一的导航，没有任何二级菜单藏在别处。</p>
+
+<h3>品牌区（左上角）</h3>
+<table>
+<tr><td>招牌<small>点一下</small></td><td>弹框改「老师姓名」，最多 12 字。这个名字会出现在：侧栏、首页问候语、浏览器标签、课堂展示反馈单、学生对接表的「星一班老师」。</td></tr>
+<tr><td>副标题</td><td>固定显示「升学期工作台」，不可改。</td></tr>
+</table>
+
+<h3>八个主菜单</h3>
+<table>
+<tr><td>今天<small>#/</small></td><td>首页。今天几节课、几条待办、谁需要处理。每天第一个打开的页面。</td></tr>
+<tr><td>教学<small>#/teach</small></td><td>两个二级 tab：<b>排课与课次</b> / <b>课堂展示</b>。所有跟上课有关的都在这。</td></tr>
+<tr><td>学生<small>#/students</small></td><td>名单、档案、班级详情。加人、查人、改状态、交接都从这里进。</td></tr>
+<tr><td>升学<small>#/promo</small></td><td>四个二级 tab：<b>数据视角</b> / <b>我的数据</b> / <b>跟进视角</b> / <b>升学待办</b>。</td></tr>
+<tr><td>问卷<small>#/forms</small></td><td>做问卷、出二维码、看结果。学生填表不用登录。</td></tr>
+<tr><td>作业<small>#/homework</small></td><td>每天录谁交了、算完成率、导周报。</td></tr>
+<tr><td>复盘<small>#/report</small></td><td>本周/本月/本学期的教学数据、名单、升学达成。</td></tr>
+<tr><td>提醒<small>#/remindpush</small></td><td>微信提醒设置（绑定、发送时间、汇总内容）。</td></tr>
+</table>
+
+<div class="note">
+「今天」菜单右上角可能出现一个<b>红色数字</b>，那是待处理提醒的条数。数字 > 99 显示「99+」。
+</div>
+
+<h3>底栏三个按钮</h3>
+<table>
+<tr><td><span class="btn">搜索 <span class="kbd">Ctrl K</span></span></td><td>弹全局搜索面板：打两个字就跳功能，或搜到学生。见下。</td></tr>
+<tr><td><span class="btn">设置与数据</span></td><td>弹「数据」弹层：账号、老师姓名、我的模板、校区、导出备份、导入备份、回收站、清空数据。<b>第 20 节逐项讲。</b></td></tr>
+<tr><td><span class="btn">教务信息</span></td><td>弹教务同步面板：班级上课次数、出勤、学生已上课次。<b>第 21 节。</b></td></tr>
+<tr><td>连接中… / 已同步<small>最底部小字</small></td><td>数据同步状态。显示「连接中…」说明还没连上云端；一直停在这里就是网络或登录态问题。</td></tr>
+</table>
+
+<h3>全局搜索（Ctrl K）</h3>
+<table>
+<tr><td>搜索框</td><td>提示语「搜功能、学生、学校… 例如「作业」「跟进」「王雨桐」」。<br>两类结果混排：<b>功能</b>（静态索引，覆盖全部页面）和<b>学生</b>（姓名/学校/周自评/聊天原文都命中）。</td></tr>
+<tr><td>↑ ↓</td><td>上下选。</td></tr>
+<tr><td><span class="kbd">↵</span></td><td>打开选中的那一条。功能直接跳页，学生直接进档案。</td></tr>
+<tr><td><span class="kbd">Esc</span></td><td>关掉面板。</td></tr>
+<tr><td>点遮罩</td><td>同样关掉。</td></tr>
+</table>
+
+<div class="tip">
+列表里第一条固定是「设置与数据」，选它会直接弹出设置弹层，不用先跑去找侧栏。
+</div>
+
+<h3>问小星悬浮球（右下角）</h3>
+<table>
+<tr><td><span class="btn p">星 问小星</span></td><td>任何页面都在右下角。点一下进 AI 对话页（第 19 节）。</td></tr>
+<tr><td>在 AI 页时</td><td>它会变成「‹ 回到今天」，点一下退出 AI 回首页。这是专门给的出口，防止老师进了 AI 出不来。</td></tr>
+</table>
+</section>
+
+<!-- ================= 3 ================= -->
+<section id="s3">
+<h2><span class="num">03</span>今天（首页）</h2>
+<p class="desc">只回答三件事：今天几节课、今天要做什么、有什么等着我处理。刻意不放升学率、不放全班大表。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>问候语 + 姓名</td><td>「上午好，林老师」这种。姓名读左边招牌设置的名字。</td></tr>
+<tr><td>副标题</td><td>日期 · <b>N</b> 个班 · <b>N</b> 个学生 · 今天 <b>N</b> 节课（没课就写「今天没有课」）。</td></tr>
+<tr><td><span class="btn">+ 新建班级</span></td><td>弹建班弹层。见下面「新建班级」。</td></tr>
+</table>
+
+<h3>今日课程</h3>
+<table>
+<tr><td>右上「N 节」</td><td>今天有几节课。</td></tr>
+<tr><td><span class="btn">排课与课次 ›</span></td><td>跳到教学页。今天没课时，空状态也是让你点这里。</td></tr>
+<tr><td>每一行课程</td><td>时间 + 班名 + 出勤状态（还没记 / 缺 N 人 请 N 人）。<b>点整行</b>直接弹「记录这次课」，不用先去排课页。</td></tr>
+<tr><td>行末「记录」/「改」</td><td>没记过的写「记录」，记过的写「改」。</td></tr>
+</table>
+
+<h3>今日待办</h3>
+<table>
+<tr><td>「N 件逾期」<small>红色</small></td><td>截止日早于今天还没勾掉的数量。</td></tr>
+<tr><td><span class="btn">全部待办 ›</span></td><td>进独立待办页（今日 / 日历两个 tab，含本周计划、每周固定任务、近 14 天完成历史）。</td></tr>
+<tr><td>班级事项行<small>带班名色块</small></td><td>来自班级规划（一咨/二咨/三咨、家长会之类）。左侧圆圈点一下 = 标记完成，再点一下取消。<br>后面的「开始 / 进行中 / 明天截止」是咨询期的自动标签。点「查看」去排课页。</td></tr>
+<tr><td>普通待办行</td><td>左侧圆圈点一下 = 完成。右边显示时间或「逾期 MM/DD」。</td></tr>
+<tr><td>底部输入框<small>「今天还要做什么？回车即添加」</small></td><td>打一句话按回车就加进今天，不跳页。<span class="btn">添加</span> 按钮等价。</td></tr>
+</table>
+
+<div class="note">
+首页只显示<b>逾期 + 今天</b>的待办，最多 5 条。更完整的清单去「全部待办」。
+</div>
+
+<h3>需要处理</h3>
+<p class="desc">数据来自「提醒中心」的同一份聚合结果，所以这里的数字和提醒中心永远一致。同类问题会合并，比如「5 人作业欠交」只占一条。</p>
+
+<table>
+<tr><td>单条可点</td><td>点一下直接跳到能处理它的那个页面（学生档案 / 作业 / 跟进 / 升学待办）。</td></tr>
+<tr><td>带「备份」的条目</td><td>是「已 N 天没备份」。点它 = 立刻下载一份 JSON 备份。</td></tr>
+<tr><td><span class="btn">全部提醒 ›</span></td><td>进提醒中心（第 17 节），看完整 9 类。</td></tr>
+<tr><td>空状态</td><td>「没有别的事要处理。今天要做的都在左边待办里。」</td></tr>
+</table>
+
+<div class="note">
+<b>这里不会出现的内容（故意的）：</b>待办（左边已经列了一遍，重复会让人以为有两件事）、排课自动生成的「上课」（左上方「今日课程」已经写清楚）。
+</div>
+
+<h3>快速开始（四个快捷方块）</h3>
+<table>
+<tr><td><span class="btn">录今天作业</span></td><td>去作业页。副标题「点格子标未交」。</td></tr>
+<tr><td><span class="btn">评课堂展示</span></td><td>去课堂展示录入页。副标题「说一段，自动判档」。</td></tr>
+<tr><td><span class="btn">找学生档案</span></td><td>去学生页。副标题「周自评、聊天都在」。</td></tr>
+<tr><td><span class="btn">看升学情况</span></td><td>去升学数据视角。副标题「目标还差多少」。</td></tr>
+</table>
+
+<h3>我的班级</h3>
+<table>
+<tr><td>右侧说明</td><td>「点班级看名单和升学情况 · 本周共 N 节课」。</td></tr>
+<tr><td>每个班级条</td><td><b>班名</b> + 人数（「N 人 · 已升 N 人」）+ 今天状态（「今天 19:00 有课」/「今天没课」/「数据保留 · 不排新课」）。<br>结课班会带「已结课」小标签，整条变灰。<b>点整条</b>进班级详情。</td></tr>
+</table>
+
+<h3>没有班级时会看到什么</h3>
+<table>
+<tr><td>空状态</td><td>大标题「还没有班级」，说明「先建一个班，再把学生加进来。升学率、作业统计、学生档案都从这个班开始。」<br>唯一按钮 <span class="btn p">新建班级</span>。</td></tr>
+</table>
+</section>
+
+<!-- ================= 4 ================= -->
+<section id="s4">
+<h2><span class="num">04</span>教学 · 排课与课次</h2>
+<p class="desc">三栏布局：左边跳转和日历，中间规划带 + 课表，右边今日速览。这一页同时管三件事：班级规划、排课、记录上课。</p>
+
+<div class="flow">
+  <span>排一次课<i>每周自动出现</i></span>
+  <span>上完点「记录」<i>填缺勤/请假</i></span>
+  <span>课次推进到下一课<i>升学待办跟着走</i></span>
+</div>
+
+<h3>顶部栏</h3>
+<table>
+<tr><td><span class="btn p">周视图</span> / <span class="btn">全程</span></td><td>切换尺度。<b>周视图</b>=按小时的时间轴 + 一周课表；<b>全程</b>=按月历看整个学期的班级规划（不显示课表网格）。</td></tr>
+<tr><td>日期区间</td><td>「11/30 – 12/06」这种，是本周边界。翻到本周会多一个「· 本周」。</td></tr>
+<tr><td>「本周 N 节课 · N 项事项」</td><td>本周总课数，以及规划带里的事项数。</td></tr>
+<tr><td><span class="btn">周</span> / <span class="btn">列表</span></td><td>中间区域两种看法。周 = 时间轴网格；列表 = 一天一张卡片，按天列课。<br>在「全程」视图下这个切换是灰的，不生效。</td></tr>
+<tr><td><span class="btn p">+ 排课</span></td><td>弹「排课」弹层，可以一次给多个班排同一套课表。</td></tr>
+</table>
+
+<h3>左栏 · 快速跳转</h3>
+<table>
+<tr><td><span class="btn">今天</span> <span class="btn">明天</span> <span class="btn">本周</span> <span class="btn">下周</span></td><td>把中间区域定位到对应周/天，并把那天标成 focus（高亮）。</td></tr>
+<tr><td>迷你日历</td><td>标题是「N 月 YYYY」。<b>有课的星期几</b>会加淡底（按班级课表的固定星期标，不是按具体日期）。<br>点任意日期 = 跳到那一周并 focus 那天。今天的格子有描边。</td></tr>
+</table>
+
+<h3>中间 · 班级规划带（周视图）</h3>
+<p class="desc">一个班一行，横着是本周 7 天。这块专门管「一咨/二咨/三咨什么时候做」「家长会什么时候开」，跟课表是两套东西。</p>
+
+<table>
+<tr><td>表头说明</td><td>「点班次填一咨/二咨/三咨日期 · 点 + 加其他事项」。</td></tr>
+<tr><td><span class="btn">查看全程规划（按月）→</span></td><td>切到「全程」视图，看整月月历。</td></tr>
+<tr><td>每行最左的 <span class="btn">+</span></td><td>给这个班加一条新事项。弹「给「班名」加事项」面板。</td></tr>
+<tr><td>单日事项<small>彩色小圆点</small></td><td>写在开始那天那格。<b>点圆点</b>打开编辑面板，可改日期、改名称、标已完成、删除。<br>颜色：一咨 / 二咨 / 三咨 各一色，其他事项第四色；左竖条颜色对应班级。</td></tr>
+<tr><td>咨询期<small>横向长条</small></td><td>从开始日画到结束日，跨格连续。区间超出本周时，左边带「←」、右边带「→」。点它同样打开编辑。</td></tr>
+<tr><td>「待填」行</td><td>建班时预置了一咨/二咨/三咨但没填日期的，会排成一行按钮「一咨 · 填日期」。点开就填。</td></tr>
+<tr><td>行尾「✓」</td><td>这条事项已标记完成，划线显示。</td></tr>
+</table>
+
+<h3>中间 · 全程视图（月历）</h3>
+<table>
+<tr><td><span class="btn">‹</span> / <span class="btn">›</span></td><td>上个月 / 下个月。</td></tr>
+<tr><td><span class="btn">回到本月</span></td><td>跳回今天所在月。</td></tr>
+<tr><td>日期格里的彩色条</td><td>班级 + 事项名。跨天的咨询期会连续挂在每一天上，起点带「▸」、终点带「◂」。点一条打开编辑。</td></tr>
+<tr><td>点格子空白处</td><td>给那天加新事项（会带上日期预填）。</td></tr>
+<tr><td>底部图例</td><td>「班级」+ 每个班一个色点，告诉你颜色对应哪个班。</td></tr>
+<tr><td><span class="btn">← 回到周视图</span></td><td>切回时间轴。</td></tr>
+</table>
+
+<h3>中间 · 周视图课表</h3>
+<table>
+<tr><td><span class="btn">‹</span> <span class="btn">本周</span> <span class="btn">›</span></td><td>上一周 / 回到本周 / 下一周。翻到别的周时，右栏「今天」仍然显示真正的今天。</td></tr>
+<tr><td>「点空白格可以快速排课」</td><td>点某天某时段的空白处，直接以那个时间预填排课弹层。</td></tr>
+<tr><td>课程块<small>彩色块</small></td><td>显示时间–结束时间 + 班名 + 出勤摘要（还没记 / 缺 N 人）。<b>点块</b>弹「记录这次课」。<br>已记录的块颜色更深（带 done 态）。</td></tr>
+<tr><td>左侧时间轴</td><td>不做固定 8:00–23:00，而是<b>按本周实际课次自动缩放</b>：最早一节课的前一小时到最晚一节课的后一小时。没排具体时间的课不参与缩放。</td></tr>
+<tr><td>空周</td><td>大空状态「这周没有课」+「现在排课」按钮。不画一条没用的时间轴。</td></tr>
+</table>
+
+<h3>中间 · 列表视图</h3>
+<table>
+<tr><td><span class="btn">← 上一周</span> <span class="btn">本周</span> <span class="btn">下一周 →</span></td><td>按周翻。</td></tr>
+<tr><td>每天一张卡</td><td>日期 + 周几 + 「今天」标签 + 「N 节课」。没课的写「none」态。</td></tr>
+<tr><td>每节课一行</td><td>时间 · 班名 · 出勤摘要 · <span class="btn p">记录</span> / <span class="btn">改记录</span>。<br>已记录的会多一行小字：「缺勤：张三、李四 · 请假：王五 · 备注：…」。</td></tr>
+<tr><td>空状态</td><td>「这周还没有排课」+ <span class="btn p">现在排课</span>。</td></tr>
+</table>
+
+<h3>右栏 · 今天</h3>
+<table>
+<tr><td>「今日课程 N」</td><td>今天的课，紧凑版。点一条同样弹记录窗口。</td></tr>
+<tr><td><span class="btn">进入待办 →</span></td><td>去待办页。</td></tr>
+</table>
+
+<h3>弹层 · 排课</h3>
+<table>
+<tr><td>哪些班</td><td>可多选的班级 chips。已排过课的班后面带「· 已排」。选中的班用同一套课表。</td></tr>
+<tr><td>每周哪几天</td><td>周一到周日多选按钮。<b>一天都不勾 = 清空这些班的课表。</b></td></tr>
+<tr><td>上课时间</td><td>默认 19:00。</td></tr>
+<tr><td>每节多长</td><td>1 小时 / 1.5 / 2（默认）/ 2.5 / 3 小时。决定周视图里课块的高度。</td></tr>
+<tr><td>提示</td><td>「保存后会覆盖选中班级原来的课表。以后每周自动出现在左侧，上完课点「记录」。」</td></tr>
+<tr><td><span class="btn p">保存课表</span></td><td>立即生效。周视图和列表视图马上出现。</td></tr>
+</table>
+
+<div class="danger">
+<b>排课是「覆盖」不是「追加」。</b>给同一个班重新排一次，原来那套星期几和时间会被替换。想加一节额外的课，用列表视图那天的空白处单独加，不要整班重排。
+</div>
+
+<h3>弹层 · 记录这次课</h3>
+<table>
+<tr><td>日期 / 时间</td><td>默认是这天这节。可以改（补录旧课用）。</td></tr>
+<tr><td>谁没来 · 谁请假</td><td>点学生名字<b>循环切换</b>：缺勤 → 请假 → 到课 → 缺勤…。<br>「都没点 = 全员到课」。已选的会带「缺」或「假」小标签。</td></tr>
+<tr><td>人数提示</td><td>「现在：缺勤 N 人，请假 N 人（请假不计入出勤率）」。</td></tr>
+<tr><td>备注</td><td>一句话，比如「补了上周落下的纠音」。最多 60 字。</td></tr>
+<tr><td><span class="btn p">保存</span> / <span class="btn p">更新这次记录</span></td><td>第一次是保存，改已有记录是更新。<br><b>保存后这件事会做两件事</b>：写进学生「课堂考勤」，并把班级课次推进到下一课（补录旧课不推进）。</td></tr>
+<tr><td><span class="btn">删掉这次记录</span></td><td>只有已存在的记录才会出现。删掉后出勤少一次，课次不会自己退回去。</td></tr>
+</table>
+
+<h3>弹层 · 改开班日期</h3>
+<table>
+<tr><td>开班日期</td><td>改了这个班算进哪个月、哪一周。提示写明「有效人数分母不变」。</td></tr>
+<tr><td><span class="btn p">保存</span></td><td>升学月报、复盘的口径立刻跟着变。</td></tr>
+</table>
+
+<h3>面板 · 加/改班级事项</h3>
+<table>
+<tr><td>事项名称</td><td>最多 24 字。写成「一咨」「二咨」「家长会」「购买物资」都行——名字里带「一咨/二咨/三咨」会自动用对应颜色。</td></tr>
+<tr><td>类型</td><td><b>单日事项（一天做完）</b> 或 <b>咨询期（跨天区间）</b>。选咨询期才会出现结束日期。</td></tr>
+<tr><td>开始日期 / 结束日期</td><td>咨询期的结束日可以和开始日同一天。</td></tr>
+<tr><td>备注、已完成</td><td>勾了已完成，圆点/横条会划线并带 ✓。</td></tr>
+<tr><td><span class="btn">删除</span></td><td>删掉这条事项。只删事项，不影响学生和课表。</td></tr>
+</table>
+</section>
+
+<!-- ================= 5 ================= -->
+<section id="s5">
+<h2><span class="num">05</span>教学 · 课堂展示</h2>
+<p class="desc">这是整个工作台“感受最强”的一页：说一段点评，系统自动拆到每个人、按四维打档，然后一键出 Word 反馈单发家长。</p>
+
+<div class="flow">
+  <span>① 分组<i>一行一组，1~5 人</i></span>
+  <span>② 说/贴一段点评<i>选整班或某组</i></span>
+  <span>③ 自动判档<i>四维 A/B/C/F</i></span>
+  <span>④ 核对微调<i>可手动改</i></span>
+  <span>⑤ 导出反馈单<i>Word 发家长</i></span>
+</div>
+
+<h3>页头</h3>
+<table>
+<tr><td>统计行</td><td>「N 个班 · 今天已考 N / N 组 · 评价表名称」。</td></tr>
+<tr><td><span class="btn p">录入</span> / <span class="btn">展示墙</span></td><td>两个大 tab。录入 = 干活；展示墙 = 看已录的记录和导出。</td></tr>
+</table>
+
+<h3>工具条（两个 tab 共用）</h3>
+<table>
+<tr><td>班级下拉</td><td>选哪个班。默认第一个班。</td></tr>
+<tr><td>日期</td><td>默认今天。可以补录以前某天。</td></tr>
+<tr><td>「课次 / 展示主题（选填）」</td><td>会印在反馈单上。比如「第 8 课 · 剧本展示」。</td></tr>
+<tr><td>「N 人 · N 组」</td><td>这个班多少人、分了几组。</td></tr>
+<tr><td><span class="btn">调整分组</span> / <span class="btn">收起分组设置</span></td><td>展开/收起分组面板。见下。</td></tr>
+</table>
+
+<h3>分组设置面板</h3>
+<table>
+<tr><td>文本框<small>「粘接龙表，一行一组（1~5 人都行）」</small></td><td>把微信接龙表整段粘进来，一行一组。</td></tr>
+<tr><td><span class="btn">按文字分组</span></td><td>解析文本，自动把名字对到组号，下面每人下拉同步改变。识别结果会显示「已分好 N 人」或哪几个名字没对上。</td></tr>
+<tr><td>每人下拉</td><td>「未分组 / 第 1 组 … 第 N 组」。可以手动改。</td></tr>
+<tr><td><span class="btn p">保存分组</span></td><td>存成这个班的固定分组，<b>下次进来接着用</b>。提示「分组存好了，共 N 组」。</td></tr>
+</table>
+
+<div class="warn">
+每组最多 5 人，因为反馈单模板一组最多 5 人。一行超过 5 人会整行拒绝，需要自己拆成多行。
+</div>
+
+<h3>未分组引导</h3>
+<table>
+<tr><td>黄色提示条</td><td>「N 人还没进组 · 评了档也存不了，先划组」+ <span class="btn">去分组</span>。<br>这些人会单独出现一张「未分组（暂存）」卡，可以先把档位点上去暂存，但要存成绩必须先进组。</td></tr>
+</table>
+
+<h3>① 点评录入</h3>
+<table>
+<tr><td>「这段说的是」下拉</td><td>三选项：<b>整班（N 人）</b> / <b>第 N 组 · 张三 李四</b> / <b>未分组（N 人）：…</b>。<br>选什么范围，就只往这个范围里的人身上拆。</td></tr>
+<tr><td><span class="btn">● 录音</span></td><td>调麦克风现场录。录音中按钮变「■ 停止 03:24」。<br>录到 30 分钟自动停（会提示「录到 30 分钟了，先停下」），5 分钟时也会提醒一次。</td></tr>
+<tr><td><span class="btn">上传录音</span></td><td>选本地音频：mp3 / m4a / wav / aac / ogg / amr / flac。手机录的、腾讯会议录的都能传。</td></tr>
+<tr><td><span class="btn">导入文字</span></td><td>选 .txt / .md / .csv，用别的软件转好的文字直接进来。</td></tr>
+<tr><td>大文本框</td><td>粘贴或自动填入的转写原文。placeholder 里有完整示例写法（「剧本内容全组都给 A；Lucy 熟练度 B，卡了几次…」）。</td></tr>
+<tr><td><span class="btn p">分析这一段，填到表里</span></td><td>核心按钮。做三件事：<br>1. 识别谁被提到、提到了哪个维度、什么档；<br>2. 把档位填进对应人的表格；<br>3. 没提到的人留空（不会瞎猜）。<br>同一维度后面说的会覆盖前面说的。</td></tr>
+<tr><td>状态文字</td><td>「转写 3 分 12 秒（2 段），428 字」/「拆到 12 人」/「AI 精修中…」/「AI 改了 6 处档位/细节，填了 3 条寄语」。</td></tr>
+</table>
+
+<div class="note">
+<b>「AI 精修」是什么：</b>先用规则快速拆一遍（保证有结果），再让模型读一遍原文，把档位和细节改得更准。模型失败不影响已经填好的部分，只会少一条提示。
+</div>
+
+<h3>已录段落（可折叠）</h3>
+<table>
+<tr><td>「已录 N 段 · 覆盖 N / N 组」</td><td>点标题展开/收起。每段显示：作用域（整班/某组）+ 前 46 字 + 「拆到 N 人」。</td></tr>
+<tr><td><span class="btn">拿来重拆</span></td><td>把这段原文重新放回上面的输入框，再点一次分析。适合「上次拆错了想重来」。</td></tr>
+<tr><td><span class="btn">删</span></td><td>删掉这段原始记录（不影响已经存进表格的档位）。</td></tr>
+</table>
+
+<h3>每组的录入卡</h3>
+<table>
+<tr><td>卡片头</td><td>组名 + 前 3 个人名（多了写「等 N 人」）+ 状态（<b>待考核</b> / <b>已考核</b> / <b>先分组才能存</b>）+ 展开/收起。</td></tr>
+<tr><td>「本学期第 N 次考核」</td><td>按这个组之前的记录自动算出第几次，<b>可以直接改</b>。会印在反馈单上。</td></tr>
+<tr><td>每个人的四维</td><td>四行，每行四个按钮 <span class="btn">A</span> <span class="btn">B</span> <span class="btn">C</span> <span class="btn">F</span>。<br>鼠标停在按钮上会显示该档的评分标准原文。</td></tr>
+<tr><td>右上角「综合 A」/「待补 2/4」</td><td>四个维度全打完才算综合档。少一维不硬算，标「待补」，避免档位虚高。</td></tr>
+<tr><td>备注</td><td>一句话补充，会进反馈单。</td></tr>
+<tr><td>细节问题</td><td>按评价表里配的细项逐条填（比如「连读」「爆破」「卡壳次数」）。</td></tr>
+<tr><td>寄语</td><td>写给这个学生本人的话，最多 200 字。AI 只填空位，<b>不会覆盖你手写的</b>。</td></tr>
+<tr><td>整组字段</td><td>评价表里配的组级评价（比如「剧本完成度」）。</td></tr>
+<tr><td><span class="btn p">保存这一组</span></td><td>存这一组。已存过的会提示「这组今天已存过，再存会覆盖」。</td></tr>
+<tr><td><span class="btn">全部保存</span></td><td>页底。把所有打了分的组一次存完，一个档都没打的组自动跳过。</td></tr>
+<tr><td>未分组卡的按钮</td><td>写「先去分组（暂存不能直接存）」，点了也是跳去分组。</td></tr>
+</table>
+
+<h3>展示墙</h3>
+<table>
+<tr><td><span class="btn p">本周</span> / <span class="btn">全部</span></td><td>只看本周记录，或看这个班全部历史。</td></tr>
+<tr><td>「起 – 止 · N 组」</td><td>当前范围。</td></tr>
+<tr><td><span class="btn">导出反馈单</span></td><td><b>整墙导出</b>：一组一份 Word，浏览器会连续下载多个文件，第一次会问「是否允许下载多个文件」，选允许。<br>导出中按钮变「导出中…」且不可点；结束提示「成功 N 组，失败 N 组」。</td></tr>
+<tr><td>每张卡片</td><td>组名 + 日期 + 成员名 + 每人四维档位 + 综合档 + 第一人的寄语。</td></tr>
+<tr><td><span class="btn">去改</span></td><td>跳回录入页并展开这一组。</td></tr>
+<tr><td><span class="btn">导出</span></td><td>只导这一组。</td></tr>
+<tr><td><span class="btn">删</span></td><td>删掉这条考核记录（会二次确认）。</td></tr>
+</table>
+
+<h3>反馈单长什么样、缺什么</h3>
+<table>
+<tr><td>文件名</td><td>「星一课堂展示反馈单_班名_组名_日期.docx」。</td></tr>
+<tr><td>内容</td><td>班级、主题、第几次考核、日期、老师名、组名、整组评价、每人四维档位 + 细节 + 寄语。</td></tr>
+<tr><td>失败提示</td><td>「导出失败（403）· 链接已失效，请用原始分享链接重新打开」——说明当前打开的分享链接过期了，用最初那条链接重开。</td></tr>
+</table>
+
+<h3>这一页的硬限制</h3>
+<table class="plain">
+<tr><td>录音</td><td>30 分钟自动停；<b>单次最多处理 40 分钟音频</b>；超了提示「分两次吧」。长音频自动按 100 秒切段、找停顿处下刀、3 段并发识别再拼起来。</td></tr>
+<tr><td>浏览器</td><td>必须 Edge 或 Chrome。其他浏览器会提示「这个浏览器不能录音」。</td></tr>
+<tr><td>麦克风</td><td>第一次要允许权限。拒绝了就提示「在地址栏左边的图标里允许一下」。</td></tr>
+<tr><td>组人数</td><td>每组 1~5 人。超过 5 人导不出反馈单。</td></tr>
+<tr><td>格式</td><td>浏览器解不了的音频（amr、部分 flac）如果小于 5MB 会原样丢给识别服务；超过就提示「转成 mp3 再试」。</td></tr>
+</table>
+</section>
+
+<!-- ================= 6 ================= -->
+<section id="s6">
+<h2><span class="num">06</span>学生 · 名单与搜索</h2>
+<p class="desc">这一页管档案，不管转化。所以筛选项是「资料收齐了没有」，不是「处在哪个阶段」。</p>
+
+<h3>页头四个按钮</h3>
+<table>
+<tr><td><span class="btn">从微信拉周自评 · 仅本机</span></td><td>读<b>这台电脑上登录的微信</b>，把学生私聊发的周自评批量拉进来。<br>必须先在本机跑过一次读取环境安装；线上版、手机打开都用不了，会明确提示改用「粘贴识别周自评」。</td></tr>
+<tr><td><span class="btn">从微信拉信息表 · 仅本机</span></td><td>同上，对象是学生发来的信息表。同样仅本机。</td></tr>
+<tr><td><span class="btn">交接学生</span></td><td>弹「交接学生」：把自己班的学生转交给另一位老师（第 7 节有完整说明，入口两处都有）。</td></tr>
+<tr><td><span class="btn">+ 添加学生</span></td><td>弹「添加学生」，支持单个和批量粘贴。</td></tr>
+</table>
+
+<h3>搜索框</h3>
+<table>
+<tr><td>输入框</td><td>提示语「搜姓名、学校、梦想、周自评、录音、聊天记录…」。边打边搜（防抖 220ms），中文输入法组词过程中不会打断。</td></tr>
+<tr><td><span class="btn">×</span></td><td>清空搜索，回到名单。</td></tr>
+<tr><td>搜索说明</td><td>「心理疾病字段不参与搜索 · 搜「抑郁」「焦虑」不会命中任何学生」。这是隐私设计，不是 bug。</td></tr>
+<tr><td>结果分三块</td><td><b>学生</b>（命中字段列出来）/ <b>周自评</b>（第 N 周 · 哪个字段命中 + 片段）/ <b>录音 / 聊天</b>（日期 + 命中位置 + 片段）。点任意一条进该学生档案。</td></tr>
+<tr><td>搜不到</td><td>「搜「x」什么都没找到 · 换个词试试：学校名、家乡、梦想里的词、周自评里的说法都行」。</td></tr>
+</table>
+
+<h3>班级切换</h3>
+<table>
+<tr><td>每个班级 chip</td><td>班名 + 「N 人」。结课班带「结课」小标签。<br>默认落在第一个班（避免一进来几十人全铺开）。</td></tr>
+<tr><td><span class="btn">全部班级</span></td><td>跨班看。结课班的学生整体排到后面，组内顺序不动。</td></tr>
+</table>
+
+<h3>资料筛选</h3>
+<table>
+<tr><td><span class="btn">全部 N</span> / <span class="btn">已收齐 N</span> / <span class="btn">待补 N</span></td><td>按信息表填写进度筛。「资料 = 信息表 19 项（心理疾病不计）」。<br>待补里低于 12 项的会标红。</td></tr>
+</table>
+
+<h3>沟通卡点提示条</h3>
+<table>
+<tr><td>提示条</td><td>「这个班有 N 人卡在沟通环节 · 父母不知道 N · 父母不支持 N」+ <span class="btn">只看他们 →</span>。<br>点了只显示这两类人，按钮变「显示全部」。</td></tr>
+</table>
+
+<h3>名单表（每一列）</h3>
+<table>
+<tr><td>姓名</td><td>中文名 + 英文名。带三个可能的附加信息：<br>· 灰色「业绩归 XX班」= 这个学生算别的班的业绩；<br>· 「已上 N 次」/「已上 · 本地」/「已上 —」= 教务同步的已上课次（「—」表示还没同步过）；<br>· 姓名右侧的小锁 = 锁定后教务同步不覆盖这个学生。</td></tr>
+<tr><td>标记</td><td>市场 / 创客 小标签。市场连报不进有效人数。</td></tr>
+<tr><td>状态</td><td>阶段胶囊（父母不知道 / 父母知道 / 父母不支持 / 父母支持 / 单报 / 连报 / 退款 / 延期）。<br>下面可能多两行：「待确认」（改了状态还没确认）、「结课去向」（未开班 / 星二·某老师 / 星三·某老师）。</td></tr>
+<tr><td>备注</td><td>点这一格直接变输入框写备注，回车保存。空着显示「写备注…」。</td></tr>
+<tr><td>资料</td><td>「已填 / 19」。全填满会变绿。</td></tr>
+<tr><td>周自评</td><td>「N 周」或「—」。</td></tr>
+<tr><td><span class="btn">改状态</span></td><td>在行下方展开状态面板（不出弹窗）：四个阶段组 + 标记按钮 + <span class="btn p">确认改动</span>。<br><b>点了阶段按钮先只是暂存</b>，必须点「确认改动」才真的写库，写库同时记进状态时间线。</td></tr>
+</table>
+
+<h3>弹层 · 添加学生</h3>
+<table>
+<tr><td><span class="btn p">单个添加</span> / <span class="btn">批量粘贴</span></td><td>两种模式。</td></tr>
+<tr><td>所在班级</td><td>下拉选班。</td></tr>
+<tr><td>中文名 / 英文名</td><td>单个模式。中文名必填，英文名可不填。</td></tr>
+<tr><td>当前阶段</td><td>默认「一咨·父母不知道」。阶段只能选一个。</td></tr>
+<tr><td>标记</td><td><b>市场连报</b>（市场部成交时已连报，不进有效人数）/ <b>创客</b>（纯标签，不影响统计）。</td></tr>
+<tr><td>已报级别</td><td>星一 / 双连报 / 三连报 / 未报名。</td></tr>
+<tr><td>批量文本框</td><td>「一行一个，或者一行两个（从接龙表直接复制就是这种）」。整段接龙表粘进来也行，<b>表情和任务行会自动去掉</b>。</td></tr>
+<tr><td>识别预览</td><td>实时显示「识别出 N 人」+ 名字列表。认出接龙格式会额外标「已自动去掉表情和任务行」；重名会标「重名 XX（2 次），合并成 1 个」。</td></tr>
+<tr><td><span class="btn p">添加</span> / <span class="btn p">批量添加</span></td><td>单个添加完直接进这个学生的档案；批量添加完回学生页。<br>批量建的默认都是「一咨·父母不知道」，市场连报/创客默认否，之后逐个改。</td></tr>
+</table>
+
+<h3>弹层 · 交接学生</h3>
+<table>
+<tr><td>从哪个班</td><td>自己的班级 chips。</td></tr>
+<tr><td>选学生</td><td>点名字多选。已转出过的学生带「·已转出」，不能再转。</td></tr>
+<tr><td><span class="btn">全选</span> / <span class="btn">全不选</span></td><td>整班交接或清空选择。</td></tr>
+<tr><td>校区筛选</td><td>留空显示全部老师。列表来自校区候选（管理员维护）。</td></tr>
+<tr><td>给哪位老师</td><td>云端共享目录里的老师。新老师第一次登录就会出现在这里。</td></tr>
+<tr><td>转到哪个班</td><td>先选老师，再出这个老师的班。</td></tr>
+<tr><td><span class="btn p">直接转交</span></td><td>学生进入对方班级名单，<b>基本信息表和学生对接表一起过去</b>。<br>原老师这里保留学生和「已转出」标记，原班有效人数不变。</td></tr>
+</table>
+
+<h3>弹层 · 删除学生</h3>
+<table>
+<tr><td>警告清单</td><td>明确列出会永久删掉什么：信息表已填 N/19 项、N 条状态变更、N 条录音/聊天、N 周周自评。</td></tr>
+<tr><td>提示</td><td>「删了没法恢复。如果只是名字写错了，用「编辑资料」改就行。」</td></tr>
+<tr><td><span class="btn">确认删除</span><small>红色</small></td><td>真删。<b>回收站未开放</b>，删了就是没了。</td></tr>
+</table>
+</section>
+
+<!-- ================= 7 ================= -->
+<section id="s7">
+<h2><span class="num">07</span>学生 · 班级详情</h2>
+<p class="desc">一个班的作战室：人数构成、升学率、阶段分布、名单、整班升学。点首页班级条或升学卡片都进这里。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>面包屑</td><td>「← 首页 › 班级」。</td></tr>
+<tr><td>班名 + 标签</td><td>班名后依次可能显示：备注、（已结课 · 数据保留）、（已开班 N · 未开班 N，仅结课班）、「YYYY/MM/DD 开班 · 总 N 人 · 已升走 N 人」。</td></tr>
+<tr><td><span class="btn">改日期</span></td><td>改开班日期。只影响这班算进哪个月，分母不变。</td></tr>
+<tr><td><span class="btn">标记结课</span> / <span class="btn">恢复开课</span></td><td>结课后：作业页不再显示这个班、跟进看板不再催、排课不生成新课；学生和历史数据全部保留。<br>恢复开课时，之前被跳过的待办会还原。</td></tr>
+<tr><td><span class="btn">整班交接</span></td><td>把全班批量复制到目标老师的班级，<b>原班保留</b>。</td></tr>
+<tr><td><span class="btn">交接学生</span></td><td>只挑几个学生转交。</td></tr>
+<tr><td><span class="btn">删除班级</span><small>红色</small></td><td>连学生、作业、周评一起永久删除。会先弹清单给你看。</td></tr>
+</table>
+
+<h3>指标条（7 个格子）</h3>
+<table>
+<tr><td>有效人数</td><td>「N / 总 N 人」。有效 = 开班总人数 − 市场连报。<b>这是升学率的分母，开班时锁定，不随退款/延期变化。</b></td></tr>
+<tr><td>升学率</td><td>已升学 ÷ 有效人数。旁边小字是已升学人数。</td></tr>
+<tr><td>单报 / 连报</td><td>三咨单报、三咨连报的人数。</td></tr>
+<tr><td>退款 / 延期</td><td>退款人数 + 退款率；延期人数。这两个状态各自独立，不算进升学率。</td></tr>
+<tr><td>上课次数<small>带小锁图标</small></td><td>默认显示教务同步来的次数，标「教务」；没同步过显示本地值 + 「未同步」；锁上后显示本地值 + 「本地」。<br><b>小锁点一下 = 锁定/解锁</b>，锁定后同步不覆盖这个班。</td></tr>
+<tr><td>出勤进度<small>带小锁</small></td><td>「已上 N / 总 N 课」。同样有锁。</td></tr>
+</table>
+
+<h3>阶段分布条</h3>
+<table>
+<tr><td>8 个阶段按钮</td><td>父母不知道 / 父母知道 / 父母不支持 / 父母支持 / 单报 / 连报 / 退款 / 延期，各自带人数。<br><b>点一个 = 只显示这个阶段的人</b>；再点一次取消。人数为 0 的格子变淡。</td></tr>
+<tr><td>3 个标记按钮</td><td>市场连报 / 创客 / 确认成长，各自带人数。筛选和阶段<b>可以叠加</b>（先筛阶段再筛标记）。</td></tr>
+</table>
+
+<h3>工具条</h3>
+<table>
+<tr><td>搜索框</td><td>「搜姓名 / 英文名 / 备注」。</td></tr>
+<tr><td>人数说明</td><td>「共 N 人 · 按阶段顺序排，同阶段停留久的靠前」。停留久的排前面 = 该推进的人先出现。</td></tr>
+<tr><td><span class="btn">清除筛选</span></td><td>有筛选时才出现。一次清掉阶段、标记、搜索、卡点筛选。</td></tr>
+</table>
+
+<h3>名单表</h3>
+<p class="desc">和学生页同一张表（少了「资料」口径差别），每行还能展开「改状态」面板，逻辑见第 6 节。这里只多一种情况：结课班会显示每人的结课去向。</p>
+</section>
+
+<!-- ================= 8 ================= -->
+<section id="s8">
+<h2><span class="num">08</span>学生 · 学生档案</h2>
+<p class="desc">一个学生的全部信息，七个标签。点名单里的名字就进来。第一屏四个指标 + 七个标签，是老师最常用的页面之一。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>面包屑</td><td>「← 首页 · 班名」。</td></tr>
+<tr><td>姓名 + 英文名</td><td>大字。</td></tr>
+<tr><td>状态标签</td><td>当前阶段胶囊。结课班且已定去向时，多一个「星二·某老师」标签。</td></tr>
+<tr><td>一行小字</td><td>「学校 X · 专业 X · 年级 X · 已报 X」。空值写「未填」，一眼看出缺什么。</td></tr>
+<tr><td>「业绩归属 某班」</td><td>这个学生的业绩算在别的班时出现。</td></tr>
+<tr><td><span class="btn p">改状态</span></td><td>展开状态面板（同班级页，四个阶段组 + 标记 + 确认改动）。<b>点一下即选中，但要点「确认改动」才写库</b>，写库同时进时间线。</td></tr>
+<tr><td><span class="btn">编辑资料</span> / <span class="btn">退出编辑</span></td><td>只有「信息表」标签下有。进入编辑态后每格变成输入框，页顶出现保存条。</td></tr>
+<tr><td><span class="btn">删除</span><small>红色</small></td><td>删这个学生，弹永久删除清单。</td></tr>
+</table>
+
+<h3>四个指标</h3>
+<table>
+<tr><td>周自评</td><td>「N 周」。</td></tr>
+<tr><td>近 4 周作业</td><td>完成率百分比。低于 70% 红、低于 90% 黄。</td></tr>
+<tr><td>课堂出勤</td><td>百分比 + 「到课/（应到−请假）」。<b>请假不计入出勤率</b>，鼠标停上去能看到完整分子分母。</td></tr>
+<tr><td>资料</td><td>「N / 19 项」。</td></tr>
+</table>
+
+<h3>七个标签（每个标签后面的数字）</h3>
+<table>
+<tr><td>信息表</td><td>已填 N / 19 项。</td></tr>
+<tr><td>周自评表</td><td>共 N 周。</td></tr>
+<tr><td>录音信息表</td><td>N 条录音/咨询记录。</td></tr>
+<tr><td>聊天记录</td><td>N 条聊天/其他记录。</td></tr>
+<tr><td>课堂考勤</td><td>到课 /（应到−请假）。</td></tr>
+<tr><td>状态时间线</td><td>N 次变更。</td></tr>
+<tr><td>学生对接表</td><td>已填 N / 13 项（或写「13 项」）。</td></tr>
+</table>
+
+<h3>信息表 · 顶部两个按钮</h3>
+<table>
+<tr><td><span class="btn">粘贴识别 · 一键导入</span></td><td>把学生发来的原文整段粘进来，自动填 19 个字段。<br>识别结果分三色：<b>绿=已识别</b>、<b>黄=请确认</b>、<b>灰=请核对</b>；没识别的内容会原样留档在下面，不丢字。<br>默认<b>只写空白字段</b>，已有值的跳过；要覆盖得勾「覆盖已有内容」。<br>最后点 <span class="btn p">确认写入</span>。</td></tr>
+<tr><td><span class="btn">从其它表自动补全</span></td><td>周自评、录音信息里已经写过、但信息表还空着的字段，自动补上。只填空，不覆盖。</td></tr>
+</table>
+
+<h3>信息表 · 字段分组（19 项 + 1 项敏感）</h3>
+<table>
+<tr><td>基本信息</td><td>中文名、英文名、学校、专业、年级、家乡、真实生日（7 项）</td></tr>
+<tr><td>英语情况</td><td>高考英语分数、自学主动性（1–10 带进度条）、过往英语学习经历（3 项）</td></tr>
+<tr><td>动机与规划</td><td>想学好口语的原因、大学规划、中级班成长期待（3 项）</td></tr>
+<tr><td>自我认知</td><td>自认为存在的问题、最想突破的三个点、三个优点、最骄傲的事、梦想、偶像及喜欢原因（6 项）</td></tr>
+<tr><td>敏感信息 · 心理疾病</td><td>默认折叠，标注「默认收起，不进列表、不进搜索」。编辑态自动展开。<br>空着显示「无」。</td></tr>
+</table>
+
+<div class="note">
+编辑态下，「改完点保存，空字段保存为「—」」。长文本字段是多行框，短字段是单行框。
+</div>
+
+<h3>周自评表</h3>
+<table>
+<tr><td><span class="btn">粘贴识别周自评</span></td><td>学生每周发的自评整段粘进来，按 9 项拆。</td></tr>
+<tr><td><span class="btn">手动写一条</span></td><td>九项逐条手填，只填几项也行。</td></tr>
+<tr><td>趋势条</td><td>「口语努力打分」最近 5 周均值 + 柱状小图，点柱子看不出来什么，只是趋势参考。</td></tr>
+<tr><td>每条记录</td><td>「第 N 周」+ 打分（「7/10」或「未打分」）+ <span class="btn">编辑</span> / <span class="btn">删除</span>。</td></tr>
+<tr><td>新增时</td><td>提示「将存为第 N 周」；编辑时提示「正在修改第 N 周」。按钮是 <span class="btn">保存这一周</span> / <span class="btn">保存修改</span>。</td></tr>
+</table>
+
+<h3>录音信息表 / 聊天记录</h3>
+<table>
+<tr><td><span class="btn">+ 新增一条录音</span> / <span class="btn">+ 新增一条聊天</span></td><td>出表单：日期、一句话标题（可不填）、内容（整段粘，不限长度）。按钮「保存」。</td></tr>
+<tr><td><span class="btn">粘贴转写 · 自动生成档案卡</span><small>仅录音标签</small></td><td>贴一段录音转写，系统按《录音信息表识别规则》抽字段并排版成一张档案卡。<br>生成结果落在<b>可编辑的文本框</b>里，你确认/修改后再点「保存到录音信息表」。AI 不直接写库。<br>也可以直接 <span class="btn">上传录音</span>（mp3/m4a/wav/aac，40 分钟内），自动转写后接着生成。</td></tr>
+<tr><td>每条记录</td><td>日期 + 标题 + <span class="btn">编辑</span> / <span class="btn">删除</span> + 正文。「累积不覆盖」——新增不会冲掉旧记录。</td></tr>
+</table>
+
+<h3>课堂考勤</h3>
+<table>
+<tr><td>顶部统计</td><td>应到 N 次 / 到课 N 次 / 请假 N 次 / 缺勤 N 次 / 出勤率 %。<br>出勤率 = 到课 ÷（应到 − 请假）。请假不参加计算，百分比和标签才对得上。</td></tr>
+<tr><td>明细</td><td>每节课一行：日期 + 时间 + 「第 N 节」+ 状态（到课 / 请假 / 缺勤）+ 备注。<br>缺勤发生在此前的班的，会标「缺勤 · 原班名」，且不计入这个班的率。</td></tr>
+</table>
+
+<h3>状态时间线</h3>
+<table>
+<tr><td>内容</td><td>「日期 · 从 X → 到 Y」。最新一条高亮。</td></tr>
+<tr><td>能否改</td><td><b>不可编辑、不可删除。</b>这是唯一不能被修改的记录。要纠正只能再改一次状态（会多一条），不能改历史。</td></tr>
+</table>
+
+<h3>学生对接表（交接给下一位老师）</h3>
+<table>
+<tr><td>13 项分三组</td><td><b>基本信息</b>：学校、年级、专业<br><b>课程背景</b>：是否参加过发音课、英文成绩、单报/连报、是否参加过助教拉练、星一班老师姓名<br><b>交接备注</b>：英文需求、性格心态、父母工作思想（家庭情况）、学员特殊情况、练习方法</td></tr>
+<tr><td>「自动·来源」标签</td><td>学校/年级/专业/英文成绩/单报连报/星一老师/性格心态/练习方法 会从别的表自动带出来。<br><b>你手填了就标「手填」；把手填内容清空，会退回自动值。</b></td></tr>
+<tr><td>练习方法</td><td>特殊项，只有两个按钮 <span class="btn">√ 对</span> / <span class="btn">× 错</span>。不参考任何别的表，你自己判断。</td></tr>
+<tr><td><span class="btn">复制交接单</span></td><td>把整张表复制成文字，自己发给接手的老师（微信/飞书）。</td></tr>
+<tr><td><span class="btn">转给其他老师</span><small>灰色</small></td><td><b>未开放。</b>计划中的功能：系统内直接推给对方，对方一键导入自己的班。现在只能「复制交接单」+「交接学生」两步走。</td></tr>
+<tr><td>参考资料</td><td>最近 3 条录音/聊天，只作参考。<b>系统不会自动替你写进「性格心态 / 特殊情况」</b>，要你手动摘。</td></tr>
+</table>
+
+<div class="tip">
+交接顺序建议：先在「对接表」把 13 项填完 → 再去班级页点「交接学生」把人转过去。对方拿到的人，档案和对接表一起过去了。
+</div>
+</section>
+
+<!-- ================= 9 ================= -->
+<section id="s9">
+<h2><span class="num">09</span>作业</h2>
+<p class="desc">每天一件事：点出谁没交。完成率只统计<b>已录入的天数</b>，所以「没录」不会拉低你的数字，但会提示你补。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>标题与副标题</td><td>「班级作业」+「班名 · 本周 11/30 – 12/06 · 应交 N 人（市场连报不计）」。</td></tr>
+<tr><td>班级 chips</td><td>每个班带应交人数。结课班不出现（学生和历史还在，只是不用每天录）。</td></tr>
+</table>
+
+<h3>今日录入区</h3>
+<table>
+<tr><td>日期选择</td><td>默认今天。选别的日期就变「录入 / 补录」，并出现 <span class="btn">回到今天</span>。</td></tr>
+<tr><td><span class="btn p">导入接龙表</span></td><td>核心入口。弹「导入接龙表」弹层（见下），粘微信接龙原文自动标出谁没打表情。</td></tr>
+<tr><td>状态条（三种）</td><td><b>还没录</b>：「默认全员已交 N 人 · 点出没交的人就行，会立刻存下来」<br><b>已录入</b>：「未交 N 人 · 已交 N / N」+「改完自动保存」<br><b>无作业日</b>：「这天已标记为无作业 · 不计入完成率，也不会再催你补录」</td></tr>
+<tr><td>学生格子</td><td>每人一格：中文名 + 英文名 + 「已交/未交」。<b>点一下切成未交，再点切回已交。</b>切完立刻存。</td></tr>
+<tr><td>未交原因</td><td>点了未交之后，下方出现原因输入框，填「说社团太忙」这类。已交的人这一格是禁用的。</td></tr>
+<tr><td><span class="btn">全员已交</span></td><td>一键把所有人复位成已交。误操作后用它救回来。</td></tr>
+<tr><td><span class="btn">这天没作业</span></td><td>当天确实没布置。标了之后这天<b>不进完成率分母</b>，也不会再催你补录。可以「取消无作业标记」恢复。</td></tr>
+<tr><td><span class="btn">清除这天记录</span></td><td>把这天的记录全删掉，回到「还没录」。会二次确认。</td></tr>
+</table>
+
+<h3>本周完成率区</h3>
+<table>
+<tr><td>标题</td><td>「MM/DD – MM/DD 完成率」+（本周标签）+ 说明「按自然周（周一起）· 只统计已录入的天数」。</td></tr>
+<tr><td><span class="btn">上一周</span> <span class="btn">本周</span> <span class="btn">下一周</span></td><td>翻周。下一周在超过今天之后会禁用（不能看未来的完成率）。</td></tr>
+<tr><td><span class="btn">导出周报</span></td><td>弹导出窗：文本版 / CSV，可复制或下载。</td></tr>
+<tr><td>完成率大数字</td><td>≥80% 绿、60~80% 黄、&lt;60% 红。没录任何一天时显示「—」。</td></tr>
+<tr><td>三个小数字</td><td>已交人次 / 总人次；「N 天已录 · N 天未录」；未交人次。</td></tr>
+<tr><td>已录日期行</td><td>「本周已录：11/30、12/01」+「未录：12/02、12/03（未录的天不参与完成率）」。<br>一天都没录时是红字警告 + <span class="btn">去补录</span>。</td></tr>
+<tr><td>一周日期条</td><td>7 个按钮，每个显示日期 + 周几 + 状态（全交 / 缺 N 人 / 未录入）。点一天切到那天录入。当前日期有描边。</td></tr>
+<tr><td><span class="btn">只看有未交的 N</span></td><td>热力图只显示有未交记录的人。</td></tr>
+<tr><td>热力图</td><td>行=学生（未交多的排前面），列=本周每一天。绿=已交、红=未交、灰=未录入。悬停看那天状态和原因。<br>只铺 12 人，多的点 <span class="btn">展开其余 N 人</span>。</td></tr>
+</table>
+
+<h3>弹层 · 导入接龙表</h3>
+<table>
+<tr><td><span class="btn">展开</span> / <span class="btn">收起</span><small>微信拉取</small></td><td>展开「从微信读」区域。这个功能读<b>这台电脑登录的微信</b>。<br>线上版/手机打开会看到明确提示：只能在本地版用，要双击 <code>start-workbench.bat</code> 启动本地版（127.0.0.1:8848）。</td></tr>
+<tr><td>账号 / 会话 / 时间范围</td><td>有多个微信号时先选账号；再选哪个群；再选翻多久的记录（几小时范围）。</td></tr>
+<tr><td><span class="btn p">拉取并识别</span></td><td>读群消息，找出接龙表。认出多张会列出来，每张后面有 <span class="btn p">用这张表</span> 和 <span class="btn">看原文</span>。</td></tr>
+<tr><td>粘贴文本框</td><td>不用微信拉取时，把接龙原文粘这里。框里的 placeholder 是一个真实的接龙格式示例。</td></tr>
+<tr><td><span class="btn p">识别</span></td><td>解析名字、名字后面的表情数、任务行。表情是累积口径：交 N 个 = 完成 N 项，<b>交够项数才算全完成</b>，多交按无效处理。</td></tr>
+<tr><td>☑ AI 智能核对</td><td>勾上后，识别完自动把原文交给模型按「我的模板」重新抠一遍，和本地解析对比：修正表情数、补上本地漏掉的人、名字对应错的改回来。<br>完成会提示「✓ AI 智能核对完成：修正 3 人表情数、补上 2 个本地漏掉的人」。<br>也可以在结果区手动点 <span class="btn">AI 重新核对一遍</span>。</td></tr>
+<tr><td>日期归属</td><td>「这天的作业记到哪一天」。识别不出日期时必须手选，<b>不选不让导入</b>。</td></tr>
+<tr><td>⚠ 覆盖警告</td><td>该日期已有记录时会红字提醒「导入会把这天的记录整体覆盖掉」，按钮变「覆盖导入」→ 再点变「确认覆盖这天」（两次确认）。</td></tr>
+<tr><td>名字对应表</td><td>每行：识别到的名字（带「AI 已改」标记）+ 下拉选是本班哪个学生 + 状态按钮 + 原因输入。<br>「⚠ 有 N 个名字还没指定是谁」时可点 <span class="btn">按顺序全部对应</span>。本班找不到的人会标「可能已退款或转班，不会导入」。<br>表里有重名会提示「按表情最多的那次算」；没出现在表里的本班学生会提示「导入后会被当作已交」。</td></tr>
+<tr><td><span class="btn p">确认导入</span></td><td>写进那天的作业记录。写完后作业页状态条变「已录入」。</td></tr>
+</table>
+
+<div class="warn">
+微信拉取得到的日期经常是错的（学生复制粘贴旧接龙）。<b>写入前一定看一眼「这笔记到哪一天」</b>，这是唯一容易造成数据错位的地方。
+</div>
+
+<h3>弹层 · 导出周报</h3>
+<table>
+<tr><td>只读文本框</td><td>整份周报的文字版，格式固定：班名 + 日期区间 / 应完成人次 / 实际完成 / 完成率 / 已录入天数（含未录入的天）/ 未交名单（每人哪几天 + 原因）。</td></tr>
+<tr><td><span class="btn p">复制文本</span></td><td>复制到剪贴板，直接粘进汇报表或微信群。</td></tr>
+<tr><td><span class="btn">下载 CSV</span></td><td>学生 × 天的明细，Excel 打开不乱码。</td></tr>
+<tr><td>底部小字</td><td>「共 N 人有未交记录」。</td></tr>
+</table>
+</section>
+
+<!-- ================= 10 ================= -->
+<section id="s10">
+<h2><span class="num">10</span>升学 · 数据视角</h2>
+<p class="desc">学期目标和当前进度的总账。这里的「目标升学率」输入框和复盘页共用同一份设置，改哪边都同步。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>汇总行</td><td>「N 个班 · 有效 N 人 · 已升 N 人」。标题和「列表/看板」切换在顶上二级 tab，不重复显示。</td></tr>
+</table>
+
+<h3>目标卡</h3>
+<table>
+<tr><td>目标升学率输入框</td><td>填百分数（如 75 = 75%）。填 0 = 清空目标。<b>改完立刻生效并重算</b>，没有保存按钮。</td></tr>
+<tr><td>达成文案</td><td>达标：「已达标 · 超出 1.23 个百分点（目标需 N 人）」；未达标：「还差 N 人（1.23 个百分点 · 目标需 N 人）」。</td></tr>
+<tr><td>进度条</td><td>当前率 ÷ 目标率，封顶 100%。</td></tr>
+<tr><td>还没设目标</td><td>「还没设目标升学率。在右边填一个数，这里就会算出还差几人。」</td></tr>
+</table>
+
+<h3>六个指标</h3>
+<table class="plain">
+<tr><td>有效人数</td><td>所有班的（开班人数 − 市场连报）之和。</td></tr>
+<tr><td>升学率</td><td>已升学 ÷ 有效人数。</td></tr>
+<tr><td>已升学</td><td>状态是「单报」或「连报」的人数。</td></tr>
+<tr><td>单报 / 连报</td><td>分开看结构。连报含「星二连报」「星二星三连报」。</td></tr>
+<tr><td>退款</td><td>状态为「退款」的人数。</td></tr>
+</table>
+
+<h3>班级卡片</h3>
+<table>
+<tr><td>每张卡</td><td>班名 + 开班日期 + 升学率（大字）。<br>第二行「有效 N / 总 N 人 · 已升 N 人」。<br>第三行：单报 / 连报 / 市场连报 / 退款 / 延期。<b>点卡片</b>进班级详情。</td></tr>
+</table>
+
+<div class="note">
+市场连报单独列出来，但它<b>已经不在有效人数里</b>了。所以「单报 + 连报 + 市场连报 + 退款 + 延期」不一定等于总人数——未转化的学生还在阶段里。
+</div>
+</section>
+
+<!-- ================= 11 ================= -->
+<section id="s11">
+<h2><span class="num">11</span>升学 · 我的数据</h2>
+<p class="desc">给自己看的一页：我带得怎么样、在校区排第几、比校区平均高还是低。数据来自个人学期汇总 + 校区排名接口。</p>
+
+<h3>顶部大头卡（深色）</h3>
+<table>
+<tr><td>学期升学率</td><td>大字百分比。</td></tr>
+<tr><td>三个数字</td><td>实际升学 / 应升人次 / 班级数。</td></tr>
+<tr><td>灰字一行</td><td>「校区内第 N / N 名 · 某校区平均 X% ↑1.2」；没有排名数据时写「校区内无名次」。</td></tr>
+<tr><td>右侧「构成与目标」</td><td>单报 / 连报 / 退款三个数 + 目标进度条 + 「目标 X% · 当前 X% · 已达标 / 还差 N 人」。<br>没设目标时提示「去「数据视角」设置」。</td></tr>
+</table>
+
+<h3>我的班</h3>
+<table>
+<tr><td>表格列</td><td>班级 / 级别（星一 / 星二 / 星三）/ 应升 / 升学 / 升学率。</td></tr>
+<tr><td>说明</td><td>纯展示，点不动。想看班级明细去「数据视角」点卡片。</td></tr>
+</table>
+
+<div class="note">
+排名口径是「应升为 0 的老师不参与排名」，被排除的老师由管理员在「PK 配置」里设置。所以这里显示的名次可能和你自己算的不一样。
+</div>
+</section>
+
+<!-- ================= 12 ================= -->
+<section id="s12">
+<h2><span class="num">12</span>升学 · 跟进视角</h2>
+<p class="desc">按状态分栏的看板。它不改数据，只是换一种看法——和「数据视角」读的是同一份学生状态。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>统计行</td><td>「本周需跟进 N 人 · 超过 2 周没变更 N 人 · 已转化 N 人」。<br>已转化的统计包含结课班（结课不等于没转化）。</td></tr>
+<tr><td><span class="btn">列表</span> / <span class="btn p">看板</span></td><td>看板是默认。切换只是布局不同。</td></tr>
+</table>
+
+<h3>筛选条</h3>
+<table>
+<tr><td>班级下拉</td><td>全部班级 / 某班（结课班会标「已结课」）。</td></tr>
+<tr><td><span class="btn">全部</span> / <span class="btn">今天该跟</span> / <span class="btn">2 周没变更</span></td><td>「今天该跟」= 下次跟进日 ≤ 今天；「2 周没变更」= 状态静默 ≥ 14 天。<br>结课班学生天然不命中「2 周没变更」。</td></tr>
+</table>
+
+<h3>看板主体</h3>
+<table>
+<tr><td>8 个阶段列</td><td>父母不知道 / 父母知道 / 父母不支持 / 父母支持 / 单报 / 连报 / 退款 / 延期，每列标人数，空列写「暂无」。</td></tr>
+<tr><td>学生卡</td><td>姓名 + 英文名 + 标记（市场 / 创客 / 确认成长）+ 班名 + 下一步（有就显示）+ 时间提示。<br>「⏰ 日期」= 今天该跟；「N 天没变更」= 超 14 天，整卡变红边；「已结课 · 不用跟进」= 不再催。</td></tr>
+<tr><td>点卡片</td><td>右侧弹出跟进抽屉。</td></tr>
+</table>
+
+<h3>右侧跟进抽屉</h3>
+<table>
+<tr><td>当前状态</td><td>下拉改阶段，<b>改了就同步到「数据视角」</b>，不另存一份。</td></tr>
+<tr><td>下一步做什么</td><td>最多 60 字，比如「约家长电话」。</td></tr>
+<tr><td>下次跟进日期</td><td>选一天。</td></tr>
+<tr><td><span class="btn p">保存跟进信息</span></td><td>保存 + <b>自动在待办里生成一条</b>（日期就是下次跟进日）。反复保存不会重复堆，同一件事只留一条。<br>结课班保存只改信息，不生成待办（抽屉里会先说明）。</td></tr>
+<tr><td>最近变更</td><td>「最近一次变更：2026-11-20（16 天前）」或「还没有任何信息变更记录」。</td></tr>
+<tr><td><span class="btn">查看学生详情 →</span></td><td>跳档案页。</td></tr>
+<tr><td><span class="btn">关</span></td><td>关抽屉。</td></tr>
+</table>
+
+<div class="tip">
+跟进抽屉里改状态会写进状态时间线。所以「状态 + 下一步 + 日期」最好一次填完再保存，别反复改状态。
+</div>
+</section>
+
+<!-- ================= 13 ================= -->
+<section id="s13">
+<h2><span class="num">13</span>升学 · 升学待办</h2>
+<p class="desc">星1 / 星2 / 星3 三套不同的步骤清单。老师填格子、传证据；模板由管理员发布。这是全工作台最复杂的一页，也是检查和考核最看重的。</p>
+
+<div class="flow">
+  <span>班级矩阵<i>老师日常填</i></span>
+  <span>我的待办<i>跨班清单，一天过一遍</i></span>
+  <span>任务模板<i>只有管理员看得到</i></span>
+</div>
+
+<h3>视图一 · 班级矩阵</h3>
+<table>
+<tr><td>顶部说明</td><td>「每个学生每一步都要留痕：照片或文字。红=逾期，黄=缺证据，灰虚线=该填没填」。</td></tr>
+<tr><td>没选级别时</td><td>整页被拦：「这个班还没选级别」，必须先选星1/星2/星3。因为三套清单完全不同。</td></tr>
+<tr><td>班级下拉</td><td>选班（结课班会标出来）。</td></tr>
+<tr><td>级别标签</td><td>显示当前班的级别全名。</td></tr>
+<tr><td>「当前第 N 课」输入框</td><td><b>上完一节课就改一下。</b>它决定哪些格子该亮起来：任务有 lessonFrom–lessonTo 范围，没到的显示「未到」。</td></tr>
+<tr><td>「考核自第 N 课起」输入框</td><td>中途才开始用工作台的班，把起点设成当前课次，之前的任务全部变「不纳入」，不催不罚。</td></tr>
+<tr><td>统计</td><td>「已填 N / N」+「逾期 N」+「缺证据 N」+「待填 N」。</td></tr>
+<tr><td><span class="btn">导出表格</span></td><td>导出 Excel（UTF-8，中文不乱码）。</td></tr>
+<tr><td>黄条提示</td><td>「这个班已经上到第 N 课了，前面的步骤一条都没填」+ <span class="btn">从第 N 课开始考核</span>。中途启用时点这个，避免满屏逾期。</td></tr>
+<tr><td>「有 N 张照片没传上去」</td><td>断网时拍的照片进了本地队列。点 <span class="btn">现在重试</span> 立刻补传，联网后也会自己补。</td></tr>
+<tr><td>管理员没发布模板</td><td>「管理员还没发布星N的待办清单」，等发布后自动出现。</td></tr>
+</table>
+
+<h3>矩阵表格怎么读</h3>
+<table>
+<tr><td>表头三行</td><td>第一行：<b>阶段</b>（如「初识阶段 L1-3」）<br>第二行：<b>任务组</b>（如「破冰」），组上可能带凭证徽标「凭证已交 / 缺考核截图 / 凭证待交」<br>第三行：<b>任务名</b>（如「第一次电话」）</td></tr>
+<tr><td>行</td><td>一个学生一行。</td></tr>
+<tr><td>格子 7 种状态</td><td>
+<span class="dot d-done"></span><b>已填</b>：做了且有证据<br>
+<span class="dot d-lack"></span><b>缺证据</b>：标了做了但没传照片/文字<br>
+<span class="dot d-over"></span><b>逾期</b>：过了该做的课次还没填<br>
+<span class="dot d-todo"></span><b>待填</b>：当前该做<br>
+<span class="dot d-fut"></span><b>未到</b>：还没上到那一课<br>
+<span class="dot d-dup"></span><b>重复</b>：和上一步重复<br>
+<span class="dot d-skip"></span><b>不纳入</b>：在考核起点之前</td></tr>
+<tr><td>格子里的缩略图</td><td>已填且有照片时，直接显示第一张缩略图（多于一张带数字角标）。只有文字就显示前 16 字。<b>点格子</b>开填写面板。</td></tr>
+<tr><td>手机端</td><td>窄屏（≤700px）自动切成「一个学生一张卡」，只列该做和已做的步骤，未到/不纳入的收成一行小字。</td></tr>
+</table>
+
+<h3>填写面板（点格子后）</h3>
+<table>
+<tr><td>信息区</td><td>「阶段 · 任务组 · L几-几（现在第 N 课）」+「这一步要：照片 / 文字说明 / 照片或文字都行」+ 当前状态原因。</td></tr>
+<tr><td><span class="btn">＋ 拍照 / 或上传</span></td><td>手机直接调相机，电脑选文件。照片压缩后直传私有云存储，<b>不进主数据</b>。断网进本地队列，格子上标「待上传」。</td></tr>
+<tr><td>照片的 ×</td><td>删掉这张。</td></tr>
+<tr><td>说明（选填）</td><td>最多 300 字，比如「妈妈在场，确认连报，已发资料」。检查时会看。</td></tr>
+<tr><td><span class="btn p">保存</span></td><td>存这一步，状态变「已填」。</td></tr>
+<tr><td><span class="btn">撤销这条记录</span></td><td>把这一步退回未填（记录保留痕迹，不是删除）。</td></tr>
+</table>
+
+<h3>组级凭证面板</h3>
+<table>
+<tr><td>怎么打开</td><td>点表头任务组上的凭证徽标。</td></tr>
+<tr><td>说明</td><td>「整组做完要交给教总或校长的那份截图，<b>一个班交一份</b>，不是每个学生一份。」</td></tr>
+<tr><td>照片 + 说明</td><td>同样拍照/上传，说明可写「11-28 已交教总，成绩 92」。</td></tr>
+<tr><td><span class="btn p">保存</span></td><td>徽标变「凭证已交」。没交的时候，组内学生格子会算「缺证据」。</td></tr>
+</table>
+
+<h3>视图二 · 我的待办</h3>
+<table>
+<tr><td>排序</td><td>「逾期 → 待填 → 缺证据」，一天过一遍就够。</td></tr>
+<tr><td>每条</td><td>状态标签 + 学生名 + 「阶段 · 任务组 · 任务名 · 班名 第 N 课」。点任意一条直接开同一个填写面板。</td></tr>
+<tr><td>空状态</td><td>「都填完了 · 当前没有欠着的待办。新课次开始后会重新出现。」</td></tr>
+<tr><td>超过 200 条</td><td>只列前 200，其余提示「先在班级矩阵处理」。</td></tr>
+</table>
+
+<h3>视图三 · 任务模板（仅管理员）</h3>
+<table>
+<tr><td>三个级别 tab</td><td>星1 / 星2 / 星3，互不影响。</td></tr>
+<tr><td>状态行</td><td>「线上版本 vN」或「还没发布过」+「阶段 N · 任务 N」+「预置草稿还没发布」+「已保存 / 有改动没保存」。</td></tr>
+<tr><td><span class="btn">从星1 复制过来</span> 等</td><td>把另一个级别的结构复制成当前级别的起点（星2/星3 初始是空的）。</td></tr>
+<tr><td><span class="btn">历史版本</span></td><td>展开版本列表：v 号、已发布/草稿、时间、阶段/任务数、哪一版是老师现在看到的。<br>每版后面 <span class="btn">用这版重建草稿</span> —— 回滚是「从旧版建一份新草稿」，历史不会丢。</td></tr>
+<tr><td><span class="btn">预览老师视角</span></td><td>按当前草稿渲染一遍老师看到的样子。</td></tr>
+<tr><td>阶段编辑</td><td>阶段名 + L 起止 + <span class="btn">删阶段</span>。</td></tr>
+<tr><td>任务组编辑</td><td>组名 + 凭证类型（不需要 / 照片 / 文字）+ 凭证说明 + <span class="btn">删组</span>。</td></tr>
+<tr><td>任务编辑</td><td>任务名 + L 起止 + 证据要求（必须照片 / 图或文字 / 必须文字）+ <span class="btn">归档</span> 或 <span class="btn">恢复</span>。<br>归档不会删历史数据，只是不再对老师显示。</td></tr>
+<tr><td><span class="btn">＋ 加阶段 / 加任务组 / 加任务</span></td><td>逐层加。</td></tr>
+<tr><td><span class="btn">丢弃未保存的改动</span></td><td>回滚到上次保存的草稿。</td></tr>
+<tr><td><span class="btn">保存草稿</span></td><td>只存草稿，老师那边看不到。</td></tr>
+<tr><td><span class="btn p">发布</span></td><td>老师那边立刻看到这一版。会生成一个新版本号。</td></tr>
+</table>
+
+<div class="danger">
+<b>发布是全局生效的。</b>模板一发布，所有用这个级别的班都按新清单算。改之前先用「预览老师视角」看一眼，再点发布。
+</div>
+</section>
+
+<!-- ================= 14 ================= -->
+<section id="s14">
+<h2><span class="num">14</span>问卷（老师端）</h2>
+<p class="desc">做问卷 → 出二维码 → 学生免登录填 → 自动汇总。最常用的场景是「统计下一阶段大家什么时间能上课」。</p>
+
+<h3>列表页</h3>
+<table>
+<tr><td><span class="btn">升学时间模板</span></td><td>一键生成「学生空闲时间统计表」：姓名、班级、可选时段、特殊情况。生成后可以改题、换班级。</td></tr>
+<tr><td><span class="btn p">新建空白问卷</span></td><td>从零做，自己加题。</td></tr>
+<tr><td>每张问卷卡</td><td>标题 + 状态（<b>草稿 / 收集中 / 已截止</b>）+ 发给了哪些班 + 「已收 N / N 人」（含 N 份待认领）+ 更新时间 + 进度条。</td></tr>
+<tr><td><span class="btn">二维码</span></td><td>弹二维码窗（见下）。</td></tr>
+<tr><td><span class="btn">继续编辑</span> / <span class="btn">查看结果</span></td><td>进详情页。草稿状态显示前者，已发布显示后者。</td></tr>
+<tr><td><span class="btn">删除</span></td><td>删问卷（二次确认）。已经收到的提交也一起没。</td></tr>
+</table>
+
+<h3>详情页页头</h3>
+<table>
+<tr><td>状态胶囊</td><td>草稿 / 收集中 / 已截止。</td></tr>
+<tr><td><span class="btn">二维码</span></td><td>随时可出码。</td></tr>
+<tr><td><span class="btn">停止收集</span></td><td>收集中才出现。停了之后学生打开显示已结束。</td></tr>
+<tr><td><span class="btn p">重新开放</span></td><td>已截止才有。原来收到的数据保留。</td></tr>
+<tr><td><span class="btn">删除</span></td><td>删问卷。</td></tr>
+<tr><td><span class="btn p">编辑问卷</span> / <span class="btn">填写结果</span></td><td>两个 tab。结果标签上如果有橙色小点，表示有 N 份没匹配上的提交等你认领。</td></tr>
+</table>
+
+<h3>编辑器</h3>
+<table>
+<tr><td>标题</td><td>最多 40 字。</td></tr>
+<tr><td>说明</td><td>显示在学生填写页顶部。写清楚是干什么的、什么时候截止。</td></tr>
+<tr><td>发给哪些班</td><td>可多选的班级 chips。学生页按这个列班级；<b>只选一个班时，学生页不显示班级选择</b>。</td></tr>
+<tr><td>应填范围</td><td><b>全班在读（不含退款）</b> / <b>只算已报名的（单报/连报/市场连报）</b>。决定「还没填」名单怎么算。</td></tr>
+<tr><td>题目</td><td>姓名和班级是固定收集项，不用自己加题。</td></tr>
+<tr><td>加一题</td><td>四种类型：<span class="btn">填空</span> <span class="btn">多行</span> <span class="btn">单选</span> <span class="btn">多选</span>。</td></tr>
+<tr><td>每题操作</td><td>☑ 必填 / <span class="btn">↑</span> <span class="btn">↓</span> 调顺序 / <span class="btn">删除</span>。<br>单选多选可以 <span class="btn">+ 选项</span>、每个选项后面 <span class="btn">×</span> 删。其他题型可以写一行填写提示。</td></tr>
+<tr><td>保存按钮</td><td>草稿：<span class="btn">保存</span> + <span class="btn p">保存并发布</span><br>已截止：保存 + 保存并重新开放<br><b>收集中：只有一个「保存（自动重新发布）」</b> —— 改完立刻对正在填的人生效。</td></tr>
+<tr><td>「有未保存的修改」</td><td>橙字提示。改题只碰草稿，不点保存不落库。</td></tr>
+</table>
+
+<h3>结果页</h3>
+<table>
+<tr><td>四个 KPI</td><td>应填 N 人 / 已收 N 人 / 还没填 N 人 / 收集进度 N%。</td></tr>
+<tr><td><span class="btn">立即刷新</span></td><td>马上去拉一次新提交。面板开着时每 30 秒也会自动拉一次。</td></tr>
+<tr><td><span class="btn">复制没填的名单</span></td><td>把还没填的人名复制成文字，直接发群里催。</td></tr>
+<tr><td><span class="btn">导出 CSV</span></td><td>提交明细表。</td></tr>
+<tr><td>「还没填（N）」</td><td>名字 chips 铺开。</td></tr>
+<tr><td>待认领区</td><td>「有 N 份提交没匹配上（名字对不上或班级选错）」。每份显示姓名 + 班级 + 前两题答案 + <span class="btn">认领</span>（指到对应学生）+ <span class="btn">剔除</span>（丢掉这份）。</td></tr>
+<tr><td>分组视图</td><td>每个选择题一块：每个选项 N 人 + 选了它的人名 chips。选项外答案会标「已不在选项里」。</td></tr>
+<tr><td>文字题 + <span class="btn">AI 归类</span></td><td>把文字答案按语义分成几类，每类列人名。归完显示「归类于 12/06 15:20，学生新提交后点 AI 重新归类刷新」。没归类时显示原文列表。</td></tr>
+<tr><td>AI 总结 + <span class="btn">生成</span></td><td>把整份结果压成一段能直接发微信的话。生成后有 <span class="btn">复制</span> 和「重新生成」。</td></tr>
+<tr><td>交叉分组</td><td>两道选择题交叉看，比如「可选时间 × 当前状态」。直接出版块。</td></tr>
+<tr><td>提交明细</td><td>姓名 / 班级 / 每题答案 / 提交时间。待认领的行带标签。</td></tr>
+</table>
+
+<h3>二维码弹窗</h3>
+<table>
+<tr><td>二维码图</td><td>学生扫这个直接填。</td></tr>
+<tr><td>链接文字</td><td>下面那行 URL 就是二维码内容。</td></tr>
+<tr><td><span class="btn">复制链接</span></td><td>复制到剪贴板，可以发群里、发单聊。</td></tr>
+<tr><td><span class="btn">下载图片</span></td><td>存成 PNG，发群里或印出来。</td></tr>
+<tr><td>提示</td><td>「发到班级群，学生扫码直接填，不用登录。口令换了旧码就作废。」</td></tr>
+</table>
+</section>
+
+<!-- ================= 15 ================= -->
+<section id="s15">
+<h2><span class="num">15</span>问卷（学生填写页）</h2>
+<p class="desc">学生点开链接/扫码看到的东西。不需要账号，不需要登录，不加载任何老师的数据。</p>
+
+<h3>页面结构</h3>
+<table>
+<tr><td>顶部</td><td>「问卷填写 · 不用登录」+ 问卷标题 + 说明。</td></tr>
+<tr><td>你的姓名</td><td>必填。记住上次填的名字，第二次不用重打。</td></tr>
+<tr><td>你的班级</td><td>问卷发给了多个班时是选项按钮；只发一个班时固定显示班名；没选班时让学生手填。</td></tr>
+<tr><td>题目</td><td>按老师设置的顺序。必填题带红色 *。填空/多行是输入框，单选/多选是按钮。</td></tr>
+<tr><td><span class="btn p">提交</span></td><td>校验必填项，没填会提示「「某题」还没填」。</td></tr>
+<tr><td>提交成功</td><td>「✓ 已提交，老师收到了」+「填错了想改？点下面再交一次，以最后一次为准。」+ <span class="btn">再填一次</span></td></tr>
+<tr><td>重复提交</td><td>同班同名以最后一次为准，不会出现两条。</td></tr>
+<tr><td>链接失效</td><td>显示「这份问卷链接已失效（老师换过口令）」。让学生找老师要新链接。</td></tr>
+</table>
+
+<div class="note">
+学生页会记住姓名（浏览器本地），所以下次填别的问卷时姓名已经填好。换手机就没有了。
+</div>
+</section>
+
+<!-- ================= 16 ================= -->
+<section id="s16">
+<h2><span class="num">16</span>复盘</h2>
+<p class="desc">「这周教学怎么样」+「升学达成到哪了」，两件事放一起。只出两组名单（需要跟进 / 表现优秀），不列全班——列了就是点名册。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td><span class="btn p">本周</span> <span class="btn">本月</span> <span class="btn">本学期</span></td><td>三个区间。<b>本学期</b>的起点 = 最早一条课堂展示的日期。</td></tr>
+<tr><td>日期行</td><td>「2026-11-30 至 2026-12-06（截至今天）」。</td></tr>
+<tr><td><span class="btn">复制文字版</span></td><td>把整份周报复制成纯文本，直接粘微信/飞书发主管。格式固定：标题行、指标行、【需要跟进】、【表现优秀】、下周要做。</td></tr>
+</table>
+
+<h3>四个指标卡</h3>
+<table>
+<tr><td>授课节数</td><td>这段时间记录了几节课。排了但没记会提示「这周排了 N 节，还没记上课」。</td></tr>
+<tr><td>出勤率</td><td>没记上课时显示「—」+「记了上课才有出勤」。</td></tr>
+<tr><td>作业完成率</td><td>带 ↑↓ 变化量。</td></tr>
+<tr><td>课堂展示（N 组）</td><td>平均档（满分 4）+ 变化量 + 分布「A N · B N · C N · F N」。</td></tr>
+</table>
+
+<h3>两个名单</h3>
+<table>
+<tr><td>需要跟进</td><td>最多列 5 人，每人写触发规则（如「作业连续 3 天未交 · 状态 32 天没变」）+ <span class="btn">看学生</span>。<br>超过 5 人提示「还有 N 人，去提醒中心看全部」。</td></tr>
+<tr><td>表现优秀</td><td>同样最多 5 人，写优秀原因。</td></tr>
+<tr><td>下周要做</td><td>一行：「跟进升学 N 人 · 补作业 N 人 · 课堂展示还差 N 人次」。</td></tr>
+</table>
+
+<h3>升学达成（页面下半部分）</h3>
+<table>
+<tr><td>口径切换</td><td><span class="btn p">全部</span> + 每个月（如「2026年11月」）。<br>「全部」= 当前实时口径，分母开班时锁定；某个月 = 那月的快照。</td></tr>
+<tr><td>目标升学率输入框</td><td>和「数据视角」共用。填百分数，立刻重算。</td></tr>
+<tr><td>达成文案</td><td>达标：「已达标 · 超出 X 个百分点（目标需 N 人）」；未达标：「还差 N 人（X 个百分点 · 目标需 N 人）」+ 进度条。</td></tr>
+<tr><td>六个指标</td><td>有效人数 / 升学率 / 已升学 / 单报 · 连报 / 退款 / 延期。</td></tr>
+<tr><td>本学期统计范围</td><td>每个班一个开关，<span class="btn">点一下切换是否计入学期总率</span>。<br>不想让某个班拉低总率就关掉它（比如中途接手的班）。</td></tr>
+</table>
+</section>
+
+<!-- ================= 17 ================= -->
+<section id="s17">
+<h2><span class="num">17</span>提醒中心</h2>
+<p class="desc">9 类规则自动算出来的待处理清单。首页「需要处理」就是从这里取的聚合，两处数字永远一致。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>副标题</td><td>「共 N 条 · 待办到期 0 · 上课提醒 1 · 作业欠交 2 · …」九类全列。</td></tr>
+<tr><td><span class="btn">微信提醒设置</span></td><td>去第 18 节那页。</td></tr>
+<tr><td><span class="btn">清空全部提醒</span></td><td>当前列表全部清掉，<b>这些提醒 7 天内不再出现</b>。新产生的提醒不受影响。有提醒时才出现。</td></tr>
+</table>
+
+<h3>九类规则（各自怎么触发）</h3>
+<table>
+<tr><td>待办到期</td><td>明天到期先提醒；今天到期且不到 2 小时标红；过期一直红。</td></tr>
+<tr><td>上课提醒</td><td>距上课 24 小时内提醒；≤60 分钟标红。</td></tr>
+<tr><td>作业欠交</td><td>本周完成率 &lt; 60% 且已录 ≥ 2 天。</td></tr>
+<tr><td>作业天数偏少</td><td>近 7 天作业完成 &lt; 3 天（只算已报名在读生）。</td></tr>
+<tr><td>展示档位没提升</td><td>最近 3 次综合档一次都没提升。</td></tr>
+<tr><td>升学状态停着</td><td>状态 &gt; 30 天没变。</td></tr>
+<tr><td>信息待更新</td><td>非已报名学生信息 &gt; 2 周没变化。</td></tr>
+<tr><td>咨询窗口到点</td><td>班级规划里的一咨/二咨/三咨到了开始日还没排事。</td></tr>
+<tr><td>升学待办欠着</td><td>升学待办里有逾期或该填没填的格子。</td></tr>
+</table>
+
+<h3>每一条</h3>
+<table>
+<tr><td>标题 + 说明</td><td>一句话说清是哪个人、哪个班、什么事。红色边框 = 高优先级。</td></tr>
+<tr><td><span class="btn">去处理</span></td><td>跳到能处理它的页面（学生档案 / 作业 / 跟进 / 升学待办 / 待办）。</td></tr>
+<tr><td><span class="btn">稍后</span></td><td>这条 N 天内不再提醒（默认 7 天，上限 90）。数据不动，只是不烦你。</td></tr>
+<tr><td>全部处理完</td><td>「✓ 都处理完了 · 待办、上课、作业、学生状态和档案都没有要提醒的事。」</td></tr>
+</table>
+</section>
+
+<!-- ================= 18 ================= -->
+<section id="s18">
+<h2><span class="num">18</span>微信提醒</h2>
+<p class="desc">每天固定时间把「今天要做什么」发到你微信。电脑关机也能收到——定时任务在云端跑。</p>
+
+<h3>顶部状态条</h3>
+<table>
+<tr><td>状态徽标</td><td><b>未绑定微信</b> / <b>提醒已开启</b> / <b>提醒已暂停</b>。</td></tr>
+<tr><td>副文案</td><td>「每天 08:30 发汇总，待办前 30 分钟再提醒，21:00 发当日收尾」这种。</td></tr>
+<tr><td><span class="btn">关闭全站提醒</span> / <span class="btn p">重新开启全站提醒</span></td><td><b>只有管理员看得到。</b>关掉后提醒任务照跑但直接退出：不取数、不发消息、不改任何记录。老师的绑定和设置全部保留。</td></tr>
+<tr><td>黄色警告</td><td>平台关闭时：「全站提醒已被管理员关闭，下面的发送设置暂不生效；重新开启后自动恢复。扫码绑定和微信对话不受影响。」</td></tr>
+</table>
+
+<h3>左卡 · 绑定微信</h3>
+<table>
+<tr><td><span class="btn p">生成二维码</span></td><td>未绑定时唯一入口。扫码后<b>给机器人发一句话</b>就完成绑定，不用注册、不用复制 token。</td></tr>
+<tr><td>已绑定时</td><td>显示绑定信息（账号/时间/状态）。</td></tr>
+<tr><td><span class="btn">发条测试消息</span></td><td>立刻给微信发一条，验证通道通不通。收不到就是通道或额度问题。</td></tr>
+<tr><td><span class="btn">重新绑定</span></td><td>换微信号时用。</td></tr>
+</table>
+
+<h3>右卡 · 发送设置</h3>
+<table>
+<tr><td>每天发送</td><td>几点发汇总。默认早上。</td></tr>
+<tr><td>汇总内容</td><td><b>只发待办（今天到期 + 逾期）</b> / <b>全部事项（含上课 / 作业 / 升学）</b>。</td></tr>
+<tr><td>待办前提醒</td><td>勾「提前」+ 选 15 / 30 / 60 / 120 分钟。只对填了具体时间的待办生效。</td></tr>
+<tr><td>每日收尾</td><td>勾「开启」+ 选时间。到点告诉你今天还剩什么、欠了什么。</td></tr>
+<tr><td>登录密码</td><td>可选。不填也能用（打开工作台时会自动同步）；填了，服务端每天发之前会拉一次最新数据。<br>已保存过的显示「已保存，留空不改」。</td></tr>
+<tr><td>每天推送</td><td>主开关。关掉 = 暂停，绑定仍保留。</td></tr>
+<tr><td><span class="btn p">保存设置</span> / <span class="btn p">开启并发送测试</span></td><td>未绑定时是后者：保存并立刻发一条测试。</td></tr>
+<tr><td><span class="btn">预览今日待办</span> / <span class="btn">预览收尾</span></td><td>不发送，只在页面上看这条消息长什么样。调格式时用。</td></tr>
+<tr><td><span class="btn">关闭提醒</span></td><td>等同于把「每天推送」关掉。</td></tr>
+</table>
+
+<h3>底部说明（要知道的两条规则）</h3>
+<div class="note">
+① 通道是微信官方提供的 ClawBot，不挂机器人、不封号。<br>
+② <b>微信限制一条会话最多连发 10 条</b>，所以每条提醒末尾都会写「还剩 N 条可发，回复 1 可重置」。老师回一个「1」就能继续收。这是硬限制，不是 bug。
+</div>
+
+<div class="tip">
+绑定之后老师还能直接在微信里问：「张三最近什么情况」「1011 班这周谁没交」「把张三改成同意」。改数据会先回一个提案，回复「确认」才落库，回「取消」就放弃，15 分钟不确认自动作废。
+</div>
+</section>
+
+<!-- ================= 19 ================= -->
+<section id="s19">
+<h2><span class="num">19</span>问小星（AI 助教）</h2>
+<p class="desc">会查事实、做交叉分析、给分优先级的方案、需要时出表格。它对全库只读；写数据必须你点确认。</p>
+
+<h3>页头</h3>
+<table>
+<tr><td>标题</td><td>「问问AI」+「工作台智能助教 · 会查、会析、会给方案、能出表格」。</td></tr>
+<tr><td><span class="btn">新会话</span></td><td>清空当前对话，重新开始。上下文太多时也用它。</td></tr>
+</table>
+
+<h3>欢迎页（还没对话时）</h3>
+<table>
+<tr><td>四张起手卡</td><td><b>班级诊断</b>（作业/展示/升学一起看）<br><b>找问题</b>（为什么续报低、怎么补）<br><b>出方案</b>（按班级情况生成课堂方案）<br><b>排课表</b>（直接出表格）<br>点一下就把模板填进输入框，改完再发。</td></tr>
+</table>
+
+<h3>对话区</h3>
+<table>
+<tr><td>进度条</td><td>思考时显示「正在查什么」+ 已用秒数 + <span class="btn">取消</span>。不会像卡住。</td></tr>
+<tr><td>追问 chips</td><td>它答完后出现「整理成表」「下一步动作」，点一下直接发。</td></tr>
+<tr><td>表格回答</td><td>会渲染成真表格（不是纯文本）。需要的话可以再让它导 CSV。</td></tr>
+<tr><td>较长的对话</td><td>只保留最近 3 轮，会插一行提示「（较早的对话已折叠，保留最近 3 轮）」。所以问新问题最好说清学生名字。</td></tr>
+<tr><td>出错时</td><td>「连不上 AI 服务…」/「AI 服务没返回内容（HTTP xxx）」/「连接被拦截：分享码可能失效」。本地版还会提示「双击桌面图标重新启动」。</td></tr>
+</table>
+
+<h3>输入区</h3>
+<table>
+<tr><td>文本框</td><td>Enter 发送，Shift+Enter 换行。</td></tr>
+<tr><td><span class="btn">麦克风图标</span></td><td>语音输入。说完自动转文字，可以改了再发。</td></tr>
+<tr><td><span class="btn p">发送</span></td><td>发送中禁用。</td></tr>
+</table>
+
+<h3>右侧三张卡</h3>
+<table>
+<tr><td>小星能做什么</td><td><b>查</b> 班级/学生档案/作业/展示/跟进；<b>析</b> 交叉看找原因；<b>谋</b> 给分优先级的方案；<b>产</b> 表格、方案、沟通稿。<br>底下明确写：写数据仍要你确认；不做删除、清空、改账号。</td></tr>
+<tr><td>快捷指令</td><td><span class="btn">班级诊断</span> <span class="btn">填学生信息</span> <span class="btn">填作业表</span> <span class="btn">导出评价表</span>。点一下把对应模板填进输入框。</td></tr>
+<tr><td>操作记录</td><td>列出每次 AI 写入（时间、动作、状态）。<b>最近一次可以点「撤销」回滚</b>。最多留 200 条。<br>没有记录时写「还没有 AI 写入记录」。</td></tr>
+</table>
+
+<h3>AI 写数据时的保护机制</h3>
+<table>
+<tr><td>变更预览卡</td><td>AI 想改数据时不会直接改，先弹一张卡：改谁的哪个字段、从什么改成什么、涉及哪天的作业和未交名单。</td></tr>
+<tr><td><span class="btn p">确认写入</span></td><td>点了才真的落库。</td></tr>
+<tr><td><span class="btn">取消</span></td><td>完全不动数据。</td></tr>
+<tr><td>可撤销</td><td>写完后在右侧操作记录里可撤销最近一次。</td></tr>
+<tr><td>权限边界</td><td>可读：班级 / 学生档案 / 作业 / 课堂展示 / 跟进。<br>可写（需确认）：学生信息 / 作业表 / 方案 / 待办。<br><b>不可做</b>：删除班级、清空数据、改账号。</td></tr>
+</table>
+
+<div class="note">
+「导出评价表」会从最近 8 条课堂展示记录里选一条，直接导出那组的反馈单——和课堂展示页的导出是同一套模板。
+</div>
+</section>
+
+<!-- ================= 20 ================= -->
+<section id="s20">
+<h2><span class="num">20</span>设置与数据</h2>
+<p class="desc">点侧栏「设置与数据」弹出的长弹层。这里既有账号信息，也有唯一的「备份」入口，别找不到。</p>
+
+<h3>账号</h3>
+<table>
+<tr><td>账号行</td><td>「已登录 · 你的显示名　数据存在云端」或「未登录 —— 现在只有本机这一份」。<br>身份来自天关统一账号（见第 1 节）。</td></tr>
+<tr><td><span class="btn">立即同步</span></td><td>手动拉一次云端数据。一般不用点，页面自己会同步。</td></tr>
+<tr><td><span class="btn">退出</span></td><td>弹二次确认「确定退出」才真退出。数据还在云端，重新登录就回来。</td></tr>
+</table>
+
+<h3>存储状态</h3>
+<table>
+<tr><td>状态条</td><td>正常：「数据存在云端，已自动同步 · 换设备登录同一个账号，数据自动回来 · 上次备份：3 天前备份过」。</td></tr>
+<tr><td>异常</td><td>「⚠ 现在存不住：xxx」+「关掉无痕模式，或换 Edge / Chrome 打开这个页面」。看到这个要先解决存储再继续录。</td></tr>
+</table>
+
+<h3>老师姓名 / 我的模板</h3>
+<table>
+<tr><td>老师姓名输入框</td><td>等于点左上角招牌。用在哪：侧栏、问候语、标签页、反馈单、对接表。</td></tr>
+<tr><td>三张模板卡<small>周自评 / 信息表 / 作业接龙</small></td><td>把你发给学生的那三张表模板整段贴进来，点 <span class="btn p">AI 解读并保存</span>，AI 会读懂并记住格式。<br>之后从微信抓取时打开「AI 智能核对」，就按你的模板自动对齐。没存就用默认规则。<br>已存模板会显示「AI 读懂了：…」摘要；随时可 <span class="btn">重新解读并保存</span> 或 <span class="btn">删除模板</span>。</td></tr>
+</table>
+
+<h3>校区</h3>
+<table>
+<tr><td>校区下拉</td><td>只能从管理员维护的列表选。用途：交接学生时按校区筛老师、管理后台按校区分组、PK 榜片区归属。</td></tr>
+<tr><td>「片区与校区管理」<small>仅管理员</small></td><td>就地展开：新建/重命名/删除片区和校区，给每个校区指派片区，最后 <span class="btn p">保存校区指派</span>。</td></tr>
+</table>
+
+<h3>备份三件套</h3>
+<table>
+<tr><td><span class="btn">导出</span><small>导出备份</small></td><td>下载一个 <code>.json</code> 文件（文件名「工作台备份_YYYY-MM-DD.json」）。存网盘或发给自己。<br><b>换电脑、清缓存前务必先导一次。</b></td></tr>
+<tr><td>多久提醒一次</td><td>3 / 7 / 14 / 30 天。超过这个天数没导出，首页顶部就提醒你。</td></tr>
+<tr><td><span class="btn">选择文件</span><small>导入备份</small></td><td>用之前导出的 JSON <b>覆盖</b>现在的数据。会二次确认。适合换电脑后恢复。</td></tr>
+</table>
+
+<h3>回收站 / 清空</h3>
+<table>
+<tr><td>回收站<small>未开放</small></td><td>标签写明「计划：删除的学生和班级保留 30 天，可恢复。<b>现在删除仍是永久的</b>」。按钮是灰的。</td></tr>
+<tr><td><span class="btn">清空</span> → <span class="btn">确定清空</span><small>红色</small></td><td>删全部班级、学生、作业、周评。两次确认，第二次会红字告诉你「N 个班和 N 个学生的数据会全部消失，无法撤销」。<br><b>这是整个系统唯一会毁掉一切的按钮。</b></td></tr>
+</table>
+</section>
+
+<!-- ================= 21 ================= -->
+<section id="s21">
+<h2><span class="num">21</span>教务信息</h2>
+<p class="desc">侧栏底部那个按钮。把教务系统里的上课次数、出勤、学生已上课次拉进来，省得手工对。</p>
+
+<table>
+<tr><td>页头</td><td>「教务信息」+「从教务同步到 N 个班 · 同步时间」。</td></tr>
+<tr><td><span class="btn p">立即同步</span></td><td>拉一次最新数据。同步中按钮变「同步中…」。</td></tr>
+<tr><td>没同步过</td><td>「还没有从教务同步过数据。点右上角「立即同步」拉取班级上课次数、出勤和学生已上课次。」</td></tr>
+<tr><td>每个班一块</td><td>班名 + 班级编号 + 「上课 N / N 次 · N 人」+（已锁定标签）。</td></tr>
+<tr><td>学生名单</td><td>「姓名 · 已上 N 次」，锁定过的带 🔒。</td></tr>
+<tr><td>「名单未匹配到本地学生」</td><td>教务里的班名或学生名和你本地对不上。改本地班名/学生名，或检查教务侧录入。</td></tr>
+<tr><td>锁定</td><td>班级和学生都有锁，分别在班级详情指标卡和名单姓名旁边。<b>锁了就不被教务覆盖</b>，用本地值。</td></tr>
+</table>
+
+<div class="note">
+同步是「拉取即覆盖」的：没锁的字段会被教务值替换。手工改过的数据、或者教务还没录的班，记得先加锁。
+</div>
+</section>
+
+<!-- ================= 22 ================= -->
+<section id="s22">
+<h2><span class="num">22</span>管理后台（仅管理员）</h2>
+<p class="desc">侧栏会出现第 9 个菜单「管理后台」。老师账号看不到。五个二级 tab：数据PK榜 / 录入台 / PK配置 / 审计 / 总览。</p>
+
+<h3>总览</h3>
+<table>
+<tr><td>四个汇总卡</td><td>老师 N 人 / 学生 N 人 / 待办完成率 / 逾期 N 条（全站）。</td></tr>
+<tr><td>校区卡</td><td>每个校区：N 老师 · N 学生 · 完成率条 · 逾期数。</td></tr>
+<tr><td>老师列表</td><td>按校区分组，每组有小标题和汇总。每个老师一行：姓名 · N 个班 / N 学生 · 待办完成率条 · 逾期数 · ›。<b>点老师</b>下钻看班级明细。</td></tr>
+<tr><td>下钻后</td><td>看这个老师的班级列表；点班级可看只读版升学待办矩阵（有照片缩略图、统计条，不能编辑）。<span class="btn">返回</span>回上一级。</td></tr>
+</table>
+
+<h3>数据 PK 榜</h3>
+<table>
+<tr><td>页头</td><td>「集团升学转化横向对比 · 按校区 / 片区 / 老师排名。应升为 0 的老师不参与排名。排除老师到「PK 配置」设置。」</td></tr>
+<tr><td>Hero 区</td><td>集团总量 + 各阶段（星1/星2/星3）汇总。</td></tr>
+<tr><td><span class="btn p">校区榜</span> / <span class="btn">片区榜</span> / <span class="btn">老师榜</span></td><td>切维度，按钮上带数量。</td></tr>
+<tr><td>老师榜下的三个范围</td><td><span class="btn p">总榜</span> / <span class="btn">单报榜</span> / <span class="btn">连报榜</span>。<br>单报榜/连报榜按「人数」排，不按率排，且只列该维度 &gt; 0 的人。</td></tr>
+<tr><td>前三名</td><td>大卡片展示（奖牌样式）。</td></tr>
+<tr><td>其余名次</td><td>表格：名次 / 名称 / 升学率条 / 率 / 升学 ÷ 应升。名次并列会标出来。</td></tr>
+<tr><td>底部一行</td><td>「N 位老师已被管理员排除，不参与 PK 统计。」</td></tr>
+</table>
+
+<h3>录入台</h3>
+<table>
+<tr><td>用途</td><td>人工修正某个老师的「应升 / 升学」。<b>只在 PK 榜上生效，不影响老师端任何数据。</b></td></tr>
+<tr><td>表格列</td><td>老师（带校区）/ 自动应升 / 自动升学 / 修正应升 / 修正升学 / 操作。</td></tr>
+<tr><td>修正输入框</td><td>留空 = 用自动值。填数字 = 覆盖。<b>非负整数</b>，填错会 alert。</td></tr>
+<tr><td><span class="btn">保存</span></td><td>只存这一行。保存后重渲染，PK 榜立刻按新值算。</td></tr>
+</table>
+
+<h3>PK 配置</h3>
+<table>
+<tr><td>片区</td><td>新建（输入名 + <span class="btn">+ 新建片区</span>）、改名、删除。</td></tr>
+<tr><td>校区</td><td>新建、改名、删除；每个校区一个下拉指派片区（可「未分片区」）。</td></tr>
+<tr><td><span class="btn p">保存校区指派</span></td><td>只保存「校区 → 片区」的映射。增删改名是即时生效的。</td></tr>
+</table>
+
+<h3>审计</h3>
+<table>
+<tr><td>记录什么</td><td>三类操作留痕：<b>录入台改数</b> / <b>改片区映射</b> / <b>改排除名单</b>，各带时间、动作、明细。</td></tr>
+<tr><td>空状态</td><td>「还没有审计记录」。</td></tr>
+</table>
+
+<div class="note">
+管理后台的数据全部走后端接口（`/api/admin/overview`、`/api/admin/rank` 等），要求管理员身份。老师账号强行打开 `#/admin` 只会看到「这个页面只有管理员能看」。
+</div>
+</section>
+
+<!-- ================= 23 ================= -->
+<section id="s23">
+<h2><span class="num">23</span>所有数字怎么算的</h2>
+<p class="desc">数字对不上时先查这张表，九成是口径问题，不是 bug。</p>
+
+<table>
+<tr><th>数字</th><th>公式 / 口径</th><th>容易踩的坑</th></tr>
+<tr><td>有效人数</td><td>开班总人数 − 市场连报</td><td>漏打「市场连报」标记，分母就偏大、升学率偏低</td></tr>
+<tr><td>升学率</td><td>已升学（单报 + 连报）÷ 有效人数</td><td>分母开班时锁定，退款/延期不会让分母变小</td></tr>
+<tr><td>退款率</td><td>退款人数 ÷ 有效人数</td><td>—</td></tr>
+<tr><td>学期总率</td><td>所有「计入本学期」的班合并算</td><td>复盘页可以逐班关掉「是否计入」，关了就拉低不了总率</td></tr>
+<tr><td>作业完成率（周）</td><td>已交人次 ÷ 应交人次，<b>只算已录入的天</b></td><td>没录的天不进分母，所以数字可能偏高；表上会提示</td></tr>
+<tr><td>作业完成率（学生）</td><td>已交天数 ÷ 应交天数</td><td>近 4 周口径，用于学生档案</td></tr>
+<tr><td>出勤率</td><td>到课次数 ÷（应到 − 请假）</td><td><b>请假不参加计算</b>；别的班的缺勤也不计入</td></tr>
+<tr><td>课堂展示均档</td><td>A=4 B=3 C=2 F=1，取平均</td><td>缺维度的学生标「待补」，不参与综合档</td></tr>
+<tr><td>升学待办完成率</td><td>已填 ÷ 应完成（第几课 ≥ 任务起始课 且 不在「不纳入」）</td><td>课次没更新 = 该亮的格子不亮，看着像「没任务」</td></tr>
+<tr><td>PK 榜排名</td><td>按率排，应升为 0 不参与；录入台修正值优先</td><td>修正只在榜上生效，老师端看不到</td></tr>
+<tr><td>校区排名</td><td>同校区内的老师按升学率排</td><td>没设校区 = 无名次</td></tr>
+</table>
+</section>
+
+<!-- ================= 24 ================= -->
+<section id="s24">
+<h2><span class="num">24</span>限制与红线</h2>
+
+<h3>必须知道的硬限制</h3>
+<table>
+<tr><td>录音时长</td><td>单次录音 30 分钟自动停；单次最多处理 <b>40 分钟</b>音频；超过要分两次。</td></tr>
+<tr><td>浏览器</td><td>Edge 或 Chrome。录音、上传、导出都只有这两个最稳。</td></tr>
+<tr><td>分组人数</td><td>课堂展示每组 1~5 人，超 5 人导不出反馈单。</td></tr>
+<tr><td>微信消息额度</td><td>一条会话最多连发 10 条，末尾提示「回 1 重置」。</td></tr>
+<tr><td>微信拉取</td><td>只能在本地版、本机装了读取环境时用。线上版和手机用不了。</td></tr>
+<tr><td>AI 会话记忆</td><td>只保留最近 3 轮，且微信侧 30 分钟就忘上文。</td></tr>
+<tr><td>多设备</td><td>有冲突检测，但<b>没有字段级合并</b>。别两个人同时改同一个学生。</td></tr>
+<tr><td>数据规模</td><td>整份数据一次读写。几百人没问题，上千人会开始变慢。</td></tr>
+</table>
+
+<h3>五条红线（碰了会真丢东西）</h3>
+<div class="danger">
+<b>1. 不要点「清空所有数据」。</b>两次确认之后就没了，回收站还没开放。<br>
+<b>2. 删学生/删班级是永久的。</b>名字写错用「编辑资料」改，别删了重建。<br>
+<b>3. 排课是覆盖，不是追加。</b>整班重排会替换原课表。<br>
+<b>4. 导入接龙表会整天覆盖。</b>那天已有记录时，导入=整体替换。<br>
+<b>5. 状态时间线改不了。</b>改状态前想清楚，错了只能再改一次、留下两条记录。
+</div>
+
+<h3>三件每周该做的事</h3>
+<ul class="tight">
+<li><b>导出一次备份</b>（设置与数据 → 导出）。数据虽然在云端，但这是唯一能对抗误操作的东西。</li>
+<li><b>把班级「当前第几课」更新一下</b>（升学待办页）。不更新，该亮的格子不亮。</li>
+<li><b>过一遍提醒中心</b>，把该跟的人跟掉。这是这个系统最省时间的地方。</li>
+</ul>
+
+<div class="tip">
+手册对应版本：2026-12-06 线上界面。如果按钮文字和这里不一致，以屏幕为准——说明这期间改过版，让开发补这一节。
+</div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* 目录筛选：输入关键词只留下匹配的条目 */
+(function(){
+  var q = document.getElementById('tocq');
+  var nav = document.getElementById('tocnav');
+  if (!q || !nav) return;
+  var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
+  q.addEventListener('input', function(){
+    var s = this.value.trim().toLowerCase();
+    links.forEach(function(a){
+      if (a.className === 'grp'){ a.style.display = s ? 'none' : ''; return; }
+      if (!s){ a.style.display = ''; return; }
+      a.style.display = a.textContent.toLowerCase().indexOf(s) >= 0 ? '' : 'none';
+    });
+  });
+  /* 点击目录后高亮当前节 */
+  links.forEach(function(a){
+    a.addEventListener('click', function(){
+      links.forEach(function(x){ x.style.background=''; x.style.color=''; });
+      a.style.background = 'var(--brand-soft)';
+      a.style.color = 'var(--brand-deep)';
+    });
+  });
+})();
+</script>
+</body>
+</html>
