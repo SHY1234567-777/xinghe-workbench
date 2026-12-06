@@ -67,6 +67,17 @@ module.exports = {
     timeout: 28000
   },
 
+  /* 视觉模型（识别老师发的图片/截图里的表格，例如教务发的「晨讲表」）。
+   * 默认走通义千问 VL（OpenAI 兼容接口），和 DeepSeek 完全独立、互不影响：
+   *   DeepSeek 继续负责文字理解/分析，视觉模型只在「看图识字」这一个场景被调用。
+   * 留空时：发图片功能不可用，粘贴 Excel 内容/文字照常。 */
+  vision: {
+    apiKey: pick('visionKey', 'VISION_API_KEY', ''),
+    baseUrl: pick('visionBaseUrl', 'VISION_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+    model: pick('visionModel', 'VISION_MODEL', 'qwen3-vl-plus'),
+    timeout: 30000
+  },
+
   /* 等识别结果最多等多久（毫秒）。实测 1 分钟音频 3 秒左右回来 */
   maxWait: 75000
 };

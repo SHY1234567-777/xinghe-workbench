@@ -4,7 +4,7 @@
     return S.newClassOpen || S.newStuOpen || S.dataOpen || !!S.hoOpen ||
            S.impOpen || S.exportOpen || !!S.delStu || !!S.delCls || !!S.dateEdit ||
            !!S.schEdit || !!S.lessonRec || !!S.promo || !!S.planDraft ||
-           !!S.todoCell || !!S.eduOpen ||
+           !!S.todoCell || !!S.eduOpen || !!S.cjOpen ||
            !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open);
   }
 
@@ -23,6 +23,7 @@
     renderWkModal();
     renderPfModal();
     renderHandoffModal();
+    renderChengjiangModal();
     var root = document.getElementById('modalRoot');
     if (root && !anyModalOpen()) root.innerHTML = '';
   }

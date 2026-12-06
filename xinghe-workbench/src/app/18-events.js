@@ -270,6 +270,7 @@
     var aiCsvEl = t.closest && t.closest('[data-ai-csv]');
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
+    if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');
     if (aiAskEl) { aiAsk(aiAskEl.getAttribute('data-ai-ask')); return; }
@@ -1583,6 +1584,50 @@
       if (!S.pfImp.classId) S.pfImp.classId = S.stuClass || 'all';
       if (!S.pfImp.status && !S.pfImp.loading) loadPfStatus();
       renderPfModal();
+      return;
+    }
+    /* ---- 晨讲表导入 ---- */
+    if (t.closest('[data-cjopen]')) {
+      S.cjOpen = true; S.cjResult = null; S.cjChecked = {}; S.cjText = '';
+      renderChengjiangModal();
+      var cji = document.getElementById('cjInput');
+      if (cji) cji.focus();
+      return;
+    }
+    if (t.closest('[data-cjclose]') || (t.hasAttribute && t.hasAttribute('data-mask') && !t.closest('[data-cjopen]'))) {
+      S.cjOpen = false; S.cjResult = null;
+      renderChengjiangModal();
+      return;
+    }
+    if (t.closest('[data-cjdo]')) {
+      if (!String(S.cjText || '').trim()) { toast('先粘贴晨讲表'); return; }
+      var cjr = await DB.previewChengjiang(S.cjText);
+      S.cjResult = cjr;
+      S.cjChecked = {};
+      cjr.rows.forEach(function (row) {
+        /* 默认只勾「已对应」的（exact + name），对不上的不勾 */
+        S.cjChecked[row.name] = row.confidence !== 'none' && !!String(row.chenjiang || '').trim();
+      });
+      renderChengjiangModal();
+      if (!cjr.total) toast('没认出表格，检查一下格式');
+      else if (!cjr.matchedCount) toast('没对应上任何学生，先核对姓名或先加人');
+      return;
+    }
+    var cjChkEl = t.closest('[data-cjcheck]');
+    if (cjChkEl) {
+      var nm = cjChkEl.getAttribute('data-cjcheck');
+      S.cjChecked[nm] = !S.cjChecked[nm];
+      return;
+    }
+    if (t.closest('[data-cjapply]')) {
+      if (!S.cjResult) return;
+      var picked = S.cjResult.rows.filter(function (row) { return S.cjChecked[row.name]; });
+      if (!picked.length) { toast('没有勾选任何学生'); return; }
+      var cjRes = await DB.applyChengjiang(picked);
+      if (!cjRes.ok) { toast(cjRes.error || '写入失败'); return; }
+      S.cjOpen = false; S.cjResult = null; S.cjText = '';
+      renderChengjiangModal();
+      toast('已写入 ' + cjRes.applied + ' 人的晨讲' + (cjRes.skipped ? '，跳过 ' + cjRes.skipped + ' 人' : ''), null, 'ok');
       return;
     }
     if (t.closest('[data-pfclose]')) {

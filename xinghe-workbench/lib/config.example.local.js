@@ -25,5 +25,11 @@ module.exports = {
    * 申请：platform.deepseek.com → 注册 → 充值 → API Keys → 新建
    * 格式：sk-xxxxxxxxxxxxxxxx
    * 留空时：AI 精修不可用，系统自动退回「规则判档」，照样能打分 */
-  deepseekKey: ''
+  deepseekKey: '',
+
+  /* 视觉模型（识别老师发的图片/截图里的表格，比如教务发的「晨讲表」）
+   * 默认用通义千问 VL，申请：阿里云百炼 bailian.console.aliyun.com → API-KEY
+   * 格式：sk-xxxxxxxxxxxxxxxx
+   * 和 DeepSeek 完全独立，不冲突；留空时「发图片」不可用，粘贴文字照常 */
+  visionKey: ''
 };

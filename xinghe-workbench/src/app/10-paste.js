@@ -65,6 +65,65 @@
     root.innerHTML = h;
   }
 
-  /* ==================== 升学情况 ==================== */
-  /* 全班升学总览：学期汇总 + 每班一张卡；点卡片进班级升学详情（#/class/:id） */
-  /* 重渲染前把三个文本框收回 draft，否则点一下星号就把刚写的字冲掉 */
+  /* ==================== 晨讲表导入弹层 ====================
+   * 教务发的晨讲表（Excel 复制 / 截图 OCR），粘贴后按「姓名+学校/专业」双重校验对应学生，
+   * 预览里绿色=匹配、黄色=仅姓名对、灰色=对不上，确认后批量写「晨讲」字段。 */
+  function renderChengjiangModal() {
+    var root = document.getElementById('modalRoot');
+    if (!S.cjOpen) { root.innerHTML = ''; return; }
+    var r = S.cjResult;
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="pmodal">';
+    h += '<div class="pm-head"><b>导入晨讲表</b>' +
+         '<span class="muted small">把教务发的晨讲表整段粘进来（从 Excel 复制，或图片已识别出的文字）</span>' +
+         '<span class="sp"></span><button class="x" data-cjclose="1">×</button></div>';
+    h += '<div class="pm-body"><div class="pm-left">';
+    h += '<textarea id="cjInput" placeholder="每行一个学生，格式：&#10;姓名  学校  专业  晨讲讲师名&#10;&#10;例如：&#10;章靖纯  中国地质大学（武汉）  人工智能  千仪&#10;王柏鸿  武汉理工大学  机械车辆  子艳&#10;&#10;表头（序号/姓名/学校…）会自动跳过">' + esc(S.cjText) + '</textarea>';
+    h += '<div class="pm-lbar"><button class="pm-do" data-cjdo="1"' + (S.cjText.trim() ? '' : ' disabled') + '>识别</button>' +
+         '<span class="pm-count" id="cjCount">已粘贴 ' + S.cjText.length + ' 字</span></div>';
+    h += '</div><div class="pm-right">';
+    if (!r) {
+      h += '<div class="pm-empty">粘好表格，点「识别」<br>会按 <b>姓名 + 学校/专业</b> 对应到学生：<br>' +
+           '<span style="color:var(--ok)">● 绿色 已对应</span> · ' +
+           '<span style="color:var(--warn)">● 黄色 仅姓名对</span> · ' +
+           '<span style="color:#b6bdc9">● 灰色 对不上</span></div>';
+    } else {
+      var matched = r.rows.filter(function (x) { return x.confidence !== 'none'; }).length;
+      h += '<div class="pm-stats"><b>' + matched + ' / ' + r.total + ' 人对应上</b>' +
+           '<span>对不上 ' + (r.total - matched) + ' 人</span></div>';
+      r.rows.forEach(function (row) {
+        var on = !!S.cjChecked[row.name];
+        var hasVal = row.chenjiang && String(row.chenjiang).trim();
+        h += '<label class="pm-item ' + row.confidence + (on ? '' : ' off') + '">' +
+             '<input type="checkbox" data-cjcheck="' + esc(row.name) + '"' + (on ? ' checked' : '') + '>' +
+             '<span class="pm-dot"></span>' +
+             '<span class="pm-name">' + esc(row.name) + (row.note ? '<span class="has">' + esc(row.note) + '</span>' : '') + '</span>' +
+             '<span class="pm-val" title="' + esc(row.chenjiang) + '">' + (hasVal ? esc(row.chenjiang) : '<span class="muted">（晨讲列空）</span>') + '</span>' +
+             '<span class="pm-tag">' + (row.confidence === 'exact' ? '已对应' : row.confidence === 'name' ? '仅姓名对' : '对不上') + '</span>' +
+             '</label>';
+      });
+      if (!matched) {
+        h += '<div class="pm-tip">一个都没对应上。检查一下姓名是不是和系统里完全一致（比如「武汉理工」和「武汉理工大学」），或先在「添加学生」里把人建好。</div>';
+      }
+    }
+    h += '</div></div>';
+    h += '<div class="pm-foot">' +
+         '<span class="note">写入的是「晨讲」字段，已有的会覆盖成新值</span><span class="sp"></span>' +
+         '<button class="btn-ghost" data-cjclose="1">取消</button>' +
+         '<button class="btn-primary" data-cjapply="1"' + (r && matched ? '' : ' disabled style="opacity:.4"') + '>确认写入</button>' +
+         '</div>';
+    h += '</div></div>';
+    root.innerHTML = h;
+    /* 文本框实时回写 S.cjText + 联动识别按钮，避免重渲染丢字 */
+    var ci = document.getElementById('cjInput');
+    if (ci) {
+      ci.addEventListener('input', function (e) {
+        S.cjText = e.target.value;
+        var c = document.getElementById('cjCount');
+        if (c) c.textContent = '已粘贴 ' + S.cjText.length + ' 字';
+        var btn = document.querySelector('[data-cjdo]');
+        if (btn) btn.disabled = !S.cjText.trim();
+      });
+    }
+  }
+

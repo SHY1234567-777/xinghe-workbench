@@ -4875,6 +4875,105 @@
         skippedNoMatch: skippedNoMatch, skippedEmpty: skippedEmpty, skippedOff: skippedOff };
     },
 
+    /* ================= 晨讲表导入 =================
+     * 教务发的晨讲表（列：序号/姓名/学校/专业/晨讲讲师名），按「姓名 + 学校/专业」双重校验
+     * 对应到系统里的学生，把「晨讲」字段写进档案。对不上的返回 unmatched 让老师手动指认。
+     *
+     * parseChengjiang(text)：把粘贴/OCR 出来的表格文字解析成 [{name, school, major, chenjiang}]。
+     *   兼容三种形态：① 制表符/Tab 分隔（从 Excel 复制出来最常见）；② 空格/全角空格分隔；
+     *   ③ 竖线分隔（AI 读图输出用「姓名｜学校｜专业｜讲师」）。表头行自动跳过。
+     * previewChengjiang(text)：解析 + 按姓名/学校/专业匹配学生，返回待确认行，不落库。
+     * applyChengjiang(rows)：把确认过的行批量写 chenjiang 字段（覆盖模式，老师已确认）。 */
+    parseChengjiang(text) {
+      var raw = String(text || '').replace(/\r/g, '');
+      var lines = raw.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      var rows = [];
+      lines.forEach(function (ln) {
+        /* 三种分隔符：Tab、全角空格、竖线（全角｜和半角|）。多空格算一个分隔。 */
+        var cells = ln.split(/\t|\u3000|｜|\|| {2,}|\s{2,}/).map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });
+        if (cells.length < 2) return;   /* 不够两列，不是数据行 */
+        /* 第一个单元格若是纯数字（序号），剥掉 */
+        if (/^\d{1,3}$/.test(cells[0])) cells.shift();
+        if (!cells.length) return;
+        /* 表头再判一次：cells 里只剩关键词 */
+        var name = cells[0];
+        if (!/[\u4e00-\u9fa5·]/.test(name)) return;   /* 姓名必须是中文 */
+        if (/^(姓名|序号|学校|专业|晨讲|讲师|备注|学生|名字)$/.test(name)) return;   /* 表头 */
+        rows.push({
+          name: name,
+          school: cells[1] || '',
+          major: cells[2] || '',
+          chenjiang: cells[3] || ''
+        });
+      });
+      return rows;
+    },
+
+    /* 双重校验匹配：先姓名精确匹配，再看学校/专业是否对得上。
+     * 匹配度分三档：exact(姓名+学校都对) > name(仅姓名对) > none(对不上)。 */
+    _matchChengjiang(rows) {
+      var students = db.students.filter(function (s) { return String(s.name || '').trim(); });
+      var byName = {};
+      students.forEach(function (s) {
+        (byName[s.name] = byName[s.name] || []).push(s);
+      });
+      var out = [];
+      (rows || []).forEach(function (r) {
+        var cand = byName[r.name] || [];
+        var studentId = null, confidence = 'none', note = '';
+        if (cand.length === 1) {
+          /* 唯一同名：再比学校/专业，提升置信度 */
+          var pf = db.profiles[cand[0].id] || {};
+          var schoolHit = r.school && pf.school && String(pf.school).replace(/\s/g, '').indexOf(String(r.school).replace(/\s/g, '')) >= 0;
+          var majorHit = r.major && pf.major && String(pf.major).replace(/\s/g, '').indexOf(String(r.major).replace(/\s/g, '')) >= 0;
+          studentId = cand[0].id;
+          confidence = (schoolHit || majorHit) ? 'exact' : 'name';
+          note = schoolHit || majorHit ? '' : '姓名对上了，但学校/专业和档案里不一致，请核对';
+        } else if (cand.length > 1) {
+          /* 同名多人：靠学校/专业区分 */
+          var hit = cand.filter(function (s) {
+            var pf = db.profiles[s.id] || {};
+            var sh = r.school && pf.school && String(pf.school).replace(/\s/g, '').indexOf(String(r.school).replace(/\s/g, '')) >= 0;
+            var mh = r.major && pf.major && String(pf.major).replace(/\s/g, '').indexOf(String(r.major).replace(/\s/g, '')) >= 0;
+            return sh || mh;
+          });
+          if (hit.length === 1) { studentId = hit[0].id; confidence = 'exact'; }
+          else { confidence = 'none'; note = '系统里有 ' + cand.length + ' 个「' + r.name + '」，学校/专业也区分不开，请手动指认'; }
+        } else {
+          confidence = 'none';
+          note = '系统里没有叫「' + r.name + '」的学生';
+        }
+        out.push({ name: r.name, school: r.school, major: r.major, chenjiang: r.chenjiang, studentId: studentId, confidence: confidence, note: note, taken: !!studentId });
+      });
+      return out;
+    },
+
+    async previewChengjiang(text) {
+      ensure();
+      var rows = this.parseChengjiang(text);
+      var matched = this._matchChengjiang(rows);
+      return { rows: matched, total: matched.length,
+        matchedCount: matched.filter(function (r) { return r.confidence !== 'none'; }).length,
+        unmatched: matched.filter(function (r) { return r.confidence === 'none'; }) };
+    },
+
+    async applyChengjiang(rows) {
+      ensure();
+      var applied = 0, skipped = 0;
+      for (var i = 0; i < (rows || []).length; i++) {
+        var r = rows[i];
+        if (!r.taken || !r.studentId) { skipped += 1; continue; }
+        var val = String(r.chenjiang || '').trim();
+        if (!val) { skipped += 1; continue; }
+        /* 晨讲字段覆盖写：老师已经在预览里确认过要填谁了，不需要再走「只填空」的保守逻辑 */
+        db.profiles[r.studentId] = db.profiles[r.studentId] || {};
+        db.profiles[r.studentId].chenjiang = val;
+        applied += 1;
+      }
+      save();
+      return { ok: true, applied: applied, skipped: skipped };
+    },
+
     /* 导入后补写/修改某人的未交原因 */
     async setHomeworkReason(classId, date, studentId, reason) {      ensure();
       var rec = (db.homework || []).filter(function (x) {
@@ -5685,9 +5784,9 @@
       return todoRevokeRecord(id, by);
     },
 
-    /* 组级凭证（考核截图）：一个班一份 */
-    async todoSaveProof(classId, groupId, patch) {
-      var rec = todoSetProof(classId, groupId, patch || {});
+    /* 阶段级凭证（考核截图）：一个班一个阶段一份 */
+    async todoSaveProof(classId, periodId, patch) {
+      var rec = todoSetProof(classId, periodId, patch || {});
       return { ok: true, rec: rec };
     },
 
@@ -5725,12 +5824,12 @@
       return { ok: false, queued: true, error: up.error || '没传上去，已排队等重试' };
     },
 
-    /* 组级凭证照片：一个班一份，挂在 todoProof 上 */
-    async todoAddProofPhoto(classId, groupId, file) {
+    /* 阶段级凭证照片：一个班一个阶段一份，挂在 todoProof 上 */
+    async todoAddProofPhoto(classId, periodId, file) {
       var uid = await this.myUid();
       if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
-      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'g_' + groupId });
-      var rec = todoProofOf(classId, groupId) || todoSetProof(classId, groupId, {});
+      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'p_' + periodId });
+      var rec = todoProofOf(classId, periodId) || todoSetProof(classId, periodId, {});
       if (up.ok) {
         rec.photos = (rec.photos || []).concat([up.photo]);
         rec.updated_at = Date.now();
@@ -5744,7 +5843,7 @@
       save();
       await todoQueuePut({
         key: up.mainPath || ('q' + Date.now()), recordId: rec.id,
-        classId: classId, studentId: 'g_' + groupId, taskId: '__proof__',
+        classId: classId, studentId: 'p_' + periodId, taskId: '__proof__',
         mainPath: up.mainPath, thumbPath: up.thumbPath,
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null, at: Date.now()
       });
@@ -5763,8 +5862,8 @@
       return { ok: true };
     },
 
-    async todoDropProofPhoto(classId, groupId, idx) {
-      var rec = todoProofOf(classId, groupId);
+    async todoDropProofPhoto(classId, periodId, idx) {
+      var rec = todoProofOf(classId, periodId);
       if (!rec || !Array.isArray(rec.photos)) return { ok: false, error: '没有照片' };
       var i = parseInt(idx, 10);
       if (isNaN(i) || i < 0 || i >= rec.photos.length) return { ok: false, error: '照片不存在' };

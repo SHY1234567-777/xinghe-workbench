@@ -128,4 +128,55 @@ async function chatRaw(cfg, system, user, maxTokens) {
   return { ok: true, data: out };
 }
 
-module.exports = { chat: chat, chatRaw: chatRaw };
+/* 视觉模型：把图片（base64）交给视觉模型读成文字表格。
+ * 和 DeepSeek 完全独立：DeepSeek 管文字理解/分析，这里只在「看图识字」一个场景用。
+ * 默认走通义千问 VL 的 OpenAI 兼容接口（cfg.vision），换别家只改配置不改代码。
+ * 返回 { ok:true, text } 或 { ok:false, message }。 */
+async function readImage(cfg, imageBase64, mime) {
+  if (!cfg || !cfg.apiKey) {
+    return { ok: false, message: '还没配视觉模型密钥，发图片暂不可用' };
+  }
+  const mimeType = /^image\//.test(String(mime || '')) ? mime : 'image/png';
+  const prompt = [
+    '你是表格识别助手。图片里是一张表格（通常是「晨讲表」，列有：序号、姓名、学校、专业、晨讲/讲师）。',
+    '请把表格逐行转成纯文本，每行一个学生，格式：姓名｜学校｜专业｜晨讲讲师名。',
+    '规则：',
+    '1) 只输出你确实在图片里看到的文字，看不清、被截断、模糊的单元格留空，不要猜、不要补；',
+    '2) 不要输出任何解释、标题、markdown，只输出数据行；',
+    '3) 表头行不要输出；',
+    '4) 如果图片里不是这种表格，输出「未识别到表格」。'
+  ].join('\n');
+  const body = {
+    model: cfg.model || 'qwen3-vl-plus',
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: 'data:' + mimeType + ';base64,' + imageBase64 } },
+        { type: 'text', text: prompt }
+      ]
+    }],
+    temperature: 0.1,
+    max_tokens: 3000,
+    stream: false
+  };
+  const r = await postJson(
+    (cfg.baseUrl || 'https://dashscope.aliyuncs.com/compatible-mode/v1') + '/chat/completions',
+    { Authorization: 'Bearer ' + cfg.apiKey },
+    JSON.stringify(body),
+    cfg.timeout || 45000
+  );
+  if (r.status === 0) return { ok: false, message: '视觉模型连不上：' + r.body };
+  let j = null;
+  try { j = JSON.parse(r.body); } catch (e) { j = null; }
+  if (!j) return { ok: false, message: '视觉模型返回异常（' + r.status + '）' };
+  if (r.status >= 400) {
+    const msg = (j.error && (j.error.message || j.error.type)) || ('视觉模型报错 ' + r.status);
+    return { ok: false, message: String(msg).slice(0, 300) };
+  }
+  const ch = j.choices && j.choices[0];
+  const txt = ch && ch.message && typeof ch.message.content === 'string' ? ch.message.content : '';
+  if (!txt) return { ok: false, message: '视觉模型没返回内容' };
+  return { ok: true, text: txt };
+}
+
+module.exports = { chat: chat, chatRaw: chatRaw, readImage: readImage };

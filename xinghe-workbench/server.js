@@ -559,7 +559,7 @@ const server = http.createServer(async function (req, res) {
   }
 
   /* ---------- 语音转写 ---------- */
-  if (url !== '/asr' && url !== '/asr/status' && url !== '/analyze' && url !== '/export/feedback' && url !== '/ai' && url !== '/api/wechat' && url !== '/api/remind' && url !== '/api/clawbot' && url !== '/api/template/parse') {
+  if (url !== '/asr' && url !== '/asr/status' && url !== '/analyze' && url !== '/export/feedback' && url !== '/ai' && url !== '/ai/vision' && url !== '/api/wechat' && url !== '/api/remind' && url !== '/api/clawbot' && url !== '/api/template/parse') {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('没有这个页面');
     return;
@@ -596,6 +596,14 @@ const server = http.createServer(async function (req, res) {
     sendJSON(res, 503, {
       ok: false, code: 'NoKey',
       message: '还没配 AI 精修密钥，系统会用规则判档（照样能打分）。想开 AI 精修见《安装说明.md》第三节。'
+    }, origin);
+    return;
+  }
+  /* 视觉模型没配：发图片不可用，但粘贴文字照常 */
+  if (url === '/ai/vision' && !cfg.vision.apiKey) {
+    sendJSON(res, 503, {
+      ok: false, code: 'NoVisionKey',
+      message: '还没配视觉模型密钥。打开 lib 文件夹，把 config.example.local.js 复制成 config.local.js，填上 visionKey（通义千问，阿里云百炼申请）即可用「发图片」识别表格。'
     }, origin);
     return;
   }
@@ -739,6 +747,28 @@ const server = http.createServer(async function (req, res) {
       return;
     }
     sendJSON(res, 200, { ok: true, data: r.data, usage: r.usage }, origin);
+    return;
+  }
+
+  /* 视觉识别（读图片里的表格）：前端把图片转 base64 发来，视觉模型读成文字。
+   * 这里只负责「看图识字」，不碰业务数据；识别出的文字由前端交回 DeepSeek 走现有流程。 */
+  if (url === '/ai/vision') {
+    const img = String(payload.image || '').replace(/^data:image\/[a-z]+;base64,/, '');
+    if (!img) {
+      sendJSON(res, 400, { ok: false, message: '没有图片内容' }, origin);
+      return;
+    }
+    if (img.length > 6 * 1024 * 1024) {
+      sendJSON(res, 413, { ok: false, message: '图片太大，压缩一下再发' }, origin);
+      return;
+    }
+    const mime = String(payload.mime || 'image/png');
+    const r = await ai.readImage(cfg.vision, img, mime);
+    if (!r.ok) {
+      sendJSON(res, 200, { ok: false, code: 'Vision', message: r.message }, origin);
+      return;
+    }
+    sendJSON(res, 200, { ok: true, text: r.text }, origin);
     return;
   }
 

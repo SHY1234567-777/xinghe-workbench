@@ -17,6 +17,7 @@
     { key: 'grade',          label: '年级',             group: 'basic',   kind: 'text' , aliases: ['大几','哪一届'] },
     { key: 'hometown',       label: '家乡',             group: 'basic',   kind: 'text' , aliases: ['籍贯','老家','家乡在哪'] },
     { key: 'birthday',       label: '真实生日',         group: 'basic',   kind: 'text' , aliases: ['生日','出生日期','出生年月'] },
+    { key: 'chenjiang',      label: '晨讲',             group: 'basic',   kind: 'text' , aliases: ['晨讲讲师','晨讲老师','带晨讲','晨讲老师姓名'] },
     { key: 'gaokao_english', label: '高考英语分数',     group: 'english', kind: 'text' , aliases: ['高考英语','英语分数','高考分数','高考英语成绩'] },
     { key: 'self_drive',     label: '自学主动性',       group: 'english', kind: 'num',  hint: '1–10' , aliases: ['学习自主性','主动性','自主学习','自学能力','自主性'] },
     { key: 'english_history',label: '过往英语学习经历', group: 'english', kind: 'long' , aliases: ['英语学习经历','学习经历','过往经历','英文学习经历'] },

@@ -7,7 +7,7 @@
   var AI_CHAT_ENDPOINT = (location.protocol === 'file:')
     ? 'http://127.0.0.1:8848/ai' : 'ai';
 
-  var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday',
+  var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday', 'chenjiang',
     'gaokao_english', 'self_drive', 'english_history', 'why_oral', 'college_plan', 'stage2_expect',
     'self_problem', 'breakthrough', 'strengths', 'proudest', 'dream', 'idol', 'mental_health'];
 
@@ -161,6 +161,86 @@
     if (aiState().busy) return;
     if (AI_REC.mr && AI_REC.mr.state === 'recording') aiVoiceStop();
     else aiVoiceStart();
+  }
+
+  /* ===== 发图片：读图识别（晨讲表截图等） =====
+   * 图片转 base64 → 后端视觉模型读成文字 → 文字交给 DeepSeek 走现有「识别→确认写入」流程。 */
+  var AI_IMG_INPUT = null;
+
+  function aiImgClick() {
+    var st = aiState();
+    if (st.busy) return;
+    if (!AI_IMG_INPUT) {
+      AI_IMG_INPUT = document.createElement('input');
+      AI_IMG_INPUT.type = 'file';
+      AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.style.display = 'none';
+      document.body.appendChild(AI_IMG_INPUT);
+      AI_IMG_INPUT.addEventListener('change', aiImgSelected);
+    }
+    AI_IMG_INPUT.value = '';
+    AI_IMG_INPUT.click();
+  }
+
+  async function aiImgSelected(e) {
+    var f = e.target && e.target.files && e.target.files[0];
+    if (!f) return;
+    var st = aiState();
+    if (st.busy) return;
+    /* 图片大小上限 6MB（后端同限），超了直接拒，别让老师等半天再报错 */
+    if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再发（6MB 以内）'); return; }
+    st.busy = true;
+    st.views.push({ role: 'user', text: '[图片] ' + (f.name || '未命名图片') });
+    aiStartProgress('正在读图识别…');
+    await renderAi();
+    try {
+      var dataUrl = await readFileAsDataUrl(f);
+      var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
+      var mime = m ? m[1] : 'image/png';
+      var b64 = dataUrl.replace(/^data:image\/[a-z+]+;base64,/, '');
+      var base = AI_CHAT_ENDPOINT;
+      var url = base.replace(/\/ai$/, '') + '/ai/vision' + (shareCode() ? ('?' + (base.indexOf('?') >= 0 ? '&' : '') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+        body: JSON.stringify({ image: dataUrl, mime: mime })
+      });
+      var j = null;
+      try { j = await res.json(); } catch (err) { j = null; }
+      if (!j || !j.ok) {
+        st.views.push({ role: 'error', text: '读图没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
+      } else {
+        var txt = String(j.text || '').trim();
+        if (!txt || txt.indexOf('未识别到表格') >= 0) {
+          st.views.push({ role: 'error', text: '没从图片里认出表格。可以换个清晰点的截图，或直接把表格文字粘贴进来。' });
+        } else {
+          /* 读出的表格文字交给 DeepSeek：让它按姓名匹配学生、把「晨讲」填进档案。
+           * 走现有 confirm 流程，老师确认才落库。 */
+          var instruct = '下面是从晨讲表图片里读出来的内容，每一行是「姓名｜学校｜专业｜晨讲讲师名」。' +
+            '请先用 searchStudents / listClasses 确认这些学生在哪个班，然后调用 fillStudentInfo 把「晨讲」字段填进对应学生的档案（fields 里只用 chenjiang 这个键）。' +
+            '对不上的学生（姓名或学校专业对不上的）列出来告诉我，不要硬填。\n\n【表格内容】\n' + txt;
+          st.msgs.push({ role: 'user', content: instruct });
+          st.views.push({ role: 'note', text: '已读图，识别出 ' + txt.split('\n').filter(function (l) { return l.trim(); }).length + ' 行，正在对应学生…' });
+        }
+      }
+    } catch (err) {
+      st.views.push({ role: 'error', text: '读图失败：' + String(err && err.message || err) });
+    }
+    aiStopProgress();
+    st.busy = false;
+    await renderAi();
+    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
+      await aiRunLoop();
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error('文件读取失败')); };
+      r.readAsDataURL(file);
+    });
   }
 
   function aiTime(ts) {
@@ -684,6 +764,7 @@
 
     h += '<div class="ai-inputbar"><textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）"></textarea>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
+      '<button class="ai-mic" data-ai-img="1" title="发图片（晨讲表截图等，AI 读图识别）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
 
@@ -700,6 +781,7 @@
       '<button class="ai-chip" data-ai-chip="diagnose">班级诊断</button>' +
       '<button class="ai-chip" data-ai-chip="student">填学生信息</button>' +
       '<button class="ai-chip" data-ai-chip="homework">填作业表</button>' +
+      '<button class="ai-chip" data-ai-chip="chenjiang">填晨讲表</button>' +
       '<button class="ai-chip" data-ai-chip="export">导出评价表</button>' +
       '</div></div>' + aiAuditHtml(audit) + '</div>';
 
@@ -927,6 +1009,7 @@
     if (kind === 'diagnose') return aiSetInput('帮我诊断一下「」这个班：主要问题是什么，下一步怎么做？');
     if (kind === 'student') return aiSetInput('帮我填学生信息。原资料如下：\n');
     if (kind === 'homework') return aiSetInput('帮我把下面这份作业接龙填进作业表：\n');
+    if (kind === 'chenjiang') return aiSetInput('帮我把下面这份晨讲表填进学生档案的「晨讲」字段（表里有：姓名、学校、专业、晨讲讲师名）：\n');
     if (kind === 'export') return aiExportPicker();
   }
 

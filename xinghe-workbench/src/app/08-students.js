@@ -71,6 +71,7 @@
                '<button class="btn-ghost" data-wkopen="1" title="读的是这台电脑上登录的微信（需先跑 tools\\setup-wechat.bat 装一次）。换电脑或用手机打开时走不通，可以改用「粘贴识别周自评」">从微信拉周自评 · 仅本机</button>' +
                '<button class="btn-ghost" data-pfopen="1" title="读的是这台电脑上登录的微信（需先跑 tools\\setup-wechat.bat 装一次）。换电脑或用手机打开时走不通，可以改用「粘贴识别」">从微信拉信息表 · 仅本机</button>' +
                '<button class="btn-ghost" data-hoopen="1">交接学生</button>' +
+               '<button class="btn-ghost" data-cjopen="1" title="教务发的晨讲表（Excel/截图），按姓名+学校专业对应到人，填进「晨讲」字段">导入晨讲表</button>' +
                '<button class="btn-ghost" data-newstu="1">+ 添加学生</button>' +
                '</div></div>';
       shell += '<div class="searchwrap"><span class="ic">⌕</span>' +

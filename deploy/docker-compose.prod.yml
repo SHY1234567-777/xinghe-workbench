@@ -117,6 +117,9 @@ services:
       ASR_REGION: ${ASR_REGION:-ap-shanghai}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      VISION_API_KEY: ${VISION_API_KEY:-}
+      VISION_BASE_URL: ${VISION_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      VISION_MODEL: ${VISION_MODEL:-qwen3-vl-plus}
       CICI_CLAWBOT_BASE: ${CICI_CLAWBOT_BASE:-}
       CICI_CLAWBOT_TOKEN: ${CICI_CLAWBOT_TOKEN:-}
       # 微信对话入站：clawbot 服务转发老师消息时用这个口令
