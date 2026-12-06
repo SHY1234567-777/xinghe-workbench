@@ -1,0 +1,24 @@
+/* ============================================================
+ * 页面角落图案（2026-12-06）
+ *
+ * 每个功能页一枚对应的线稿图案（与侧栏图标同语言），
+ * 颜色 = var(--brand)，随四主题自动变色。
+ * z-index:-1：压在面板"下层"——卡片是不透明纸面，
+ * 图案只在空白处露出来，物理上不可能压到文字。
+ * 登录页 / 窄屏（≤1000px）隐藏。
+ * 逻辑见 src/app/19d-page-motif.js（随路由换图案）。
+ * ============================================================ */
+#pageMotif{
+  position:fixed;right:198px;bottom:14px;
+  width:58px;height:58px;
+  pointer-events:none;
+  color:var(--brand);opacity:.38;
+  z-index:0;
+}
+/* 内容层整体抬到图案之上：卡片不透明盖住图案，空隙处图案露出 */
+.appmain{position:relative;z-index:1}
+#pageMotif svg{width:100%;height:100%;display:block}
+body.login-mode #pageMotif{display:none}
+@media (max-width:1000px){
+  #pageMotif{display:none}
+}

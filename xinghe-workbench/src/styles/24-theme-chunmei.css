@@ -1,0 +1,175 @@
+/* ============================================================
+ * 主题二 · 春莓序曲 × 奶油软糖（2026-12-06）
+ *
+ * 圆润 · 柔影 · 胶囊 · 亲和。全部规则挂在 body[data-theme="chunmei"]，
+ * 覆盖 23-theme-zhuliu.css 的无作用域规则（该文件是默认皮肤，
+ * 未选主题时整站呈竹露青提；选了春莓后由本文件接管）。
+ * 只覆盖视觉，不改布局骨架与功能逻辑。
+ * ============================================================ */
+
+body[data-theme="chunmei"]{
+  /* 品牌：莓粉 */
+  --brand:#CD6F6F;
+  --brand-light:#EEB1AB;
+  --brand-deep:#B25A5A;
+  --brand-rgb:205,111,111;
+  --accent-rgb:205,111,111;
+  --pink-rgb:238,177,171;
+  --ok-rgb:122,154,92;
+  --brand-soft:rgba(205,111,111,.10);
+  --brand-line:rgba(205,111,111,.24);
+  --brand-grad:#CD6F6F;
+
+  /* 页面底色：奶粉 */
+  --bg-a:#F9EDEB;
+  --bg-b:#FBF2EF;
+  --bg-c:#FFFDFB;
+  --bg:#FBF2EF;
+
+  --glass:#FFFDFB; --glass-hi:#FFFDFB; --glass-soft:#FFFDFB;
+  --glass-line:rgba(96,58,58,.10); --glass-inset:none;
+
+  --card:#FFFDFB;
+  --side-bg:#FDF3F1;
+  --line:rgba(96,58,58,.17);
+  --line-soft:rgba(96,58,58,.09);
+
+  /* 墨色：可可 */
+  --ink:#4C3232; --ink-2:#7D5C5C; --ink-3:#AB9292; --ink-4:#CDB7B7;
+
+  --info:#CD6F6F; --info-soft:rgba(205,111,111,.10);
+  --accent:#CD6F6F; --accent-soft:rgba(205,111,111,.10);
+
+  --ok:#7A9A5C;      --ok-deep:#5F7C46;
+  --ok-soft:rgba(122,154,92,.12);   --ok-line:rgba(122,154,92,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#BD5F5F;  --danger-deep:#964848;
+  --danger-soft:rgba(189,95,95,.12); --danger-line:rgba(189,95,95,.26);
+  --purple:#B08A9E;  --purple-soft:rgba(176,138,158,.12);
+
+  /* 圆角与阴影：大圆角 + 柔影 */
+  --radius:16px; --radius-sm:12px; --radius-btn:99px; --radius-pill:999px;
+  --shadow:0 3px 14px rgba(150,80,80,.10);
+  --shadow-sm:0 2px 10px rgba(150,80,80,.08);
+  --shadow-md:0 8px 28px rgba(150,80,80,.14);
+  --shadow-hover:0 6px 18px rgba(150,80,80,.12);
+}
+
+/* 页面底色：奶粉（html 兜底用 :has 覆盖，老浏览器退化到 body 层） */
+html:has(body[data-theme="chunmei"]){background:#FBF2EF}
+body[data-theme="chunmei"]{
+  background:linear-gradient(180deg,#F7DCD9 0%,#FCEEE9 340px,#FBF2EF 640px) fixed !important;
+  color:var(--ink);
+}
+/* 春莓不要纸纹 */
+body[data-theme="chunmei"]::after{display:none !important}
+
+/* 字体：全黑体（覆盖宣纸案头的衬线） */
+body[data-theme="chunmei"] h1,
+body[data-theme="chunmei"] h2,
+body[data-theme="chunmei"] h3,
+body[data-theme="chunmei"] .pagehead h1,
+body[data-theme="chunmei"] .phead h1,
+body[data-theme="chunmei"] .sec-head h2,
+body[data-theme="chunmei"] .schtop-l h1,
+body[data-theme="chunmei"] .lcard h3,
+body[data-theme="chunmei"] .rcard h3{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  letter-spacing:-.01em;
+}
+/* 宣纸案头的区块小方点在春莓不用 */
+body[data-theme="chunmei"] .sec-head h2::before{content:none !important}
+
+/* 卡片：奶白 + 细边 + 柔影 */
+body[data-theme="chunmei"] .card,
+body[data-theme="chunmei"] .lcard, body[data-theme="chunmei"] .rcard,
+body[data-theme="chunmei"] .panel, body[data-theme="chunmei"] .wkview,
+body[data-theme="chunmei"] .herocard, body[data-theme="chunmei"] .hwcard,
+body[data-theme="chunmei"] .pgroup, body[data-theme="chunmei"] .slist,
+body[data-theme="chunmei"] .clist, body[data-theme="chunmei"] .roster,
+body[data-theme="chunmei"] .kpis, body[data-theme="chunmei"] .trend,
+body[data-theme="chunmei"] .log, body[data-theme="chunmei"] .schside,
+body[data-theme="chunmei"] .pm-stats, body[data-theme="chunmei"] .imp-sum,
+body[data-theme="chunmei"] .recform, body[data-theme="chunmei"] .ns-preview,
+body[data-theme="chunmei"] .formbox, body[data-theme="chunmei"] .login-card{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:16px !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+body[data-theme="chunmei"] .schday,
+body[data-theme="chunmei"] .td-matrix, body[data-theme="chunmei"] .td-item,
+body[data-theme="chunmei"] .sd-task, body[data-theme="chunmei"] .sch-tip,
+body[data-theme="chunmei"] .sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:12px !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+body[data-theme="chunmei"] .pmodal, body[data-theme="chunmei"] .impmodal,
+body[data-theme="chunmei"] .formbox, body[data-theme="chunmei"] .pm-do{
+  border:1px solid var(--line-soft) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:16px !important;
+}
+
+/* 侧栏：奶粉面 + 胶囊选中（无竖线） */
+body[data-theme="chunmei"] .sidebar{
+  background:linear-gradient(180deg,#FDF3F1 0%,#FFFDFB 46%) !important;
+}
+body[data-theme="chunmei"] .sidenav a{border-radius:99px !important}
+body[data-theme="chunmei"] .sidenav a.on{
+  background:var(--brand-soft) !important;
+  box-shadow:0 4px 14px -5px rgba(205,111,111,.45) !important;
+  color:var(--brand-deep) !important;
+}
+body[data-theme="chunmei"] .sidenav a.on::before{display:none !important}
+body[data-theme="chunmei"] .sidenav a .ic{opacity:1}
+body[data-theme="chunmei"] .brand .dot{border-radius:50% !important}
+body[data-theme="chunmei"] .sidebtn{border-radius:99px !important}
+
+/* 按钮：全胶囊 */
+body[data-theme="chunmei"] .btn-main, body[data-theme="chunmei"] .btn-primary,
+body[data-theme="chunmei"] .btn-save, body[data-theme="chunmei"] .lgbtn,
+body[data-theme="chunmei"] .primary,
+body[data-theme="chunmei"] .btn-ghost, body[data-theme="chunmei"] .btn-edit,
+body[data-theme="chunmei"] .wkbtn, body[data-theme="chunmei"] .daybtn,
+body[data-theme="chunmei"] .modebtn, body[data-theme="chunmei"] .sbtn,
+body[data-theme="chunmei"] .sl-btn, body[data-theme="chunmei"] .small-btn,
+body[data-theme="chunmei"] .lbtn{
+  border-radius:99px !important;
+}
+body[data-theme="chunmei"] .btn-main, body[data-theme="chunmei"] .btn-primary,
+body[data-theme="chunmei"] .btn-save, body[data-theme="chunmei"] .lgbtn,
+body[data-theme="chunmei"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+  box-shadow:0 5px 14px -4px rgba(205,111,111,.5) !important;
+}
+body[data-theme="chunmei"] .btn-main:hover, body[data-theme="chunmei"] .btn-primary:hover,
+body[data-theme="chunmei"] .btn-save:hover, body[data-theme="chunmei"] .lgbtn:hover,
+body[data-theme="chunmei"] .primary:hover{background:var(--brand-deep) !important}
+
+/* 输入框：软圆角 + 内凹感 */
+body[data-theme="chunmei"] input[type="text"], body[data-theme="chunmei"] input[type="password"],
+body[data-theme="chunmei"] input[type="number"], body[data-theme="chunmei"] input[type="date"],
+body[data-theme="chunmei"] input[type="time"], body[data-theme="chunmei"] input[type="search"],
+body[data-theme="chunmei"] select, body[data-theme="chunmei"] textarea{
+  background:#FFFBFA !important;border-radius:10px !important;
+  border-color:var(--line-soft) !important;
+  box-shadow:inset 0 2px 6px rgba(96,58,58,.05) !important;
+}
+body[data-theme="chunmei"] input:focus, body[data-theme="chunmei"] select:focus,
+body[data-theme="chunmei"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="chunmei"] .roster .grp-row td{background:#FBEAE8 !important}
+body[data-theme="chunmei"] .td-matrix .td-name{background:var(--card) !important}
+body[data-theme="chunmei"] .td-matrix thead .td-name{background:#FBEAE8 !important}
+body[data-theme="chunmei"] .rp-bind.on{border-color:rgba(205,111,111,.32)}
+body[data-theme="chunmei"] .ai-fab{box-shadow:0 14px 28px -8px rgba(205,111,111,.6) !important}
+body[data-theme="chunmei"] ::-webkit-scrollbar-thumb{background:rgba(96,58,58,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="chunmei"] ::selection{background:rgba(205,111,111,.25)}

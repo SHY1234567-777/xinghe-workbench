@@ -1,0 +1,128 @@
+/* ============================================================
+ * 版式刷新（2026-12-06 概念图定稿）
+ *
+ * 只管「排版」，不管颜色：顶栏 / 今日课程时间轴 / 我的班级行式。
+ * 颜色全部走 var()，四套主题自动适配。
+ * 窄屏（≤1000px）全部退回原布局：顶栏隐藏、班级恢复卡片网格
+ * （18-mobile.css 的移动端布局不受影响）。
+ * ============================================================ */
+
+/* ---------- 1. 顶栏：品牌标 + 日期 + 全局搜索 + 老师名 ---------- */
+.topbar{
+  display:flex;align-items:center;gap:26px;
+  padding:13px 30px 12px;
+  border-bottom:1px solid var(--line-soft);
+}
+.tb-brand{display:flex;align-items:center;gap:11px;flex:none}
+.tb-mark{
+  width:33px;height:33px;border-radius:9px;flex:none;
+  background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-family:"Noto Serif SC","Songti SC","STZhongsong","SimSun",serif;
+  font-weight:900;font-size:15px;
+}
+.tb-datewrap{display:flex;align-items:baseline;gap:5px}
+.tb-date{
+  font-family:"Noto Serif SC","Songti SC","STZhongsong","SimSun",serif;
+  font-size:18px;font-weight:700;color:var(--ink);
+}
+.tb-wk{font-style:normal;font-size:12px;color:var(--ink-3)}
+.tb-search{
+  flex:1;max-width:400px;
+  display:flex;align-items:center;gap:10px;
+  border:1px solid var(--line);border-radius:99px;
+  padding:7px 15px;color:var(--ink-3);font-size:13.5px;
+  background:var(--card);cursor:pointer;font-family:inherit;
+  transition:border-color .13s,color .13s;
+}
+.tb-search:hover{border-color:var(--brand-line);color:var(--brand)}
+.tb-search .ic{width:14px;height:14px;flex:none}
+.tb-search .tb-ph{flex:1;text-align:left}
+.tb-search .sidekbd{margin-left:auto}
+.tb-page{
+  margin-left:auto;width:28px;height:28px;flex:none;
+  border-radius:8px;background:var(--brand-soft);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--brand-deep);
+}
+.tb-page svg{width:16px;height:16px}
+.tb-user{margin-left:0;display:flex;align-items:center;gap:10px;flex:none}
+.tb-name{font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.tb-ava{
+  width:33px;height:33px;border-radius:50%;flex:none;
+  background:var(--brand-soft);border:1px solid var(--brand-line);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--brand-deep);font-size:12px;font-weight:700;
+}
+@media (max-width:1000px){
+  .topbar{display:none}
+}
+/* 登录页没有侧栏上下文，顶栏一并隐藏 */
+body.login-mode .topbar{display:none}
+
+/* ---------- 2. 今日课程：时间轴轨道 ---------- */
+.tl-track{
+  position:relative;height:100px;margin:6px 6px 2px;
+  border-left:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
+  background:linear-gradient(var(--line-soft) 1px,transparent 1px);
+  background-size:100% 50px;
+}
+.tl-tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line-soft)}
+.tl-tick span{
+  position:absolute;top:2px;left:7px;
+  font-size:10.5px;color:var(--ink-3);letter-spacing:1px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.tl-lesson{
+  position:absolute;top:20px;height:58px;
+  border-radius:8px;padding:8px 12px;
+  background:var(--brand-soft);border:1px solid var(--brand-line);
+  overflow:hidden;cursor:pointer;
+}
+.tl-lesson:hover{border-color:var(--brand)}
+.tl-lesson b,.tl-lesson > span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-lesson b{font-size:13.5px;color:var(--brand-deep)}
+.tl-lesson > span{font-size:11.5px;color:var(--ink-2);margin-top:1px}
+.tl-dot{
+  position:absolute;top:-5px;left:13px;width:9px;height:9px;border-radius:50%;
+  background:var(--brand);border:2px solid var(--card);
+}
+.tl-lesson.done{background:var(--bg-a);border-color:var(--line-soft)}
+.tl-lesson.done b{color:var(--ink-2)}
+.tl-act{
+  position:absolute;right:7px;top:6px;font-style:normal;
+  font-size:10.8px;padding:3px 10px;border-radius:99px;
+  background:var(--brand);color:#fff;font-weight:600;letter-spacing:1px;
+}
+
+/* ---------- 3. 我的班级：行式布局（桌面端；窄屏保持卡片网格） ---------- */
+@media (min-width:1001px){
+  .hclasses{display:flex;flex-direction:column;gap:10px}
+  .hclass{
+    flex-direction:row;align-items:center;gap:18px;
+    padding:13px 18px;border-radius:8px;min-width:0;
+  }
+  .hcl-n{width:150px;flex:none}
+  .hcl-m{flex:1;min-width:0}
+  .hcl-t{margin-left:auto;flex:none}
+  /* 概念图：行尾有“›”箭头提示可点 */
+  .hclass::after{content:"›";margin-left:14px;color:var(--ink-3);font-size:16px;flex:none}
+  .hclass:hover{transform:none}
+}
+
+/* ---------- 4. 侧栏品牌区：标题 + 绿色短线 + 副标题（概念图样式） ---------- */
+.brand{align-items:center}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+#brandName{display:block;line-height:1.3;font-size:15px}
+#brandName::after{
+  content:"";display:block;width:34px;height:2px;
+  background:var(--brand);margin:6px 0 4px;
+}
+.brand-sub{
+  font-size:10.5px;font-weight:500;color:var(--ink-3);
+  letter-spacing:1.5px;white-space:nowrap;
+}
+@media (max-width:1000px){
+  .brand-sub{display:none}
+  #brandName::after{display:none}
+}

@@ -12,7 +12,7 @@
 """
 import json, io, os
 
-SEED_VER = '2026-11-28-d'
+SEED_VER = '2026-12-06-a'
 
 SRC = os.path.join(os.path.dirname(__file__), 'index.html')
 DST = os.path.join(os.path.dirname(__file__), '星禾工作台-新版预览.html')
@@ -26,10 +26,12 @@ CLS = [
      "total_students": 0, "effective_count": 0, "market_joint_count": 0, "transfers_out": []},
     {"id": "c1025", "name": "1025 班", "term_id": "t1", "in_term": True,
      "open_date": "2026-10-25", "start_date": "2026-10-25",
+     "schedule": {"days": [1, 2, 4, 6, 7], "time": "15:30", "duration": 120},
      "note": "10 月班 · 推进期，二咨两个待跟", "closed": False,
      "total_students": 0, "effective_count": 0, "market_joint_count": 0, "transfers_out": []},
     {"id": "c1111", "name": "1111 班", "term_id": "t1", "in_term": True,
      "open_date": "2026-11-11", "start_date": "2026-11-11",
+     "schedule": {"days": [1, 3, 5, 7], "time": "18:30", "duration": 90},
      "note": "11 月新班 · 刚开班，都在一咨", "closed": False,
      "total_students": 0, "effective_count": 0, "market_joint_count": 0, "transfers_out": []},
 ]
@@ -231,9 +233,9 @@ head_js = ("<head>\n<script>window.__PREVIEW__ = true; window.__ERR__ = [];"
            "});</script>") % (DEFAULT_HASH, DEFAULT_HASH)
 html = html.replace("<head>", head_js, 1)
 
-anchor = "</script>\n<script>\n/* ============================================================\n * Cici 老师工作台 · 数据层"
+anchor = "</script>\n<script>\n/* 本地数据通道（替代 WorkBuddy 云 SDK）"
 assert anchor in html, "没找到数据层脚本锚点"
-html = html.replace(anchor, "</script>\n" + SEED + "<script>\n/* ============================================================\n * Cici 老师工作台 · 数据层", 1)
+html = html.replace(anchor, "</script>\n" + SEED + "<script>\n/* 本地数据通道（替代 WorkBuddy 云 SDK）", 1)
 
 # 1) 关掉登录门禁（route 和 boot 两处，boot 那处是 file:// 双击打开时的入口）
 old_gate = "if (!S.cloudSignedIn) { renderSubnav(''); renderLogin(); return; }"

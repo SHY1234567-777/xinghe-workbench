@@ -1,0 +1,244 @@
+/* ============================================================
+ * 主题一 · 竹露青提 × 宣纸案头（2026-12-06）
+ *
+ * 概念图定稿（design/星禾工作台_网页端UI四方案_莫兰迪_20261206.html）：
+ * 书卷气 · 发丝线 · 零投影 · 直角克制 · 衬线标题。
+ *
+ * 原则（与前几层一致）：
+ *   1. 只覆盖视觉：颜色、圆角、阴影、标题字体；不改布局骨架、
+ *      不改任何 class 结构和 JS。排课周视图 / 三栏布局在
+ *      03-theme-warm.css，本文件绝不碰它的 display/grid/position。
+ *   2. 变量优先：全站组件已由 06-skin.css 的变量驱动，这里先
+ *      整体换变量，再对写死的字面值做点补覆盖。
+ *   3. 本文件按文件名排序最后加载，覆盖前面所有层。
+ * ============================================================ */
+
+/* ---------- 1. 色板：宣纸米绿 × 苔绿 ---------- */
+:root{
+  /* 品牌：苔绿（比鼠尾草更清一点） */
+  --brand:#66944F;
+  --brand-light:#A5C496;
+  --brand-deep:#48723A;
+  --brand-rgb:102,148,79;
+  --accent-rgb:102,148,79;
+  --pink-rgb:165,196,150;
+  --ok-rgb:94,143,80;
+  --brand-soft:rgba(102,148,79,.10);
+  --brand-line:rgba(102,148,79,.24);
+  --brand-grad:#66944F;
+
+  /* 页面底色：宣纸上绿下米（比卡片略深，让纸面卡片"浮"在纸上） */
+  --bg-a:#EEF3E6;
+  --bg-b:#F4F8EA;
+  --bg-c:#FDFEF9;
+  --bg:#F4F8EA;
+
+  /* 实底纸面 */
+  --glass:#FDFEF9;
+  --glass-hi:#FDFEF9;
+  --glass-soft:#FDFEF9;
+  --glass-line:rgba(62,80,55,.10);
+  --glass-inset:none;
+
+  --card:#FDFEF9;
+  --side-bg:#F6F9EF;
+  --line:rgba(62,80,55,.18);
+  --line-soft:rgba(62,80,55,.09);
+
+  /* 墨色：墨绿 */
+  --ink:#2C3A28;
+  --ink-2:#5A6952;
+  --ink-3:#8F9C85;
+  --ink-4:#B9C4AE;
+
+  --info:#66944F;
+  --info-soft:rgba(102,148,79,.10);
+  --accent:#66944F;
+  --accent-soft:rgba(102,148,79,.10);
+
+  /* 语义色：压灰压暗，只保辨识度 */
+  --ok:#5E8F50;      --ok-deep:#48723A;
+  --ok-soft:rgba(94,143,80,.12);   --ok-line:rgba(94,143,80,.28);
+  --warn:#A97F3C;    --warn-deep:#7C6128;
+  --warn-soft:rgba(169,127,60,.12); --warn-line:rgba(169,127,60,.28);
+  --danger:#B56A5C;  --danger-deep:#8C5344;
+  --danger-soft:rgba(181,106,92,.11); --danger-line:rgba(181,106,92,.26);
+  --purple:#8A9478;  --purple-soft:rgba(165,196,150,.12);
+
+  /* 圆角与阴影：直角克制、零投影（发丝线承担分区） */
+  --radius:5px;
+  --radius-sm:4px;
+  --radius-btn:4px;
+  --radius-pill:999px;
+
+  --shadow:none;
+  --shadow-sm:none;
+  --shadow-md:0 6px 24px rgba(44,56,38,.10);   /* 仅弹层用 */
+  --shadow-hover:none;
+
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- 2. 页面底色：宣纸 ---------- */
+html{background:#F4F8EA}
+body{
+  background:linear-gradient(180deg,#E2EBD3 0%,#F0F5E5 340px,#F4F8EA 640px) fixed !important;
+  color:var(--ink);
+}
+/* 极淡纸纹颗粒：固定层、pointer-events:none、不参与交互，物理上不可能挡操作 */
+body::after{
+  content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;
+  opacity:.05;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 3. 标题字体：衬线（书卷气）+ 放大一档 ----------
+ * 发布站禁外链资源，用系统衬线栈：Win=宋体 / 中标宋，Mac=宋体-简 */
+h1,h2,h3,
+.pagehead h1,.phead h1,.sec-head h2,.schtop-l h1,.lcard h3,.rcard h3{
+  font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif;
+}
+h1,h2,h3{letter-spacing:.04em}
+.pagehead h1{font-size:30px !important}
+.phead h1{font-size:27px !important}
+.sec-head h2{font-size:19px !important}
+.pagehead{margin-bottom:24px !important}
+.wrap{padding:30px 36px 96px !important}
+
+/* ---------- 4. 卡片：外层去框"浮"在纸上，嵌套元素保留发丝线 ---------- */
+.card,.lcard,.rcard,.panel,.wkview,.herocard,.hwcard,.pgroup,.slist,.clist,
+.roster,.kpis,.trend,.log,.schside,.pm-stats,.imp-sum,.recform,
+.ns-preview,.formbox,.login-card{
+  background:var(--card) !important;
+  border:1px solid transparent !important;
+  border-radius:var(--radius) !important;
+  box-shadow:none !important;
+}
+/* 嵌套在卡片里的格子/行：保留发丝线，否则失去分隔 */
+.schday,.td-matrix,.td-item,.sd-task,.sch-tip,.sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:var(--radius) !important;
+  box-shadow:none !important;
+}
+/* 分区感交给区块标题的小方点与留白；卡片间距略拉开 */
+.sec-head{margin-bottom:16px}
+/* 旧层给卡片配的 hover 抬升一起抹平 */
+.card:hover,.lcard:hover,.rcard:hover,.schday:hover,.hwcard:hover,
+.pgroup:hover,.slist:hover,.clist:hover,.kpis:hover,.trend:hover,.log:hover{
+  box-shadow:none !important;transform:none !important;
+}
+
+/* 弹层是"浮"在纸面上的，保留极轻投影 + 加深边线保证分离度 */
+.pmodal,.impmodal,.formbox,.pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:var(--radius) !important;
+}
+
+/* ---------- 5. 侧栏：纸面 + 竖线选中（宣纸案头标志） ---------- */
+.sidebar{
+  background:linear-gradient(180deg,#F6F9EF 0%,#FDFEF9 46%) !important;
+  border-right:1px solid var(--line-soft);
+}
+.sidenav a{border-radius:4px !important}
+.sidenav a:hover{background:rgba(102,148,79,.06) !important;color:var(--ink)}
+.sidenav a.on{
+  background:transparent !important;
+  box-shadow:none !important;
+  color:var(--brand-deep) !important;
+}
+.sidenav a.on::before{
+  width:3px !important;background:var(--brand) !important;border-radius:0 !important;
+}
+.brand{color:var(--ink)}
+.brand .dot{background:var(--brand) !important;border-radius:2px !important}
+.sidebtn{border-radius:4px !important}
+.side-foot{border-color:var(--line-soft) !important}
+
+/* ---------- 6. 区块标题：小方点角标 ---------- */
+.sec-head h2::before{
+  content:"";display:inline-block;width:7px;height:7px;
+  background:var(--brand);margin-right:9px;
+  transform:rotate(45deg) translateY(-1px);
+}
+
+/* ---------- 7. 按钮：直角描边 / 直角实底 ---------- */
+.btn-main,.btn-primary,.btn-save,.lgbtn,.primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;border-radius:4px !important;
+}
+.btn-main:hover,.btn-primary:hover,.btn-save:hover,.lgbtn:hover,.primary:hover{
+  background:var(--brand-deep) !important;
+}
+.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn,.sbtn,.sl-btn,.small-btn,.lbtn{
+  border-radius:4px !important;
+}
+.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn{
+  background:transparent !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+.btn-ghost:hover,.btn-edit:hover,.wkbtn:hover,.daybtn:hover,.modebtn:hover{
+  background:rgba(102,148,79,.08) !important;
+  border-color:rgba(102,148,79,.4) !important;
+}
+/* .sbtn 仍按 06-skin 的约定保留各自阶段色（一咨红/二咨橙/三咨绿），只收直角 */
+
+/* ---------- 8. 输入框：纸面填充 ---------- */
+input[type="text"],input[type="password"],input[type="number"],
+input[type="date"],input[type="time"],input[type="search"],select,textarea{
+  background:#FBFDF6 !important;
+  border-color:var(--line-soft) !important;
+  border-radius:4px !important;
+  color:var(--ink);
+}
+input:focus,select:focus,textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+::placeholder{color:var(--ink-3)}
+
+/* ---------- 9. 表格：发丝线 ---------- */
+table{color:var(--ink)}
+th{color:var(--ink-3) !important;background:transparent !important;font-weight:600}
+td{border-color:var(--line-soft) !important}
+tr:hover td{background:rgba(102,148,79,.05)}
+.roster .grp-row td{background:#F2F6EB !important}
+
+/* ---------- 10. 徽标 / 标签：保持胶囊形、压灰 ---------- */
+.pill,.chip,.tag,.badge{
+  background:rgba(102,148,79,.10) !important;
+  color:var(--brand-deep) !important;
+}
+
+/* ---------- 11. 弹层遮罩 / 提示 ---------- */
+.pmask{background:rgba(44,58,40,.38) !important;backdrop-filter:blur(3px)}
+.toast{background:var(--ink) !important;color:#F4F8EC !important;border:none !important}
+
+/* ---------- 12. 备份提醒条 ---------- */
+.bkbar{background:var(--warn-soft) !important;border-color:var(--warn-line) !important}
+.bkbar .bk-ic{background:var(--warn) !important;box-shadow:none !important}
+.bkbar .bk-txt span{color:var(--warn-deep) !important}
+
+/* ---------- 13. 链接 / 强调 / 滚动条 / 选区 ---------- */
+a:hover{color:var(--brand-deep)}
+b,strong{color:var(--ink);font-weight:600}
+.hero-num{color:var(--brand-deep)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(62,80,55,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(62,80,55,.4);border:2px solid transparent;background-clip:content-box}
+::selection{background:rgba(102,148,79,.25)}
+
+/* ---------- 14. 前层写死色值的补覆盖 ---------- */
+.rp-bind.on{border-color:rgba(102,148,79,.32)}
+.td-matrix .td-name{background:var(--card) !important}
+.td-matrix thead .td-name{background:#F3F7EC !important}
+
+/* ---------- 15. 保险层：去玻璃残留（与 06-skin 同名单） ---------- */
+.sidebar,.sidebtn,.fatal,.login-card,.pm-stats,.imp-sum,.imp-taskrow,
+.recform,.ns-preview,.bkbar,.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn,
+.editbar,.toast,.pm-do,.uhint,.hwcell,.pmodal,.impmodal,.formbox,
+.lcard,.rcard,.wkview{
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}

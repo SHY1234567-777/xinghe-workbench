@@ -102,8 +102,10 @@
     var h = '';
 
     /* ---- 页头 ---- */
+    var nm = teacherLabel();
+    var hasNm = nm && nm !== '老师';   /* 没设姓名时只问候，不留「，空」 */
     h += '<div class="pagehead">';
-    h += '  <div class="ph-txt"><h1>' + greetText() + '，' + esc(teacherLabel()) + '</h1>' +
+    h += '  <div class="ph-txt"><h1>' + greetText() + (hasNm ? '，' + esc(nm) : '') + '</h1>' +
          '<p class="ph-sub">' + todayLabel() + ' · <b>' + classes.length + '</b> 个班 · <b>' + studentTotal + '</b> 个学生' +
          (todayLessons.length ? ' · 今天 <b>' + todayLessons.length + '</b> 节课' : ' · 今天没有课') + '</p></div>';
     h += '  <div class="ph-actions"><button class="btn-ghost" data-newclass="1">+ 新建班级</button></div>';
@@ -121,15 +123,53 @@
     if (!todayLessons.length) {
       h += '<div class="hc-empty">今天没有课。要加课点右上角「排课与课次」。</div>';
     } else {
+      /* 时间轴轨道（2026-12-06 概念图版式）：课次按时间铺在小时刻度上。
+       * 交互不变：整条 data-schrec，点一下记录这节课。
+       * 时间解析不出来的课次退回原来的行式列表，保证不丢。 */
+      var tl = [];
       todayLessons.forEach(function (l) {
-        h += '<div class="hrow hrow-lesson" data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
-             '<span class="hr-time num">' + esc(l.time || '—') + '</span>' +
-             '<span class="hr-main">' + esc(l.className) + '</span>' +
-             '<span class="hr-st' + (l.recorded ? ' ok' : '') + '">' +
-             (l.recorded ? attendText(l) : '还没记') + '</span>' +
-             '<span class="hr-act">' + (l.recorded ? '改' : '记录') + '</span>' +
-             '</div>';
+        var m = /^(\d{1,2}):(\d{2})/.exec(l.time || '');
+        if (m) tl.push({ min: (+m[1]) * 60 + (+m[2]), l: l });
       });
+      if (tl.length) {
+        var lo = Math.min.apply(null, tl.map(function (x) { return x.min; })) - 50;
+        var hi = Math.max.apply(null, tl.map(function (x) { return x.min; })) + 70;
+        /* 只有一两节课时轨道会缩成一团：强制最小 4 小时跨度，居中展开 */
+        if (hi - lo < 240) {
+          var mid = (lo + hi) / 2;
+          lo = mid - 120; hi = mid + 120;
+        }
+        var span = Math.max(hi - lo, 60);
+        var pct = function (v) { return Math.max(1.5, Math.min(96, (v - lo) / span * 100)); };
+        h += '<div class="tl-track">';
+        for (var hh = Math.ceil(lo / 60); hh <= Math.floor(hi / 60); hh++) {
+          var tv = (hh * 60 - lo) / span * 100;
+          if (tv < 1.5 || tv > 98.5) continue;
+          h += '<div class="tl-tick" style="left:' + tv.toFixed(1) + '%"><span>' + hh + ':00</span></div>';
+        }
+        tl.forEach(function (x) {
+          var lft = pct(x.min), w = 24;
+          if (lft + w > 97.5) w = Math.max(14, 97.5 - lft);
+          var l = x.l;
+          h += '<div class="tl-lesson' + (l.recorded ? ' done' : '') + '" style="left:' + lft.toFixed(1) + '%;width:' + w.toFixed(1) + '%" ' +
+               'data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
+               '<i class="tl-dot"></i><b>' + esc(l.className) + '</b>' +
+               '<span>' + esc(l.time || '—') + ' · ' + (l.recorded ? attendText(l) : '还没记') + '</span>' +
+               '<em class="tl-act">' + (l.recorded ? '改' : '记录') + '</em>' +
+               '</div>';
+        });
+        h += '</div>';
+      } else {
+        todayLessons.forEach(function (l) {
+          h += '<div class="hrow hrow-lesson" data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
+               '<span class="hr-time num">' + esc(l.time || '—') + '</span>' +
+               '<span class="hr-main">' + esc(l.className) + '</span>' +
+               '<span class="hr-st' + (l.recorded ? ' ok' : '') + '">' +
+               (l.recorded ? attendText(l) : '还没记') + '</span>' +
+               '<span class="hr-act">' + (l.recorded ? '改' : '记录') + '</span>' +
+               '</div>';
+        });
+      }
     }
     h += '</section>';
 

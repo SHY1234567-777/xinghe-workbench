@@ -1,0 +1,168 @@
+/* ============================================================
+ * 主题三 · 紫薯奶方 × 雾紫书房（2026-12-06）
+ *
+ * 半透明面板 · 细宋体标题 · 安静优雅。
+ * 挂在 body[data-theme="zishu"]，覆盖 23-theme-zhuliu.css 默认皮肤。
+ * ============================================================ */
+
+body[data-theme="zishu"]{
+  /* 品牌：薯紫 */
+  --brand:#8671AC;
+  --brand-light:#B5A4CB;
+  --brand-deep:#6D5A94;
+  --brand-rgb:134,113,172;
+  --accent-rgb:134,113,172;
+  --pink-rgb:181,164,203;
+  --ok-rgb:109,154,95;
+  --brand-soft:rgba(134,113,172,.10);
+  --brand-line:rgba(134,113,172,.24);
+  --brand-grad:#8671AC;
+
+  /* 页面底色：雾紫 */
+  --bg-a:#F1EEF6;
+  --bg-b:#F5F2F9;
+  --bg-c:#FEFCFE;
+  --bg:#F5F2F9;
+
+  --glass:#FEFCFE; --glass-hi:#FEFCFE; --glass-soft:#FEFCFE;
+  --glass-line:rgba(72,62,105,.10); --glass-inset:none;
+
+  --card:#FEFCFE;
+  --side-bg:#F1EEF6;
+  --line:rgba(72,62,105,.17);
+  --line-soft:rgba(72,62,105,.09);
+
+  /* 墨色：黛紫 */
+  --ink:#3D3552; --ink-2:#6B6284; --ink-3:#9C93B0; --ink-4:#C2BAD0;
+
+  --info:#8671AC; --info-soft:rgba(134,113,172,.10);
+  --accent:#8671AC; --accent-soft:rgba(134,113,172,.10);
+
+  --ok:#6D9A5F;      --ok-deep:#557C48;
+  --ok-soft:rgba(109,154,95,.12);   --ok-line:rgba(109,154,95,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#B56B83;  --danger-deep:#8C5266;
+  --danger-soft:rgba(181,107,131,.11); --danger-line:rgba(181,107,131,.26);
+  --purple:#8671AC;  --purple-soft:rgba(134,113,172,.12);
+
+  /* 圆角与阴影：中圆角、面板感 */
+  --radius:12px; --radius-sm:9px; --radius-btn:99px; --radius-pill:999px;
+  --shadow:none; --shadow-sm:none;
+  --shadow-md:0 8px 28px rgba(80,65,115,.14); --shadow-hover:none;
+}
+
+html:has(body[data-theme="zishu"]){background:#F5F2F9}
+body[data-theme="zishu"]{
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgba(220,211,232,.45) 0%, transparent 62%),
+    radial-gradient(480px 240px at 0% 100%, rgba(236,229,244,.55) 0%, transparent 58%),
+    linear-gradient(180deg,#EAE5F1 0%,#F3F0F7 340px,#F5F2F9 640px) fixed !important;
+  color:var(--ink);
+}
+/* 保留极淡纸纹 */
+body[data-theme="zishu"]::after{opacity:.035 !important}
+
+/* 标题：细宋体宽字距（衬线由 23 层提供，这里调字重与字距） */
+body[data-theme="zishu"] .pagehead h1,
+body[data-theme="zishu"] .phead h1{font-weight:700 !important;letter-spacing:.12em !important}
+body[data-theme="zishu"] .sec-head h2{font-weight:700 !important;letter-spacing:.08em !important}
+body[data-theme="zishu"] .sec-head h2::before{
+  border-radius:2px;transform:none;margin-right:9px;
+  background:var(--brand) !important;
+}
+
+/* 卡片：半透明纸面 + 发丝线（微磨砂） */
+body[data-theme="zishu"] .card,
+body[data-theme="zishu"] .lcard, body[data-theme="zishu"] .rcard,
+body[data-theme="zishu"] .panel, body[data-theme="zishu"] .wkview,
+body[data-theme="zishu"] .herocard, body[data-theme="zishu"] .hwcard,
+body[data-theme="zishu"] .pgroup, body[data-theme="zishu"] .slist,
+body[data-theme="zishu"] .clist, body[data-theme="zishu"] .roster,
+body[data-theme="zishu"] .kpis, body[data-theme="zishu"] .trend,
+body[data-theme="zishu"] .log, body[data-theme="zishu"] .schside,
+body[data-theme="zishu"] .pm-stats, body[data-theme="zishu"] .imp-sum,
+body[data-theme="zishu"] .recform, body[data-theme="zishu"] .ns-preview,
+body[data-theme="zishu"] .formbox, body[data-theme="zishu"] .login-card{
+  background:rgba(254,252,254,.92) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:12px !important;
+  box-shadow:none !important;
+}
+body[data-theme="zishu"] .schday,
+body[data-theme="zishu"] .td-matrix, body[data-theme="zishu"] .td-item,
+body[data-theme="zishu"] .sd-task, body[data-theme="zishu"] .sch-tip,
+body[data-theme="zishu"] .sch-empty{
+  background:rgba(254,252,254,.95) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:10px !important;
+  box-shadow:none !important;
+}
+body[data-theme="zishu"] .pmodal, body[data-theme="zishu"] .impmodal,
+body[data-theme="zishu"] .formbox, body[data-theme="zishu"] .pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:12px !important;
+}
+
+/* 侧栏：淡紫渐变洗底 + 白色毛玻璃选中 + 紫竖线 */
+body[data-theme="zishu"] .sidebar{
+  background:linear-gradient(180deg,rgba(236,229,244,.55),rgba(254,252,254,0) 55%) !important;
+}
+body[data-theme="zishu"] .sidenav a{border-radius:9px !important}
+body[data-theme="zishu"] .sidenav a.on{
+  background:rgba(255,255,255,.78) !important;
+  box-shadow:inset 3px 0 0 var(--brand),0 6px 16px -8px rgba(109,90,148,.3) !important;
+  color:var(--brand-deep) !important;
+}
+body[data-theme="zishu"] .sidenav a.on::before{
+  width:3px !important;background:var(--brand) !important;border-radius:0 !important;
+}
+body[data-theme="zishu"] .brand .dot{border-radius:50% !important}
+body[data-theme="zishu"] .sidebtn{border-radius:99px !important}
+
+/* 按钮：胶囊描边式 */
+body[data-theme="zishu"] .btn-main, body[data-theme="zishu"] .btn-primary,
+body[data-theme="zishu"] .btn-save, body[data-theme="zishu"] .lgbtn,
+body[data-theme="zishu"] .primary,
+body[data-theme="zishu"] .btn-ghost, body[data-theme="zishu"] .btn-edit,
+body[data-theme="zishu"] .wkbtn, body[data-theme="zishu"] .daybtn,
+body[data-theme="zishu"] .modebtn, body[data-theme="zishu"] .sl-btn,
+body[data-theme="zishu"] .small-btn, body[data-theme="zishu"] .lbtn{
+  border-radius:99px !important;
+}
+body[data-theme="zishu"] .btn-main, body[data-theme="zishu"] .btn-primary,
+body[data-theme="zishu"] .btn-save, body[data-theme="zishu"] .lgbtn,
+body[data-theme="zishu"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+}
+body[data-theme="zishu"] .btn-ghost, body[data-theme="zishu"] .btn-edit,
+body[data-theme="zishu"] .wkbtn, body[data-theme="zishu"] .daybtn,
+body[data-theme="zishu"] .modebtn{
+  background:rgba(255,255,255,.7) !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+
+/* 输入框：软圆角 */
+body[data-theme="zishu"] input[type="text"], body[data-theme="zishu"] input[type="password"],
+body[data-theme="zishu"] input[type="number"], body[data-theme="zishu"] input[type="date"],
+body[data-theme="zishu"] input[type="time"], body[data-theme="zishu"] input[type="search"],
+body[data-theme="zishu"] select, body[data-theme="zishu"] textarea{
+  background:#FDFBFE !important;border-radius:9px !important;
+  border-color:var(--line-soft) !important;
+}
+body[data-theme="zishu"] input:focus, body[data-theme="zishu"] select:focus,
+body[data-theme="zishu"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="zishu"] .roster .grp-row td{background:#EFEAF5 !important}
+body[data-theme="zishu"] .td-matrix .td-name{background:rgba(254,252,254,.95) !important}
+body[data-theme="zishu"] .td-matrix thead .td-name{background:#ECE5F4 !important}
+body[data-theme="zishu"] .rp-bind.on{border-color:rgba(134,113,172,.32)}
+body[data-theme="zishu"] .ai-fab{letter-spacing:2px}
+body[data-theme="zishu"] ::-webkit-scrollbar-thumb{background:rgba(72,62,105,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="zishu"] ::selection{background:rgba(134,113,172,.25)}

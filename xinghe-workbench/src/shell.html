@@ -26,7 +26,7 @@
 
 <div class="app">
 <aside class="sidebar">
-  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span id="brandName">星禾·教师智能工作台</span></div>
+  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span class="brand-txt"><span id="brandName">星禾·教师智能工作台</span><span class="brand-sub">升学期工作台</span></span></div>
   <nav class="sidenav">
     <a href="#/" id="nav-today" data-nav="#/" title="今天要做什么：课程、待办、需要处理的事">
       <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 7 8 2.6 13.4 7v5.9a.5.5 0 0 1-.5.5H3.1a.5.5 0 0 1-.5-.5V7Z"/><path d="M6.4 13.4V9.6h3.2v3.8"/></svg>今天<b class="navdot" id="navRemindDot" hidden>0</b></a>
@@ -61,6 +61,21 @@
   </div>
 </aside>
 <div class="appmain">
+<header class="topbar" id="topbar">
+  <div class="tb-brand">
+    <span class="tb-mark">星</span>
+    <span class="tb-datewrap"><b class="tb-date" id="tbDate">—</b><i class="tb-wk" id="tbWk"></i></span>
+  </div>
+  <button class="tb-search" data-skopen="1" title="搜功能、学生（Ctrl K）">
+    <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>
+    <span class="tb-ph">搜索功能、学生…</span>
+    <kbd class="sidekbd">Ctrl K</kbd>
+  </button>
+  <div class="tb-user">
+    <span class="tb-name" id="tbName"></span>
+    <span class="tb-ava" id="tbAva">·</span>
+  </div>
+</header>
 <div id="subnav"></div>
 <main class="wrap" id="view"></main>
 </div><!-- /appmain -->

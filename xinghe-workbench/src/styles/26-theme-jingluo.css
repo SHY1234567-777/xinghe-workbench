@@ -1,0 +1,172 @@
+/* ============================================================
+ * 主题四 · 鲸落于海 × 清爽工作板（2026-12-06）
+ *
+ * 高密度 · 表格感 · 干练。挂在 body[data-theme="jingluo"]。
+ * ============================================================ */
+
+body[data-theme="jingluo"]{
+  /* 品牌：鲸蓝 */
+  --brand:#44649F;
+  --brand-light:#8FB0D8;
+  --brand-deep:#34508A;
+  --brand-rgb:68,100,159;
+  --accent-rgb:68,100,159;
+  --pink-rgb:143,176,216;
+  --ok-rgb:94,143,110;
+  --brand-soft:rgba(68,100,159,.10);
+  --brand-line:rgba(68,100,159,.26);
+  --brand-grad:#44649F;
+
+  /* 页面底色：雾蓝 */
+  --bg-a:#EAF1F5;
+  --bg-b:#EFF4F8;
+  --bg-c:#FAFCFE;
+  --bg:#EFF4F8;
+
+  --glass:#FAFCFE; --glass-hi:#FAFCFE; --glass-soft:#FAFCFE;
+  --glass-line:rgba(44,64,100,.10); --glass-inset:none;
+
+  --card:#FAFCFE;
+  --side-bg:#EEF4F9;
+  --line:rgba(44,64,100,.18);
+  --line-soft:rgba(44,64,100,.09);
+
+  /* 墨色：深海 */
+  --ink:#293A56; --ink-2:#566A87; --ink-3:#8B9AB0; --ink-4:#B6C2D2;
+
+  --info:#44649F; --info-soft:rgba(68,100,159,.10);
+  --accent:#44649F; --accent-soft:rgba(68,100,159,.10);
+
+  --ok:#5E8F6E;      --ok-deep:#48725A;
+  --ok-soft:rgba(94,143,110,.12);   --ok-line:rgba(94,143,110,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#B06060;  --danger-deep:#8C4A4A;
+  --danger-soft:rgba(176,96,96,.12); --danger-line:rgba(176,96,96,.26);
+  --purple:#7A8FB8;  --purple-soft:rgba(122,143,184,.12);
+
+  /* 圆角与阴影：小圆角、平板 */
+  --radius:8px; --radius-sm:7px; --radius-btn:8px; --radius-pill:999px;
+  --shadow:none; --shadow-sm:none;
+  --shadow-md:0 6px 22px rgba(45,70,115,.14); --shadow-hover:none;
+}
+
+html:has(body[data-theme="jingluo"]){background:#EFF4F8}
+body[data-theme="jingluo"]{
+  /* 28px 淡横网格辅助扫读 */
+  background:
+    linear-gradient(0deg,rgba(215,232,244,.22) 1px,transparent 1px) 0 0/100% 28px fixed,
+    linear-gradient(180deg,#DFE9F2 0%,#EAF1F6 340px,#EFF4F8 640px) fixed !important;
+  color:var(--ink);
+}
+/* 无纸纹 */
+body[data-theme="jingluo"]::after{display:none !important}
+
+/* 字体：全黑体 */
+body[data-theme="jingluo"] h1,
+body[data-theme="jingluo"] h2,
+body[data-theme="jingluo"] h3,
+body[data-theme="jingluo"] .pagehead h1,
+body[data-theme="jingluo"] .phead h1,
+body[data-theme="jingluo"] .sec-head h2,
+body[data-theme="jingluo"] .schtop-l h1,
+body[data-theme="jingluo"] .lcard h3,
+body[data-theme="jingluo"] .rcard h3{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  letter-spacing:0;
+}
+body[data-theme="jingluo"] .sec-head h2::before{content:none !important}
+
+/* 卡片：近白 + 发丝线 + 零投影 */
+body[data-theme="jingluo"] .card,
+body[data-theme="jingluo"] .lcard, body[data-theme="jingluo"] .rcard,
+body[data-theme="jingluo"] .panel, body[data-theme="jingluo"] .wkview,
+body[data-theme="jingluo"] .herocard, body[data-theme="jingluo"] .hwcard,
+body[data-theme="jingluo"] .pgroup, body[data-theme="jingluo"] .slist,
+body[data-theme="jingluo"] .clist, body[data-theme="jingluo"] .roster,
+body[data-theme="jingluo"] .kpis, body[data-theme="jingluo"] .trend,
+body[data-theme="jingluo"] .log, body[data-theme="jingluo"] .schside,
+body[data-theme="jingluo"] .pm-stats, body[data-theme="jingluo"] .imp-sum,
+body[data-theme="jingluo"] .recform, body[data-theme="jingluo"] .ns-preview,
+body[data-theme="jingluo"] .formbox, body[data-theme="jingluo"] .login-card{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:8px !important;
+  box-shadow:none !important;
+}
+body[data-theme="jingluo"] .schday,
+body[data-theme="jingluo"] .td-matrix, body[data-theme="jingluo"] .td-item,
+body[data-theme="jingluo"] .sd-task, body[data-theme="jingluo"] .sch-tip,
+body[data-theme="jingluo"] .sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:7px !important;
+  box-shadow:none !important;
+}
+body[data-theme="jingluo"] .pmodal, body[data-theme="jingluo"] .impmodal,
+body[data-theme="jingluo"] .formbox, body[data-theme="jingluo"] .pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:8px !important;
+}
+
+/* 侧栏：窄面 + 实色蓝胶囊选中（白字反色） */
+body[data-theme="jingluo"] .sidebar{
+  background:linear-gradient(180deg,#EEF4F9 0%,#FAFCFE 50%) !important;
+}
+body[data-theme="jingluo"] .sidenav a{border-radius:8px !important;font-size:14.5px}
+body[data-theme="jingluo"] .sidenav a.on{
+  background:var(--brand) !important;
+  color:#fff !important;font-weight:600;
+  box-shadow:0 5px 13px -5px rgba(68,100,159,.55) !important;
+}
+body[data-theme="jingluo"] .sidenav a.on::before{display:none !important}
+body[data-theme="jingluo"] .brand .dot{border-radius:50% !important}
+body[data-theme="jingluo"] .sidebtn{border-radius:8px !important}
+
+/* 按钮：小圆角实底 */
+body[data-theme="jingluo"] .btn-main, body[data-theme="jingluo"] .btn-primary,
+body[data-theme="jingluo"] .btn-save, body[data-theme="jingluo"] .lgbtn,
+body[data-theme="jingluo"] .primary,
+body[data-theme="jingluo"] .btn-ghost, body[data-theme="jingluo"] .btn-edit,
+body[data-theme="jingluo"] .wkbtn, body[data-theme="jingluo"] .daybtn,
+body[data-theme="jingluo"] .modebtn, body[data-theme="jingluo"] .sbtn,
+body[data-theme="jingluo"] .sl-btn, body[data-theme="jingluo"] .small-btn,
+body[data-theme="jingluo"] .lbtn{
+  border-radius:8px !important;
+}
+body[data-theme="jingluo"] .btn-main, body[data-theme="jingluo"] .btn-primary,
+body[data-theme="jingluo"] .btn-save, body[data-theme="jingluo"] .lgbtn,
+body[data-theme="jingluo"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+}
+body[data-theme="jingluo"] .btn-ghost, body[data-theme="jingluo"] .btn-edit,
+body[data-theme="jingluo"] .wkbtn, body[data-theme="jingluo"] .daybtn,
+body[data-theme="jingluo"] .modebtn{
+  background:transparent !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+
+/* 输入框：小圆角 */
+body[data-theme="jingluo"] input[type="text"], body[data-theme="jingluo"] input[type="password"],
+body[data-theme="jingluo"] input[type="number"], body[data-theme="jingluo"] input[type="date"],
+body[data-theme="jingluo"] input[type="time"], body[data-theme="jingluo"] input[type="search"],
+body[data-theme="jingluo"] select, body[data-theme="jingluo"] textarea{
+  background:#FDFEFF !important;border-radius:8px !important;
+  border-color:var(--line-soft) !important;
+}
+body[data-theme="jingluo"] input:focus, body[data-theme="jingluo"] select:focus,
+body[data-theme="jingluo"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="jingluo"] .roster .grp-row td{background:#E8EFF7 !important}
+body[data-theme="jingluo"] .td-matrix .td-name{background:var(--card) !important}
+body[data-theme="jingluo"] .td-matrix thead .td-name{background:#E2EBF6 !important}
+body[data-theme="jingluo"] .rp-bind.on{border-color:rgba(68,100,159,.32)}
+body[data-theme="jingluo"] .ai-fab{box-shadow:0 12px 24px -8px rgba(68,100,159,.55) !important}
+body[data-theme="jingluo"] ::-webkit-scrollbar-thumb{background:rgba(44,64,100,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="jingluo"] ::selection{background:rgba(68,100,159,.25)}
