@@ -66,6 +66,9 @@
   .ai-inputbar textarea{flex:1;resize:none;height:64px;border:1px solid var(--line);border-radius:10px;
     padding:9px 11px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink);outline:none}
   .ai-inputbar textarea:focus{border-color:var(--warn-line)}
+  /* 拖拽文件到输入框时的高亮提示 */
+  .ai-inputbar.ai-dragging{outline:2px dashed var(--accent);outline-offset:-6px;background:rgba(240,247,255,.85)}
+  .ai-inputbar.ai-dragging textarea{border-color:var(--accent);background:#F4F9FF}
   .ai-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
   .ai-chip{border:1px solid var(--line);background:rgba(255,255,255,.8);border-radius:999px;
     padding:5px 12px;font-size:14.5px;cursor:pointer;color:var(--ink-2);font:inherit;font-size:14.5px}

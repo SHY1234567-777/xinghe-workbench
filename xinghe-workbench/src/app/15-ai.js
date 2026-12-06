@@ -199,7 +199,7 @@
       var mime = m ? m[1] : 'image/png';
       var b64 = dataUrl.replace(/^data:image\/[a-z+]+;base64,/, '');
       var base = AI_CHAT_ENDPOINT;
-      var url = base.replace(/\/ai$/, '') + '/ai/vision' + (shareCode() ? ('?' + (base.indexOf('?') >= 0 ? '&' : '') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+      var url = base + '/vision' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
       var res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
@@ -240,6 +240,150 @@
       r.onload = function () { resolve(String(r.result || '')); };
       r.onerror = function () { reject(new Error('文件读取失败')); };
       r.readAsDataURL(file);
+    });
+  }
+
+  /* ===== 发文件：解析文件（Excel/Word/CSV/TXT/MD） =====
+   * 文件转 base64 → 后端 /ai/file 解析成文字 → 文字交给 DeepSeek 走现有流程。 */
+  var AI_FILE_INPUT = null;
+
+  function aiFileClick() {
+    var st = aiState();
+    if (st.busy) return;
+    if (!AI_FILE_INPUT) {
+      AI_FILE_INPUT = document.createElement('input');
+      AI_FILE_INPUT.type = 'file';
+      AI_FILE_INPUT.accept = '.xlsx,.xls,.csv,.txt,.md,.markdown,.docx';
+      AI_FILE_INPUT.style.display = 'none';
+      document.body.appendChild(AI_FILE_INPUT);
+      AI_FILE_INPUT.addEventListener('change', aiFileSelected);
+    }
+    AI_FILE_INPUT.value = '';
+    AI_FILE_INPUT.click();
+  }
+
+  async function aiFileSelected(e) {
+    var f = e.target && e.target.files && e.target.files[0];
+    if (!f) return;
+    var st = aiState();
+    if (st.busy) return;
+    if (f.size > 20 * 1024 * 1024) { toast('文件太大，精简一下再发（20MB 以内）'); return; }
+    st.busy = true;
+    st.views.push({ role: 'user', text: '[文件] ' + (f.name || '未命名文件') });
+    aiStartProgress('正在读文件…');
+    await renderAi();
+    try {
+      var dataUrl = await readFileAsDataUrl(f);
+      var base = AI_CHAT_ENDPOINT;
+      var url = base + '/file' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+        body: JSON.stringify({ file: dataUrl, name: f.name })
+      });
+      var j = null;
+      try { j = await res.json(); } catch (err) { j = null; }
+      if (!j || !j.ok) {
+        st.views.push({ role: 'error', text: '读文件没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
+      } else {
+        var txt = String(j.text || '').trim();
+        if (!txt) {
+          st.views.push({ role: 'error', text: '文件里没读出文字。确认不是空的，或换一种格式（比如另存为 .xlsx 或 .csv）。' });
+        } else {
+          /* 读出的文字交给 DeepSeek：让它自己判断这是不是晨讲表/名单，
+           * 然后按姓名匹配学生、填对应字段。走现有 confirm 流程。 */
+          var instruct = '下面是从文件「' + (f.name || '') + '」里读出来的内容。' +
+            '请先判断它是什么（晨讲表/学生名单/其它），如果是晨讲表（有姓名、学校、专业、晨讲/讲师列），' +
+            '就用 searchStudents / listClasses 对应学生，然后调用 fillStudentInfo 把「晨讲」字段（chenjiang）填进对应学生档案；' +
+            '对不上的学生列出来告诉我，不要硬填。如果不是晨讲表，就按内容回答或做对应的操作。\n\n【文件内容】\n' + txt;
+          st.msgs.push({ role: 'user', content: instruct });
+          st.views.push({ role: 'note', text: '已读出 ' + txt.length + ' 字' + (j.truncated ? '（内容太长已截断前 2 万字）' : '') + '，正在处理…' });
+        }
+      }
+    } catch (err) {
+      st.views.push({ role: 'error', text: '读文件失败：' + String(err && err.message || err) });
+    }
+    aiStopProgress();
+    st.busy = false;
+    await renderAi();
+    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
+      await aiRunLoop();
+    }
+  }
+
+  /* ===== 拖拽文件/图片进入对话框 =====
+   * 微信窗口拖文件过来 → 松开即解析。判断是图片还是文档，分别复用上面的处理逻辑。 */
+
+  function aiHandleDroppedFiles(files) {
+    if (!files || !files.length) return;
+    var st = aiState();
+    if (st.busy) { toast('正在处理上一条，稍等'); return; }
+    var imgExt = /\.(png|jpe?g|gif|webp|bmp)$/i;
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (!f) continue;
+      var isImg = imgExt.test(f.name) || (f.type && f.type.indexOf('image/') === 0);
+      if (isImg) aiProcessImage(f);
+      else aiProcessFile(f);
+    }
+  }
+
+  /* 拖拽用：把 File 对象塞进已有的 file input 再触发 change，复用现有处理流程 */
+  function aiProcessImage(file) {
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    if (!AI_IMG_INPUT) {
+      AI_IMG_INPUT = document.createElement('input');
+      AI_IMG_INPUT.type = 'file';
+      AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.style.display = 'none';
+      document.body.appendChild(AI_IMG_INPUT);
+      AI_IMG_INPUT.addEventListener('change', aiImgSelected);
+    }
+    AI_IMG_INPUT.files = dt.files;
+    AI_IMG_INPUT.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function aiProcessFile(file) {
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    if (!AI_FILE_INPUT) {
+      AI_FILE_INPUT = document.createElement('input');
+      AI_FILE_INPUT.type = 'file';
+      AI_FILE_INPUT.accept = '.xlsx,.xls,.csv,.txt,.md,.markdown,.docx';
+      AI_FILE_INPUT.style.display = 'none';
+      document.body.appendChild(AI_FILE_INPUT);
+      AI_FILE_INPUT.addEventListener('change', aiFileSelected);
+    }
+    AI_FILE_INPUT.files = dt.files;
+    AI_FILE_INPUT.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function aiBindDragDrop() {
+    var wrap = document.querySelector('.ai-main');
+    if (!wrap || wrap.dataset.dragBound) return;
+    wrap.dataset.dragBound = '1';
+    var inputbar = wrap.querySelector('.ai-inputbar');
+
+    wrap.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (inputbar) inputbar.classList.add('ai-dragging');
+    });
+    wrap.addEventListener('dragleave', function (e) {
+      if (!wrap.contains(e.relatedTarget)) {
+        if (inputbar) inputbar.classList.remove('ai-dragging');
+      }
+    });
+    wrap.addEventListener('drop', function (e) {
+      e.preventDefault();
+      if (inputbar) inputbar.classList.remove('ai-dragging');
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) {
+        toast('没拿到文件。微信里请用「文件传输助手」或聊天窗口的「文件」图标拖出来，别拖消息气泡本身。');
+        return;
+      }
+      aiHandleDroppedFiles(files);
     });
   }
 
@@ -765,6 +909,7 @@
     h += '<div class="ai-inputbar"><textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）"></textarea>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
       '<button class="ai-mic" data-ai-img="1" title="发图片（晨讲表截图等，AI 读图识别）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
+      '<button class="ai-mic" data-ai-file="1" title="发文件（Excel/Word/CSV/TXT/MD，AI 读内容）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h6l4 4v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9 2.5v4h4"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
 
@@ -788,6 +933,7 @@
     view.innerHTML = h;
     var box = document.getElementById('aiChat');
     if (box) box.scrollTop = box.scrollHeight;
+    aiBindDragDrop();
   }
 
   function aiSetInput(text) {

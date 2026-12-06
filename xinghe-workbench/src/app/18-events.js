@@ -271,6 +271,7 @@
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
     if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
+    if (t.closest && t.closest('[data-ai-file]')) { aiFileClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');
     if (aiAskEl) { aiAsk(aiAskEl.getAttribute('data-ai-ask')); return; }

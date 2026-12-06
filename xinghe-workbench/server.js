@@ -19,6 +19,7 @@ const asr = require('./lib/asr');
 const cfg = require('./lib/config');
 const llm = require('./lib/llm');
 const ai = require('./lib/ai');
+const fileParse = require('./lib/file-parse');
 const pageSync = require('./lib/page-sync');
 const wechat = require('./lib/wechat');
 const remind = require('./lib/remind');
@@ -559,7 +560,7 @@ const server = http.createServer(async function (req, res) {
   }
 
   /* ---------- 语音转写 ---------- */
-  if (url !== '/asr' && url !== '/asr/status' && url !== '/analyze' && url !== '/export/feedback' && url !== '/ai' && url !== '/ai/vision' && url !== '/api/wechat' && url !== '/api/remind' && url !== '/api/clawbot' && url !== '/api/template/parse') {
+  if (url !== '/asr' && url !== '/asr/status' && url !== '/analyze' && url !== '/export/feedback' && url !== '/ai' && url !== '/ai/vision' && url !== '/ai/file' && url !== '/api/wechat' && url !== '/api/remind' && url !== '/api/clawbot' && url !== '/api/template/parse') {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('没有这个页面');
     return;
@@ -608,7 +609,12 @@ const server = http.createServer(async function (req, res) {
     return;
   }
 
-  const body = await readBody(req, cfg.maxAudioBytes + 2 * 1024 * 1024);
+  /* /ai/file 收的是 base64 文件，单独放大上限（20MB 原文件 ≈ 27MB base64）；
+   * 其它请求保持原上限（音频 + 2MB 余量）。 */
+  const bodyLimit = url === '/ai/file'
+    ? 30 * 1024 * 1024
+    : (cfg.maxAudioBytes + 2 * 1024 * 1024);
+  const body = await readBody(req, bodyLimit);
   if (!body.ok) {
     sendJSON(res, 413, { ok: false, code: body.code, message: body.message }, origin);
     return;
@@ -769,6 +775,32 @@ const server = http.createServer(async function (req, res) {
       return;
     }
     sendJSON(res, 200, { ok: true, text: r.text }, origin);
+    return;
+  }
+
+  /* 文件解析（Excel/Word/CSV/TXT/MD）：前端把文件转 base64 发来，这里解析成文字。
+   * 和 /ai/vision 一样，只负责「读出文字」，不碰业务数据；文字交回前端走现有 AI 流程。 */
+  if (url === '/ai/file') {
+    const b64 = String(payload.file || '').replace(/^data:[^;]+;base64,/, '');
+    const fname = String(payload.name || '');
+    if (!b64) {
+      sendJSON(res, 400, { ok: false, message: '没有文件内容' }, origin);
+      return;
+    }
+    if (b64.length > 27 * 1024 * 1024) {
+      sendJSON(res, 413, { ok: false, message: '文件太大（超过 20MB），精简一下再发' }, origin);
+      return;
+    }
+    const r = fileParse.parseFile(b64, fname);
+    if (!r.ok) {
+      sendJSON(res, 200, { ok: false, code: 'FileParse', message: r.message }, origin);
+      return;
+    }
+    /* 文字太长会撑爆后面的 AI 对话（上限 4 万字），这里截断并提示 */
+    let text = r.text;
+    let truncated = false;
+    if (text.length > 20000) { text = text.slice(0, 20000); truncated = true; }
+    sendJSON(res, 200, { ok: true, text: text, truncated: truncated }, origin);
     return;
   }
 
