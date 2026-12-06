@@ -89,3 +89,10 @@ deploy/.deploy-build/
 # ---------- 5. 发布/运行临时产物 ----------
 output/
 .deploy-tag.txt
+
+# ---------- 9. 设计稿与预览中间产物 ----------
+# design/ 是设计过程产生的截图与方案页（2026-12-06 时 19MB / 34 张 PNG），
+# 体积大、可再生，不进仓库；需要留档就留在本地盘上。
+design/
+xinghe-workbench/_backup-theme-*/
+xinghe-workbench/星禾工作台-新版预览*.html
