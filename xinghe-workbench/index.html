@@ -7,7 +7,7 @@
 <title>星禾·教师智能工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261206.1340">
+<meta name="app-build" content="20261206.2016">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -5521,6 +5521,32 @@ body.login-mode .ai-fab { display: none; }
 .td-lesson{display:inline-flex;align-items:center;gap:4px}
 .td-lesson input{width:52px;text-align:center;padding:3px 4px;font-size:13px}
 
+/* ---------- 上半区：老师考核（阶段级，一个班一份） ---------- */
+.td-proof-zone{margin-bottom:16px}
+.td-zone-h{font-size:14px;font-weight:500;margin-bottom:8px}
+.td-zone-h .td-zone-sub{font-size:12px;font-weight:400;color:var(--ink-3);margin-left:6px}
+.td-proof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.td-proof-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;
+  padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--card);cursor:pointer;font-family:inherit}
+.td-proof-card:hover{border-color:var(--brand-line)}
+.td-pc-name{font-size:13.5px;font-weight:500}
+.td-pc-lesson{font-size:12px;color:var(--ink-3);margin:2px 0 8px}
+.td-pc-body{display:flex;align-items:center;justify-content:center;height:64px;
+  border-radius:6px;background:var(--bg-c);margin-bottom:8px;overflow:hidden}
+.td-pc-thumb{width:100%;height:100%;object-fit:cover}
+.td-pc-empty{font-size:12px;color:var(--ink-3)}
+.td-proof-card.ok{border-color:#B7CEA6}
+.td-proof-card.missing{border-color:#DFC28A}
+
+/* ---------- 打勾选择控件 ---------- */
+.td-choice-field{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.td-choice-btn{padding:8px 22px;font-size:15px;border-radius:var(--radius-btn);
+  border:1px solid var(--line);background:var(--card);cursor:pointer;font-family:inherit}
+.td-choice-btn:hover{border-color:var(--brand-line)}
+.td-choice-btn.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.td-choice{font-size:13px;font-weight:500}
+
 /* ---------- 矩阵 ---------- */
 /* 容器跟着表格宽：列少时不要被拉到满屏，留一大块空白格子很难看；
  * 列多时撑满 100% 并横向滚动。 */
@@ -5576,6 +5602,8 @@ body.login-mode .ai-fab { display: none; }
 .td-cell.is-dup{box-shadow:inset 0 0 0 1.5px #C98A76}
 /* 只有文字的格子：最多三行，超出省略 */
 .td-cell.has-text{padding:7px 5px}
+/* 打勾选择的格子：居中显示选择结果 */
+.td-cell.has-choice{padding:7px 5px}
 .td-text{font-size:12.5px;line-height:1.4;text-align:center;white-space:normal;max-width:108px;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 /* 语义色改成实色底 + 加深文字，比原来的半透明清楚一档 */
@@ -5699,13 +5727,930 @@ body.login-mode .ai-fab { display: none; }
 .td-cr-go{color:var(--ink-4);font-size:16px;flex:none}
 .mx-card-f{padding:8px 14px;font-size:12px;color:var(--ink-3);background:var(--bg-c)}
 
+/* ============================================================
+ * 主题一 · 竹露青提 × 宣纸案头（2026-12-06）
+ *
+ * 概念图定稿（design/星禾工作台_网页端UI四方案_莫兰迪_20261206.html）：
+ * 书卷气 · 发丝线 · 零投影 · 直角克制 · 衬线标题。
+ *
+ * 原则（与前几层一致）：
+ *   1. 只覆盖视觉：颜色、圆角、阴影、标题字体；不改布局骨架、
+ *      不改任何 class 结构和 JS。排课周视图 / 三栏布局在
+ *      03-theme-warm.css，本文件绝不碰它的 display/grid/position。
+ *   2. 变量优先：全站组件已由 06-skin.css 的变量驱动，这里先
+ *      整体换变量，再对写死的字面值做点补覆盖。
+ *   3. 本文件按文件名排序最后加载，覆盖前面所有层。
+ * ============================================================ */
+
+/* ---------- 1. 色板：宣纸米绿 × 苔绿 ---------- */
+:root{
+  /* 品牌：苔绿（比鼠尾草更清一点） */
+  --brand:#66944F;
+  --brand-light:#A5C496;
+  --brand-deep:#48723A;
+  --brand-rgb:102,148,79;
+  --accent-rgb:102,148,79;
+  --pink-rgb:165,196,150;
+  --ok-rgb:94,143,80;
+  --brand-soft:rgba(102,148,79,.10);
+  --brand-line:rgba(102,148,79,.24);
+  --brand-grad:#66944F;
+
+  /* 页面底色：宣纸上绿下米（比卡片略深，让纸面卡片"浮"在纸上） */
+  --bg-a:#EEF3E6;
+  --bg-b:#F4F8EA;
+  --bg-c:#FDFEF9;
+  --bg:#F4F8EA;
+
+  /* 实底纸面 */
+  --glass:#FDFEF9;
+  --glass-hi:#FDFEF9;
+  --glass-soft:#FDFEF9;
+  --glass-line:rgba(62,80,55,.10);
+  --glass-inset:none;
+
+  --card:#FDFEF9;
+  --side-bg:#F6F9EF;
+  --line:rgba(62,80,55,.18);
+  --line-soft:rgba(62,80,55,.09);
+
+  /* 墨色：墨绿 */
+  --ink:#2C3A28;
+  --ink-2:#5A6952;
+  --ink-3:#8F9C85;
+  --ink-4:#B9C4AE;
+
+  --info:#66944F;
+  --info-soft:rgba(102,148,79,.10);
+  --accent:#66944F;
+  --accent-soft:rgba(102,148,79,.10);
+
+  /* 语义色：压灰压暗，只保辨识度 */
+  --ok:#5E8F50;      --ok-deep:#48723A;
+  --ok-soft:rgba(94,143,80,.12);   --ok-line:rgba(94,143,80,.28);
+  --warn:#A97F3C;    --warn-deep:#7C6128;
+  --warn-soft:rgba(169,127,60,.12); --warn-line:rgba(169,127,60,.28);
+  --danger:#B56A5C;  --danger-deep:#8C5344;
+  --danger-soft:rgba(181,106,92,.11); --danger-line:rgba(181,106,92,.26);
+  --purple:#8A9478;  --purple-soft:rgba(165,196,150,.12);
+
+  /* 圆角与阴影：直角克制、零投影（发丝线承担分区） */
+  --radius:5px;
+  --radius-sm:4px;
+  --radius-btn:4px;
+  --radius-pill:999px;
+
+  --shadow:none;
+  --shadow-sm:none;
+  --shadow-md:0 6px 24px rgba(44,56,38,.10);   /* 仅弹层用 */
+  --shadow-hover:none;
+
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+
+/* ---------- 2. 页面底色：宣纸 ---------- */
+html{background:#F4F8EA}
+body{
+  background:linear-gradient(180deg,#E2EBD3 0%,#F0F5E5 340px,#F4F8EA 640px) fixed !important;
+  color:var(--ink);
+}
+/* 极淡纸纹颗粒：固定层、pointer-events:none、不参与交互，物理上不可能挡操作 */
+body::after{
+  content:"";position:fixed;inset:0;z-index:9999;pointer-events:none;
+  opacity:.05;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ---------- 3. 标题字体：衬线（书卷气）+ 放大一档 ----------
+ * 发布站禁外链资源，用系统衬线栈：Win=宋体 / 中标宋，Mac=宋体-简 */
+h1,h2,h3,
+.pagehead h1,.phead h1,.sec-head h2,.schtop-l h1,.lcard h3,.rcard h3{
+  font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif;
+}
+h1,h2,h3{letter-spacing:.04em}
+.pagehead h1{font-size:30px !important}
+.phead h1{font-size:27px !important}
+.sec-head h2{font-size:19px !important}
+.pagehead{margin-bottom:24px !important}
+.wrap{padding:30px 36px 96px !important}
+
+/* ---------- 4. 卡片：外层去框"浮"在纸上，嵌套元素保留发丝线 ---------- */
+.card,.lcard,.rcard,.panel,.wkview,.herocard,.hwcard,.pgroup,.slist,.clist,
+.roster,.kpis,.trend,.log,.schside,.pm-stats,.imp-sum,.recform,
+.ns-preview,.formbox,.login-card{
+  background:var(--card) !important;
+  border:1px solid transparent !important;
+  border-radius:var(--radius) !important;
+  box-shadow:none !important;
+}
+/* 嵌套在卡片里的格子/行：保留发丝线，否则失去分隔 */
+.schday,.td-matrix,.td-item,.sd-task,.sch-tip,.sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:var(--radius) !important;
+  box-shadow:none !important;
+}
+/* 分区感交给区块标题的小方点与留白；卡片间距略拉开 */
+.sec-head{margin-bottom:16px}
+/* 旧层给卡片配的 hover 抬升一起抹平 */
+.card:hover,.lcard:hover,.rcard:hover,.schday:hover,.hwcard:hover,
+.pgroup:hover,.slist:hover,.clist:hover,.kpis:hover,.trend:hover,.log:hover{
+  box-shadow:none !important;transform:none !important;
+}
+
+/* 弹层是"浮"在纸面上的，保留极轻投影 + 加深边线保证分离度 */
+.pmodal,.impmodal,.formbox,.pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:var(--radius) !important;
+}
+
+/* ---------- 5. 侧栏：纸面 + 竖线选中（宣纸案头标志） ---------- */
+.sidebar{
+  background:linear-gradient(180deg,#F6F9EF 0%,#FDFEF9 46%) !important;
+  border-right:1px solid var(--line-soft);
+}
+.sidenav a{border-radius:4px !important}
+.sidenav a:hover{background:rgba(102,148,79,.06) !important;color:var(--ink)}
+.sidenav a.on{
+  background:transparent !important;
+  box-shadow:none !important;
+  color:var(--brand-deep) !important;
+}
+.sidenav a.on::before{
+  width:3px !important;background:var(--brand) !important;border-radius:0 !important;
+}
+.brand{color:var(--ink)}
+.brand .dot{background:var(--brand) !important;border-radius:2px !important}
+.sidebtn{border-radius:4px !important}
+.side-foot{border-color:var(--line-soft) !important}
+
+/* ---------- 6. 区块标题：小方点角标 ---------- */
+.sec-head h2::before{
+  content:"";display:inline-block;width:7px;height:7px;
+  background:var(--brand);margin-right:9px;
+  transform:rotate(45deg) translateY(-1px);
+}
+
+/* ---------- 7. 按钮：直角描边 / 直角实底 ---------- */
+.btn-main,.btn-primary,.btn-save,.lgbtn,.primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;border-radius:4px !important;
+}
+.btn-main:hover,.btn-primary:hover,.btn-save:hover,.lgbtn:hover,.primary:hover{
+  background:var(--brand-deep) !important;
+}
+.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn,.sbtn,.sl-btn,.small-btn,.lbtn{
+  border-radius:4px !important;
+}
+.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn{
+  background:transparent !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+.btn-ghost:hover,.btn-edit:hover,.wkbtn:hover,.daybtn:hover,.modebtn:hover{
+  background:rgba(102,148,79,.08) !important;
+  border-color:rgba(102,148,79,.4) !important;
+}
+/* .sbtn 仍按 06-skin 的约定保留各自阶段色（一咨红/二咨橙/三咨绿），只收直角 */
+
+/* ---------- 8. 输入框：纸面填充 ---------- */
+input[type="text"],input[type="password"],input[type="number"],
+input[type="date"],input[type="time"],input[type="search"],select,textarea{
+  background:#FBFDF6 !important;
+  border-color:var(--line-soft) !important;
+  border-radius:4px !important;
+  color:var(--ink);
+}
+input:focus,select:focus,textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+::placeholder{color:var(--ink-3)}
+
+/* ---------- 9. 表格：发丝线 ---------- */
+table{color:var(--ink)}
+th{color:var(--ink-3) !important;background:transparent !important;font-weight:600}
+td{border-color:var(--line-soft) !important}
+tr:hover td{background:rgba(102,148,79,.05)}
+.roster .grp-row td{background:#F2F6EB !important}
+
+/* ---------- 10. 徽标 / 标签：保持胶囊形、压灰 ---------- */
+.pill,.chip,.tag,.badge{
+  background:rgba(102,148,79,.10) !important;
+  color:var(--brand-deep) !important;
+}
+
+/* ---------- 11. 弹层遮罩 / 提示 ---------- */
+.pmask{background:rgba(44,58,40,.38) !important;backdrop-filter:blur(3px)}
+.toast{background:var(--ink) !important;color:#F4F8EC !important;border:none !important}
+
+/* ---------- 12. 备份提醒条 ---------- */
+.bkbar{background:var(--warn-soft) !important;border-color:var(--warn-line) !important}
+.bkbar .bk-ic{background:var(--warn) !important;box-shadow:none !important}
+.bkbar .bk-txt span{color:var(--warn-deep) !important}
+
+/* ---------- 13. 链接 / 强调 / 滚动条 / 选区 ---------- */
+a:hover{color:var(--brand-deep)}
+b,strong{color:var(--ink);font-weight:600}
+.hero-num{color:var(--brand-deep)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:rgba(62,80,55,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:rgba(62,80,55,.4);border:2px solid transparent;background-clip:content-box}
+::selection{background:rgba(102,148,79,.25)}
+
+/* ---------- 14. 前层写死色值的补覆盖 ---------- */
+.rp-bind.on{border-color:rgba(102,148,79,.32)}
+.td-matrix .td-name{background:var(--card) !important}
+.td-matrix thead .td-name{background:#F3F7EC !important}
+
+/* ---------- 15. 保险层：去玻璃残留（与 06-skin 同名单） ---------- */
+.sidebar,.sidebtn,.fatal,.login-card,.pm-stats,.imp-sum,.imp-taskrow,
+.recform,.ns-preview,.bkbar,.btn-ghost,.btn-edit,.wkbtn,.daybtn,.modebtn,
+.editbar,.toast,.pm-do,.uhint,.hwcell,.pmodal,.impmodal,.formbox,
+.lcard,.rcard,.wkview{
+  backdrop-filter:none !important;
+  -webkit-backdrop-filter:none !important;
+}
+
+/* ============================================================
+ * 主题二 · 春莓序曲 × 奶油软糖（2026-12-06）
+ *
+ * 圆润 · 柔影 · 胶囊 · 亲和。全部规则挂在 body[data-theme="chunmei"]，
+ * 覆盖 23-theme-zhuliu.css 的无作用域规则（该文件是默认皮肤，
+ * 未选主题时整站呈竹露青提；选了春莓后由本文件接管）。
+ * 只覆盖视觉，不改布局骨架与功能逻辑。
+ * ============================================================ */
+
+body[data-theme="chunmei"]{
+  /* 品牌：莓粉 */
+  --brand:#CD6F6F;
+  --brand-light:#EEB1AB;
+  --brand-deep:#B25A5A;
+  --brand-rgb:205,111,111;
+  --accent-rgb:205,111,111;
+  --pink-rgb:238,177,171;
+  --ok-rgb:122,154,92;
+  --brand-soft:rgba(205,111,111,.10);
+  --brand-line:rgba(205,111,111,.24);
+  --brand-grad:#CD6F6F;
+
+  /* 页面底色：奶粉 */
+  --bg-a:#F9EDEB;
+  --bg-b:#FBF2EF;
+  --bg-c:#FFFDFB;
+  --bg:#FBF2EF;
+
+  --glass:#FFFDFB; --glass-hi:#FFFDFB; --glass-soft:#FFFDFB;
+  --glass-line:rgba(96,58,58,.10); --glass-inset:none;
+
+  --card:#FFFDFB;
+  --side-bg:#FDF3F1;
+  --line:rgba(96,58,58,.17);
+  --line-soft:rgba(96,58,58,.09);
+
+  /* 墨色：可可 */
+  --ink:#4C3232; --ink-2:#7D5C5C; --ink-3:#AB9292; --ink-4:#CDB7B7;
+
+  --info:#CD6F6F; --info-soft:rgba(205,111,111,.10);
+  --accent:#CD6F6F; --accent-soft:rgba(205,111,111,.10);
+
+  --ok:#7A9A5C;      --ok-deep:#5F7C46;
+  --ok-soft:rgba(122,154,92,.12);   --ok-line:rgba(122,154,92,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#BD5F5F;  --danger-deep:#964848;
+  --danger-soft:rgba(189,95,95,.12); --danger-line:rgba(189,95,95,.26);
+  --purple:#B08A9E;  --purple-soft:rgba(176,138,158,.12);
+
+  /* 圆角与阴影：大圆角 + 柔影 */
+  --radius:16px; --radius-sm:12px; --radius-btn:99px; --radius-pill:999px;
+  --shadow:0 3px 14px rgba(150,80,80,.10);
+  --shadow-sm:0 2px 10px rgba(150,80,80,.08);
+  --shadow-md:0 8px 28px rgba(150,80,80,.14);
+  --shadow-hover:0 6px 18px rgba(150,80,80,.12);
+}
+
+/* 页面底色：奶粉（html 兜底用 :has 覆盖，老浏览器退化到 body 层） */
+html:has(body[data-theme="chunmei"]){background:#FBF2EF}
+body[data-theme="chunmei"]{
+  background:linear-gradient(180deg,#F7DCD9 0%,#FCEEE9 340px,#FBF2EF 640px) fixed !important;
+  color:var(--ink);
+}
+/* 春莓不要纸纹 */
+body[data-theme="chunmei"]::after{display:none !important}
+
+/* 字体：全黑体（覆盖宣纸案头的衬线） */
+body[data-theme="chunmei"] h1,
+body[data-theme="chunmei"] h2,
+body[data-theme="chunmei"] h3,
+body[data-theme="chunmei"] .pagehead h1,
+body[data-theme="chunmei"] .phead h1,
+body[data-theme="chunmei"] .sec-head h2,
+body[data-theme="chunmei"] .schtop-l h1,
+body[data-theme="chunmei"] .lcard h3,
+body[data-theme="chunmei"] .rcard h3{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  letter-spacing:-.01em;
+}
+/* 宣纸案头的区块小方点在春莓不用 */
+body[data-theme="chunmei"] .sec-head h2::before{content:none !important}
+
+/* 卡片：奶白 + 细边 + 柔影 */
+body[data-theme="chunmei"] .card,
+body[data-theme="chunmei"] .lcard, body[data-theme="chunmei"] .rcard,
+body[data-theme="chunmei"] .panel, body[data-theme="chunmei"] .wkview,
+body[data-theme="chunmei"] .herocard, body[data-theme="chunmei"] .hwcard,
+body[data-theme="chunmei"] .pgroup, body[data-theme="chunmei"] .slist,
+body[data-theme="chunmei"] .clist, body[data-theme="chunmei"] .roster,
+body[data-theme="chunmei"] .kpis, body[data-theme="chunmei"] .trend,
+body[data-theme="chunmei"] .log, body[data-theme="chunmei"] .schside,
+body[data-theme="chunmei"] .pm-stats, body[data-theme="chunmei"] .imp-sum,
+body[data-theme="chunmei"] .recform, body[data-theme="chunmei"] .ns-preview,
+body[data-theme="chunmei"] .formbox, body[data-theme="chunmei"] .login-card{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:16px !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+body[data-theme="chunmei"] .schday,
+body[data-theme="chunmei"] .td-matrix, body[data-theme="chunmei"] .td-item,
+body[data-theme="chunmei"] .sd-task, body[data-theme="chunmei"] .sch-tip,
+body[data-theme="chunmei"] .sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:12px !important;
+  box-shadow:var(--shadow-sm) !important;
+}
+body[data-theme="chunmei"] .pmodal, body[data-theme="chunmei"] .impmodal,
+body[data-theme="chunmei"] .formbox, body[data-theme="chunmei"] .pm-do{
+  border:1px solid var(--line-soft) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:16px !important;
+}
+
+/* 侧栏：奶粉面 + 胶囊选中（无竖线） */
+body[data-theme="chunmei"] .sidebar{
+  background:linear-gradient(180deg,#FDF3F1 0%,#FFFDFB 46%) !important;
+}
+body[data-theme="chunmei"] .sidenav a{border-radius:99px !important}
+body[data-theme="chunmei"] .sidenav a.on{
+  background:var(--brand-soft) !important;
+  box-shadow:0 4px 14px -5px rgba(205,111,111,.45) !important;
+  color:var(--brand-deep) !important;
+}
+body[data-theme="chunmei"] .sidenav a.on::before{display:none !important}
+body[data-theme="chunmei"] .sidenav a .ic{opacity:1}
+body[data-theme="chunmei"] .brand .dot{border-radius:50% !important}
+body[data-theme="chunmei"] .sidebtn{border-radius:99px !important}
+
+/* 按钮：全胶囊 */
+body[data-theme="chunmei"] .btn-main, body[data-theme="chunmei"] .btn-primary,
+body[data-theme="chunmei"] .btn-save, body[data-theme="chunmei"] .lgbtn,
+body[data-theme="chunmei"] .primary,
+body[data-theme="chunmei"] .btn-ghost, body[data-theme="chunmei"] .btn-edit,
+body[data-theme="chunmei"] .wkbtn, body[data-theme="chunmei"] .daybtn,
+body[data-theme="chunmei"] .modebtn, body[data-theme="chunmei"] .sbtn,
+body[data-theme="chunmei"] .sl-btn, body[data-theme="chunmei"] .small-btn,
+body[data-theme="chunmei"] .lbtn{
+  border-radius:99px !important;
+}
+body[data-theme="chunmei"] .btn-main, body[data-theme="chunmei"] .btn-primary,
+body[data-theme="chunmei"] .btn-save, body[data-theme="chunmei"] .lgbtn,
+body[data-theme="chunmei"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+  box-shadow:0 5px 14px -4px rgba(205,111,111,.5) !important;
+}
+body[data-theme="chunmei"] .btn-main:hover, body[data-theme="chunmei"] .btn-primary:hover,
+body[data-theme="chunmei"] .btn-save:hover, body[data-theme="chunmei"] .lgbtn:hover,
+body[data-theme="chunmei"] .primary:hover{background:var(--brand-deep) !important}
+
+/* 输入框：软圆角 + 内凹感 */
+body[data-theme="chunmei"] input[type="text"], body[data-theme="chunmei"] input[type="password"],
+body[data-theme="chunmei"] input[type="number"], body[data-theme="chunmei"] input[type="date"],
+body[data-theme="chunmei"] input[type="time"], body[data-theme="chunmei"] input[type="search"],
+body[data-theme="chunmei"] select, body[data-theme="chunmei"] textarea{
+  background:#FFFBFA !important;border-radius:10px !important;
+  border-color:var(--line-soft) !important;
+  box-shadow:inset 0 2px 6px rgba(96,58,58,.05) !important;
+}
+body[data-theme="chunmei"] input:focus, body[data-theme="chunmei"] select:focus,
+body[data-theme="chunmei"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="chunmei"] .roster .grp-row td{background:#FBEAE8 !important}
+body[data-theme="chunmei"] .td-matrix .td-name{background:var(--card) !important}
+body[data-theme="chunmei"] .td-matrix thead .td-name{background:#FBEAE8 !important}
+body[data-theme="chunmei"] .rp-bind.on{border-color:rgba(205,111,111,.32)}
+body[data-theme="chunmei"] .ai-fab{box-shadow:0 14px 28px -8px rgba(205,111,111,.6) !important}
+body[data-theme="chunmei"] ::-webkit-scrollbar-thumb{background:rgba(96,58,58,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="chunmei"] ::selection{background:rgba(205,111,111,.25)}
+
+/* ============================================================
+ * 主题三 · 紫薯奶方 × 雾紫书房（2026-12-06）
+ *
+ * 半透明面板 · 细宋体标题 · 安静优雅。
+ * 挂在 body[data-theme="zishu"]，覆盖 23-theme-zhuliu.css 默认皮肤。
+ * ============================================================ */
+
+body[data-theme="zishu"]{
+  /* 品牌：薯紫 */
+  --brand:#8671AC;
+  --brand-light:#B5A4CB;
+  --brand-deep:#6D5A94;
+  --brand-rgb:134,113,172;
+  --accent-rgb:134,113,172;
+  --pink-rgb:181,164,203;
+  --ok-rgb:109,154,95;
+  --brand-soft:rgba(134,113,172,.10);
+  --brand-line:rgba(134,113,172,.24);
+  --brand-grad:#8671AC;
+
+  /* 页面底色：雾紫 */
+  --bg-a:#F1EEF6;
+  --bg-b:#F5F2F9;
+  --bg-c:#FEFCFE;
+  --bg:#F5F2F9;
+
+  --glass:#FEFCFE; --glass-hi:#FEFCFE; --glass-soft:#FEFCFE;
+  --glass-line:rgba(72,62,105,.10); --glass-inset:none;
+
+  --card:#FEFCFE;
+  --side-bg:#F1EEF6;
+  --line:rgba(72,62,105,.17);
+  --line-soft:rgba(72,62,105,.09);
+
+  /* 墨色：黛紫 */
+  --ink:#3D3552; --ink-2:#6B6284; --ink-3:#9C93B0; --ink-4:#C2BAD0;
+
+  --info:#8671AC; --info-soft:rgba(134,113,172,.10);
+  --accent:#8671AC; --accent-soft:rgba(134,113,172,.10);
+
+  --ok:#6D9A5F;      --ok-deep:#557C48;
+  --ok-soft:rgba(109,154,95,.12);   --ok-line:rgba(109,154,95,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#B56B83;  --danger-deep:#8C5266;
+  --danger-soft:rgba(181,107,131,.11); --danger-line:rgba(181,107,131,.26);
+  --purple:#8671AC;  --purple-soft:rgba(134,113,172,.12);
+
+  /* 圆角与阴影：中圆角、面板感 */
+  --radius:12px; --radius-sm:9px; --radius-btn:99px; --radius-pill:999px;
+  --shadow:none; --shadow-sm:none;
+  --shadow-md:0 8px 28px rgba(80,65,115,.14); --shadow-hover:none;
+}
+
+html:has(body[data-theme="zishu"]){background:#F5F2F9}
+body[data-theme="zishu"]{
+  background:
+    radial-gradient(520px 260px at 100% 0%, rgba(220,211,232,.45) 0%, transparent 62%),
+    radial-gradient(480px 240px at 0% 100%, rgba(236,229,244,.55) 0%, transparent 58%),
+    linear-gradient(180deg,#EAE5F1 0%,#F3F0F7 340px,#F5F2F9 640px) fixed !important;
+  color:var(--ink);
+}
+/* 保留极淡纸纹 */
+body[data-theme="zishu"]::after{opacity:.035 !important}
+
+/* 标题：细宋体宽字距（衬线由 23 层提供，这里调字重与字距） */
+body[data-theme="zishu"] .pagehead h1,
+body[data-theme="zishu"] .phead h1{font-weight:700 !important;letter-spacing:.12em !important}
+body[data-theme="zishu"] .sec-head h2{font-weight:700 !important;letter-spacing:.08em !important}
+body[data-theme="zishu"] .sec-head h2::before{
+  border-radius:2px;transform:none;margin-right:9px;
+  background:var(--brand) !important;
+}
+
+/* 卡片：半透明纸面 + 发丝线（微磨砂） */
+body[data-theme="zishu"] .card,
+body[data-theme="zishu"] .lcard, body[data-theme="zishu"] .rcard,
+body[data-theme="zishu"] .panel, body[data-theme="zishu"] .wkview,
+body[data-theme="zishu"] .herocard, body[data-theme="zishu"] .hwcard,
+body[data-theme="zishu"] .pgroup, body[data-theme="zishu"] .slist,
+body[data-theme="zishu"] .clist, body[data-theme="zishu"] .roster,
+body[data-theme="zishu"] .kpis, body[data-theme="zishu"] .trend,
+body[data-theme="zishu"] .log, body[data-theme="zishu"] .schside,
+body[data-theme="zishu"] .pm-stats, body[data-theme="zishu"] .imp-sum,
+body[data-theme="zishu"] .recform, body[data-theme="zishu"] .ns-preview,
+body[data-theme="zishu"] .formbox, body[data-theme="zishu"] .login-card{
+  background:rgba(254,252,254,.92) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:12px !important;
+  box-shadow:none !important;
+}
+body[data-theme="zishu"] .schday,
+body[data-theme="zishu"] .td-matrix, body[data-theme="zishu"] .td-item,
+body[data-theme="zishu"] .sd-task, body[data-theme="zishu"] .sch-tip,
+body[data-theme="zishu"] .sch-empty{
+  background:rgba(254,252,254,.95) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:10px !important;
+  box-shadow:none !important;
+}
+body[data-theme="zishu"] .pmodal, body[data-theme="zishu"] .impmodal,
+body[data-theme="zishu"] .formbox, body[data-theme="zishu"] .pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:12px !important;
+}
+
+/* 侧栏：淡紫渐变洗底 + 白色毛玻璃选中 + 紫竖线 */
+body[data-theme="zishu"] .sidebar{
+  background:linear-gradient(180deg,rgba(236,229,244,.55),rgba(254,252,254,0) 55%) !important;
+}
+body[data-theme="zishu"] .sidenav a{border-radius:9px !important}
+body[data-theme="zishu"] .sidenav a.on{
+  background:rgba(255,255,255,.78) !important;
+  box-shadow:inset 3px 0 0 var(--brand),0 6px 16px -8px rgba(109,90,148,.3) !important;
+  color:var(--brand-deep) !important;
+}
+body[data-theme="zishu"] .sidenav a.on::before{
+  width:3px !important;background:var(--brand) !important;border-radius:0 !important;
+}
+body[data-theme="zishu"] .brand .dot{border-radius:50% !important}
+body[data-theme="zishu"] .sidebtn{border-radius:99px !important}
+
+/* 按钮：胶囊描边式 */
+body[data-theme="zishu"] .btn-main, body[data-theme="zishu"] .btn-primary,
+body[data-theme="zishu"] .btn-save, body[data-theme="zishu"] .lgbtn,
+body[data-theme="zishu"] .primary,
+body[data-theme="zishu"] .btn-ghost, body[data-theme="zishu"] .btn-edit,
+body[data-theme="zishu"] .wkbtn, body[data-theme="zishu"] .daybtn,
+body[data-theme="zishu"] .modebtn, body[data-theme="zishu"] .sl-btn,
+body[data-theme="zishu"] .small-btn, body[data-theme="zishu"] .lbtn{
+  border-radius:99px !important;
+}
+body[data-theme="zishu"] .btn-main, body[data-theme="zishu"] .btn-primary,
+body[data-theme="zishu"] .btn-save, body[data-theme="zishu"] .lgbtn,
+body[data-theme="zishu"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+}
+body[data-theme="zishu"] .btn-ghost, body[data-theme="zishu"] .btn-edit,
+body[data-theme="zishu"] .wkbtn, body[data-theme="zishu"] .daybtn,
+body[data-theme="zishu"] .modebtn{
+  background:rgba(255,255,255,.7) !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+
+/* 输入框：软圆角 */
+body[data-theme="zishu"] input[type="text"], body[data-theme="zishu"] input[type="password"],
+body[data-theme="zishu"] input[type="number"], body[data-theme="zishu"] input[type="date"],
+body[data-theme="zishu"] input[type="time"], body[data-theme="zishu"] input[type="search"],
+body[data-theme="zishu"] select, body[data-theme="zishu"] textarea{
+  background:#FDFBFE !important;border-radius:9px !important;
+  border-color:var(--line-soft) !important;
+}
+body[data-theme="zishu"] input:focus, body[data-theme="zishu"] select:focus,
+body[data-theme="zishu"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="zishu"] .roster .grp-row td{background:#EFEAF5 !important}
+body[data-theme="zishu"] .td-matrix .td-name{background:rgba(254,252,254,.95) !important}
+body[data-theme="zishu"] .td-matrix thead .td-name{background:#ECE5F4 !important}
+body[data-theme="zishu"] .rp-bind.on{border-color:rgba(134,113,172,.32)}
+body[data-theme="zishu"] .ai-fab{letter-spacing:2px}
+body[data-theme="zishu"] ::-webkit-scrollbar-thumb{background:rgba(72,62,105,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="zishu"] ::selection{background:rgba(134,113,172,.25)}
+
+/* ============================================================
+ * 主题四 · 鲸落于海 × 清爽工作板（2026-12-06）
+ *
+ * 高密度 · 表格感 · 干练。挂在 body[data-theme="jingluo"]。
+ * ============================================================ */
+
+body[data-theme="jingluo"]{
+  /* 品牌：鲸蓝 */
+  --brand:#44649F;
+  --brand-light:#8FB0D8;
+  --brand-deep:#34508A;
+  --brand-rgb:68,100,159;
+  --accent-rgb:68,100,159;
+  --pink-rgb:143,176,216;
+  --ok-rgb:94,143,110;
+  --brand-soft:rgba(68,100,159,.10);
+  --brand-line:rgba(68,100,159,.26);
+  --brand-grad:#44649F;
+
+  /* 页面底色：雾蓝 */
+  --bg-a:#EAF1F5;
+  --bg-b:#EFF4F8;
+  --bg-c:#FAFCFE;
+  --bg:#EFF4F8;
+
+  --glass:#FAFCFE; --glass-hi:#FAFCFE; --glass-soft:#FAFCFE;
+  --glass-line:rgba(44,64,100,.10); --glass-inset:none;
+
+  --card:#FAFCFE;
+  --side-bg:#EEF4F9;
+  --line:rgba(44,64,100,.18);
+  --line-soft:rgba(44,64,100,.09);
+
+  /* 墨色：深海 */
+  --ink:#293A56; --ink-2:#566A87; --ink-3:#8B9AB0; --ink-4:#B6C2D2;
+
+  --info:#44649F; --info-soft:rgba(68,100,159,.10);
+  --accent:#44649F; --accent-soft:rgba(68,100,159,.10);
+
+  --ok:#5E8F6E;      --ok-deep:#48725A;
+  --ok-soft:rgba(94,143,110,.12);   --ok-line:rgba(94,143,110,.28);
+  --warn:#B0813F;    --warn-deep:#8C6430;
+  --warn-soft:rgba(176,129,63,.12); --warn-line:rgba(176,129,63,.28);
+  --danger:#B06060;  --danger-deep:#8C4A4A;
+  --danger-soft:rgba(176,96,96,.12); --danger-line:rgba(176,96,96,.26);
+  --purple:#7A8FB8;  --purple-soft:rgba(122,143,184,.12);
+
+  /* 圆角与阴影：小圆角、平板 */
+  --radius:8px; --radius-sm:7px; --radius-btn:8px; --radius-pill:999px;
+  --shadow:none; --shadow-sm:none;
+  --shadow-md:0 6px 22px rgba(45,70,115,.14); --shadow-hover:none;
+}
+
+html:has(body[data-theme="jingluo"]){background:#EFF4F8}
+body[data-theme="jingluo"]{
+  /* 28px 淡横网格辅助扫读 */
+  background:
+    linear-gradient(0deg,rgba(215,232,244,.22) 1px,transparent 1px) 0 0/100% 28px fixed,
+    linear-gradient(180deg,#DFE9F2 0%,#EAF1F6 340px,#EFF4F8 640px) fixed !important;
+  color:var(--ink);
+}
+/* 无纸纹 */
+body[data-theme="jingluo"]::after{display:none !important}
+
+/* 字体：全黑体 */
+body[data-theme="jingluo"] h1,
+body[data-theme="jingluo"] h2,
+body[data-theme="jingluo"] h3,
+body[data-theme="jingluo"] .pagehead h1,
+body[data-theme="jingluo"] .phead h1,
+body[data-theme="jingluo"] .sec-head h2,
+body[data-theme="jingluo"] .schtop-l h1,
+body[data-theme="jingluo"] .lcard h3,
+body[data-theme="jingluo"] .rcard h3{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  letter-spacing:0;
+}
+body[data-theme="jingluo"] .sec-head h2::before{content:none !important}
+
+/* 卡片：近白 + 发丝线 + 零投影 */
+body[data-theme="jingluo"] .card,
+body[data-theme="jingluo"] .lcard, body[data-theme="jingluo"] .rcard,
+body[data-theme="jingluo"] .panel, body[data-theme="jingluo"] .wkview,
+body[data-theme="jingluo"] .herocard, body[data-theme="jingluo"] .hwcard,
+body[data-theme="jingluo"] .pgroup, body[data-theme="jingluo"] .slist,
+body[data-theme="jingluo"] .clist, body[data-theme="jingluo"] .roster,
+body[data-theme="jingluo"] .kpis, body[data-theme="jingluo"] .trend,
+body[data-theme="jingluo"] .log, body[data-theme="jingluo"] .schside,
+body[data-theme="jingluo"] .pm-stats, body[data-theme="jingluo"] .imp-sum,
+body[data-theme="jingluo"] .recform, body[data-theme="jingluo"] .ns-preview,
+body[data-theme="jingluo"] .formbox, body[data-theme="jingluo"] .login-card{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:8px !important;
+  box-shadow:none !important;
+}
+body[data-theme="jingluo"] .schday,
+body[data-theme="jingluo"] .td-matrix, body[data-theme="jingluo"] .td-item,
+body[data-theme="jingluo"] .sd-task, body[data-theme="jingluo"] .sch-tip,
+body[data-theme="jingluo"] .sch-empty{
+  background:var(--card) !important;
+  border:1px solid var(--line-soft) !important;
+  border-radius:7px !important;
+  box-shadow:none !important;
+}
+body[data-theme="jingluo"] .pmodal, body[data-theme="jingluo"] .impmodal,
+body[data-theme="jingluo"] .formbox, body[data-theme="jingluo"] .pm-do{
+  border:1px solid var(--line) !important;
+  box-shadow:var(--shadow-md) !important;
+  border-radius:8px !important;
+}
+
+/* 侧栏：窄面 + 实色蓝胶囊选中（白字反色） */
+body[data-theme="jingluo"] .sidebar{
+  background:linear-gradient(180deg,#EEF4F9 0%,#FAFCFE 50%) !important;
+}
+body[data-theme="jingluo"] .sidenav a{border-radius:8px !important;font-size:14.5px}
+body[data-theme="jingluo"] .sidenav a.on{
+  background:var(--brand) !important;
+  color:#fff !important;font-weight:600;
+  box-shadow:0 5px 13px -5px rgba(68,100,159,.55) !important;
+}
+body[data-theme="jingluo"] .sidenav a.on::before{display:none !important}
+body[data-theme="jingluo"] .brand .dot{border-radius:50% !important}
+body[data-theme="jingluo"] .sidebtn{border-radius:8px !important}
+
+/* 按钮：小圆角实底 */
+body[data-theme="jingluo"] .btn-main, body[data-theme="jingluo"] .btn-primary,
+body[data-theme="jingluo"] .btn-save, body[data-theme="jingluo"] .lgbtn,
+body[data-theme="jingluo"] .primary,
+body[data-theme="jingluo"] .btn-ghost, body[data-theme="jingluo"] .btn-edit,
+body[data-theme="jingluo"] .wkbtn, body[data-theme="jingluo"] .daybtn,
+body[data-theme="jingluo"] .modebtn, body[data-theme="jingluo"] .sbtn,
+body[data-theme="jingluo"] .sl-btn, body[data-theme="jingluo"] .small-btn,
+body[data-theme="jingluo"] .lbtn{
+  border-radius:8px !important;
+}
+body[data-theme="jingluo"] .btn-main, body[data-theme="jingluo"] .btn-primary,
+body[data-theme="jingluo"] .btn-save, body[data-theme="jingluo"] .lgbtn,
+body[data-theme="jingluo"] .primary{
+  background:var(--brand) !important;background-image:none !important;
+  color:#fff !important;border:none !important;
+}
+body[data-theme="jingluo"] .btn-ghost, body[data-theme="jingluo"] .btn-edit,
+body[data-theme="jingluo"] .wkbtn, body[data-theme="jingluo"] .daybtn,
+body[data-theme="jingluo"] .modebtn{
+  background:transparent !important;
+  color:var(--brand-deep) !important;
+  border:1px solid var(--brand-line) !important;
+}
+
+/* 输入框：小圆角 */
+body[data-theme="jingluo"] input[type="text"], body[data-theme="jingluo"] input[type="password"],
+body[data-theme="jingluo"] input[type="number"], body[data-theme="jingluo"] input[type="date"],
+body[data-theme="jingluo"] input[type="time"], body[data-theme="jingluo"] input[type="search"],
+body[data-theme="jingluo"] select, body[data-theme="jingluo"] textarea{
+  background:#FDFEFF !important;border-radius:8px !important;
+  border-color:var(--line-soft) !important;
+}
+body[data-theme="jingluo"] input:focus, body[data-theme="jingluo"] select:focus,
+body[data-theme="jingluo"] textarea:focus{
+  background:#fff !important;border-color:var(--brand) !important;outline:none;
+}
+
+/* 前层写死色值的补覆盖 */
+body[data-theme="jingluo"] .roster .grp-row td{background:#E8EFF7 !important}
+body[data-theme="jingluo"] .td-matrix .td-name{background:var(--card) !important}
+body[data-theme="jingluo"] .td-matrix thead .td-name{background:#E2EBF6 !important}
+body[data-theme="jingluo"] .rp-bind.on{border-color:rgba(68,100,159,.32)}
+body[data-theme="jingluo"] .ai-fab{box-shadow:0 12px 24px -8px rgba(68,100,159,.55) !important}
+body[data-theme="jingluo"] ::-webkit-scrollbar-thumb{background:rgba(44,64,100,.25);border-radius:5px;border:2px solid transparent;background-clip:content-box}
+body[data-theme="jingluo"] ::selection{background:rgba(68,100,159,.25)}
+
+/* ============================================================
+ * 版式刷新（2026-12-06 概念图定稿）
+ *
+ * 只管「排版」，不管颜色：顶栏 / 今日课程时间轴 / 我的班级行式。
+ * 颜色全部走 var()，四套主题自动适配。
+ * 窄屏（≤1000px）全部退回原布局：顶栏隐藏、班级恢复卡片网格
+ * （18-mobile.css 的移动端布局不受影响）。
+ * ============================================================ */
+
+/* ---------- 1. 顶栏：品牌标 + 日期 + 全局搜索 + 老师名 ---------- */
+.topbar{
+  display:flex;align-items:center;gap:26px;
+  padding:13px 30px 12px;
+  border-bottom:1px solid var(--line-soft);
+}
+.tb-brand{display:flex;align-items:center;gap:11px;flex:none}
+.tb-mark{
+  width:33px;height:33px;border-radius:9px;flex:none;
+  background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-family:"Noto Serif SC","Songti SC","STZhongsong","SimSun",serif;
+  font-weight:900;font-size:15px;
+}
+.tb-datewrap{display:flex;align-items:baseline;gap:5px}
+.tb-date{
+  font-family:"Noto Serif SC","Songti SC","STZhongsong","SimSun",serif;
+  font-size:18px;font-weight:700;color:var(--ink);
+}
+.tb-wk{font-style:normal;font-size:12px;color:var(--ink-3)}
+.tb-search{
+  flex:1;max-width:400px;
+  display:flex;align-items:center;gap:10px;
+  border:1px solid var(--line);border-radius:99px;
+  padding:7px 15px;color:var(--ink-3);font-size:13.5px;
+  background:var(--card);cursor:pointer;font-family:inherit;
+  transition:border-color .13s,color .13s;
+}
+.tb-search:hover{border-color:var(--brand-line);color:var(--brand)}
+.tb-search .ic{width:14px;height:14px;flex:none}
+.tb-search .tb-ph{flex:1;text-align:left}
+.tb-search .sidekbd{margin-left:auto}
+.tb-page{
+  margin-left:auto;width:28px;height:28px;flex:none;
+  border-radius:8px;background:var(--brand-soft);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--brand-deep);
+}
+.tb-page svg{width:16px;height:16px}
+.tb-user{margin-left:0;display:flex;align-items:center;gap:10px;flex:none}
+.tb-name{font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.tb-ava{
+  width:33px;height:33px;border-radius:50%;flex:none;
+  background:var(--brand-soft);border:1px solid var(--brand-line);
+  display:flex;align-items:center;justify-content:center;
+  color:var(--brand-deep);font-size:12px;font-weight:700;
+}
+@media (max-width:1000px){
+  .topbar{display:none}
+}
+/* 登录页没有侧栏上下文，顶栏一并隐藏 */
+body.login-mode .topbar{display:none}
+
+/* ---------- 2. 今日课程：时间轴轨道 ---------- */
+.tl-track{
+  position:relative;height:100px;margin:6px 6px 2px;
+  border-left:1px solid var(--line-soft);border-right:1px solid var(--line-soft);
+  background:linear-gradient(var(--line-soft) 1px,transparent 1px);
+  background-size:100% 50px;
+}
+.tl-tick{position:absolute;top:0;bottom:0;width:1px;background:var(--line-soft)}
+.tl-tick span{
+  position:absolute;top:2px;left:7px;
+  font-size:10.5px;color:var(--ink-3);letter-spacing:1px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.tl-lesson{
+  position:absolute;top:20px;height:58px;
+  border-radius:8px;padding:8px 12px;
+  background:var(--brand-soft);border:1px solid var(--brand-line);
+  overflow:hidden;cursor:pointer;
+}
+.tl-lesson:hover{border-color:var(--brand)}
+.tl-lesson b,.tl-lesson > span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-lesson b{font-size:13.5px;color:var(--brand-deep)}
+.tl-lesson > span{font-size:11.5px;color:var(--ink-2);margin-top:1px}
+.tl-dot{
+  position:absolute;top:-5px;left:13px;width:9px;height:9px;border-radius:50%;
+  background:var(--brand);border:2px solid var(--card);
+}
+.tl-lesson.done{background:var(--bg-a);border-color:var(--line-soft)}
+.tl-lesson.done b{color:var(--ink-2)}
+.tl-act{
+  position:absolute;right:7px;top:6px;font-style:normal;
+  font-size:10.8px;padding:3px 10px;border-radius:99px;
+  background:var(--brand);color:#fff;font-weight:600;letter-spacing:1px;
+}
+
+/* ---------- 3. 我的班级：行式布局（桌面端；窄屏保持卡片网格） ---------- */
+@media (min-width:1001px){
+  .hclasses{display:flex;flex-direction:column;gap:10px}
+  .hclass{
+    flex-direction:row;align-items:center;gap:18px;
+    padding:13px 18px;border-radius:8px;min-width:0;
+  }
+  .hcl-n{width:150px;flex:none}
+  .hcl-m{flex:1;min-width:0}
+  .hcl-t{margin-left:auto;flex:none}
+  /* 概念图：行尾有“›”箭头提示可点 */
+  .hclass::after{content:"›";margin-left:14px;color:var(--ink-3);font-size:16px;flex:none}
+  .hclass:hover{transform:none}
+}
+
+/* ---------- 4. 侧栏品牌区：标题 + 绿色短线 + 副标题（概念图样式） ---------- */
+.brand{align-items:center}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+#brandName{display:block;line-height:1.3;font-size:15px}
+#brandName::after{
+  content:"";display:block;width:34px;height:2px;
+  background:var(--brand);margin:6px 0 4px;
+}
+.brand-sub{
+  font-size:10.5px;font-weight:500;color:var(--ink-3);
+  letter-spacing:1.5px;white-space:nowrap;
+}
+@media (max-width:1000px){
+  .brand-sub{display:none}
+  #brandName::after{display:none}
+}
+
+/* ============================================================
+ * 页面角落图案（2026-12-06）
+ *
+ * 每个功能页一枚对应的线稿图案（与侧栏图标同语言），
+ * 颜色 = var(--brand)，随四主题自动变色。
+ * z-index:-1：压在面板"下层"——卡片是不透明纸面，
+ * 图案只在空白处露出来，物理上不可能压到文字。
+ * 登录页 / 窄屏（≤1000px）隐藏。
+ * 逻辑见 src/app/19d-page-motif.js（随路由换图案）。
+ * ============================================================ */
+#pageMotif{
+  position:fixed;right:198px;bottom:14px;
+  width:58px;height:58px;
+  pointer-events:none;
+  color:var(--brand);opacity:.38;
+  z-index:0;
+}
+/* 内容层整体抬到图案之上：卡片不透明盖住图案，空隙处图案露出 */
+.appmain{position:relative;z-index:1}
+#pageMotif svg{width:100%;height:100%;display:block}
+body.login-mode #pageMotif{display:none}
+@media (max-width:1000px){
+  #pageMotif{display:none}
+}
+
 </style>
 </head>
 <body>
 
 <div class="app">
 <aside class="sidebar">
-  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span id="brandName">星禾·教师智能工作台</span></div>
+  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span class="brand-txt"><span id="brandName">星禾·教师智能工作台</span><span class="brand-sub">升学期工作台</span></span></div>
   <nav class="sidenav">
     <a href="#/" id="nav-today" data-nav="#/" title="今天要做什么：课程、待办、需要处理的事">
       <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 7 8 2.6 13.4 7v5.9a.5.5 0 0 1-.5.5H3.1a.5.5 0 0 1-.5-.5V7Z"/><path d="M6.4 13.4V9.6h3.2v3.8"/></svg>今天<b class="navdot" id="navRemindDot" hidden>0</b></a>
@@ -5740,6 +6685,21 @@ body.login-mode .ai-fab { display: none; }
   </div>
 </aside>
 <div class="appmain">
+<header class="topbar" id="topbar">
+  <div class="tb-brand">
+    <span class="tb-mark">星</span>
+    <span class="tb-datewrap"><b class="tb-date" id="tbDate">—</b><i class="tb-wk" id="tbWk"></i></span>
+  </div>
+  <button class="tb-search" data-skopen="1" title="搜功能、学生（Ctrl K）">
+    <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6 14 14"/></svg>
+    <span class="tb-ph">搜索功能、学生…</span>
+    <kbd class="sidekbd">Ctrl K</kbd>
+  </button>
+  <div class="tb-user">
+    <span class="tb-name" id="tbName"></span>
+    <span class="tb-ava" id="tbAva">·</span>
+  </div>
+</header>
 <div id="subnav"></div>
 <main class="wrap" id="view"></main>
 </div><!-- /appmain -->
@@ -6223,6 +7183,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     { key: 'grade',          label: '年级',             group: 'basic',   kind: 'text' , aliases: ['大几','哪一届'] },
     { key: 'hometown',       label: '家乡',             group: 'basic',   kind: 'text' , aliases: ['籍贯','老家','家乡在哪'] },
     { key: 'birthday',       label: '真实生日',         group: 'basic',   kind: 'text' , aliases: ['生日','出生日期','出生年月'] },
+    { key: 'chenjiang',      label: '晨讲',             group: 'basic',   kind: 'text' , aliases: ['晨讲讲师','晨讲老师','带晨讲','晨讲老师姓名'] },
     { key: 'gaokao_english', label: '高考英语分数',     group: 'english', kind: 'text' , aliases: ['高考英语','英语分数','高考分数','高考英语成绩'] },
     { key: 'self_drive',     label: '自学主动性',       group: 'english', kind: 'num',  hint: '1–10' , aliases: ['学习自主性','主动性','自主学习','自学能力','自主性'] },
     { key: 'english_history',label: '过往英语学习经历', group: 'english', kind: 'long' , aliases: ['英语学习经历','学习经历','过往经历','英文学习经历'] },
@@ -9079,61 +10040,88 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     periods: [
       {
         id: 'p1', name: '人设树立期', lessonFrom: 1, lessonTo: 6,
+        teacherGroups: [
+          {
+            id: 'tg_trust', name: '老师考核',
+            tasks: [
+              { id: 'tt_photo', name: '考核照片', lessonFrom: 1, lessonTo: 6, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_trust', name: '建立信任',
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_kaiying', name: '开营自我介绍', lessonFrom: 1, lessonTo: 1, evidence: 'either' },
-              { id: 't_rule', name: '作业规则塑造', lessonFrom: 1, lessonTo: 2, evidence: 'photo' },
-              { id: 't_gift', name: '送一份见面礼', lessonFrom: 1, lessonTo: 6, evidence: 'photo' }
+              { id: 't_kaiying', name: '开营自我介绍', lessonFrom: 1, lessonTo: 1, type: 'either', note: 'optional' },
+              { id: 't_rule', name: '作业规则塑造', lessonFrom: 1, lessonTo: 2, type: 'photo', note: 'optional' },
+              { id: 't_gift', name: '送一份见面礼', lessonFrom: 1, lessonTo: 6, type: 'photo', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p2', name: '关系升级期', lessonFrom: 7, lessonTo: 12,
+        teacherGroups: [
+          {
+            id: 'tg_ta', name: '老师考核',
+            tasks: [
+              { id: 'tt_ta', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_ta', name: '考核助教出图', lessonFrom: 7, lessonTo: 8,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_ta_out', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, evidence: 'photo' }
+              { id: 't_ta_out', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, type: 'photo', note: 'optional' }
             ]
           },
           {
             id: 'g_c2', name: '配音 + 二咨', lessonFrom: 8, lessonTo: 12,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_dub', name: '配音', lessonFrom: 8, lessonTo: 12, evidence: 'photo' },
-              { id: 't_c2', name: '二咨', lessonFrom: 8, lessonTo: 12, evidence: 'either' }
+              { id: 't_dub', name: '配音', lessonFrom: 8, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_c2', name: '二咨', lessonFrom: 8, lessonTo: 12, type: 'either', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p3', name: '认知打通期（课上）', lessonFrom: 12, lessonTo: 14,
+        teacherGroups: [
+          {
+            id: 'tg_need', name: '老师考核',
+            tasks: [
+              { id: 'tt_need', name: '考核照片', lessonFrom: 12, lessonTo: 14, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_need', name: '必要性打通期', lessonFrom: 12, lessonTo: 14,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_oral', name: '口语必要性', lessonFrom: 12, lessonTo: 12, evidence: 'photo' },
-              { id: 't_invest', name: '投资必要性', lessonFrom: 12, lessonTo: 12, evidence: 'photo' },
-              { id: 't_parent', name: '说通父母必要性', lessonFrom: 13, lessonTo: 13, evidence: 'photo' },
-              { id: 't_keep', name: '体系持续必要性', lessonFrom: 14, lessonTo: 14, evidence: 'photo' }
+              { id: 't_oral', name: '口语必要性', lessonFrom: 12, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_invest', name: '投资必要性', lessonFrom: 12, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_parent', name: '说通父母必要性', lessonFrom: 13, lessonTo: 13, type: 'photo', note: 'optional' },
+              { id: 't_keep', name: '体系持续必要性', lessonFrom: 14, lessonTo: 14, type: 'photo', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p4', name: '产品成交期', lessonFrom: 15, lessonTo: 20,
+        teacherGroups: [
+          {
+            id: 'tg_pitch', name: '老师考核',
+            tasks: [
+              { id: 'tt_deal', name: '是否成交', lessonFrom: 15, lessonTo: 20, type: 'choice', options: ['是', '否'], note: 'optional' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_pitch', name: '宣讲话术', lessonFrom: 15, lessonTo: 15,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_single', name: '单报续班', lessonFrom: 15, lessonTo: 20, evidence: 'either' }
+              { id: 't_single', name: '单报续班', lessonFrom: 15, lessonTo: 20, type: 'either', note: 'optional' }
             ]
           }
         ]
@@ -9157,8 +10145,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   }
 
   /* ---------- 拍平：矩阵表要用 ----------
-   * 返回 [{periodId, periodName, groupId, groupName, proof, task}]
-   * 顺序就是渲染顺序（阶段 → 组 → 任务），别再排第二遍。 */
+   * 返回 [{periodId, periodName, periodFrom, periodTo, groupId, groupName, task}]
+   * 顺序就是渲染顺序（阶段 → 组 → 任务），别再排第二遍。
+   * 只拍【学生】任务组；老师任务组单独用 todoTplTeacherFlat 拍。 */
   function todoTplFlat(payload) {
     var out = [];
     var periods = (payload && payload.periods) || [];
@@ -9169,7 +10158,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           out.push({
             periodId: p.id, periodName: p.name,
             periodFrom: p.lessonFrom || 1, periodTo: p.lessonTo || 999,
-            groupId: g.id, groupName: g.name, proof: g.proof || null,
+            groupId: g.id, groupName: g.name,
             task: t
           });
         });
@@ -9178,16 +10167,57 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return out;
   }
 
+  /* 拍平【老师任务组】：上半区老师考核卡片用。
+   * 结构与学生 flat 完全对称，返回 [{periodId, periodName, periodFrom, periodTo, groupId, groupName, task}] */
+  function todoTplTeacherFlat(payload) {
+    var out = [];
+    var periods = (payload && payload.periods) || [];
+    periods.forEach(function (p) {
+      (p.teacherGroups || []).forEach(function (g) {
+        (g.tasks || []).forEach(function (t) {
+          if (t.archived) return;
+          out.push({
+            periodId: p.id, periodName: p.name,
+            periodFrom: p.lessonFrom || 1, periodTo: p.lessonTo || 999,
+            groupId: g.id, groupName: g.name,
+            task: t
+          });
+        });
+      });
+    });
+    return out;
+  }
+
+  /* 拍平到【阶段】粒度：上半区老师考核卡片的分组用。
+   * 返回 [{id, name, lessonFrom, lessonTo, teacherGroups}]，teacherGroups 为空的阶段照样返回，
+   * 由渲染层决定显隐。 */
+  function todoTplPeriods(payload) {
+    var out = [];
+    var periods = (payload && payload.periods) || [];
+    periods.forEach(function (p) {
+      out.push({
+        id: p.id, name: p.name,
+        lessonFrom: p.lessonFrom || 1, lessonTo: p.lessonTo || 999,
+        teacherGroups: p.teacherGroups || []
+      });
+    });
+    return out;
+  }
+
   function todoTplStats(payload) {
     var periods = (payload && payload.periods) || [];
-    var g = 0, t = 0;
+    var g = 0, t = 0, tg = 0, tt = 0;
     periods.forEach(function (p) {
       (p.groups || []).forEach(function (grp) {
         g += 1;
         t += (grp.tasks || []).filter(function (x) { return !x.archived; }).length;
       });
+      (p.teacherGroups || []).forEach(function (grp) {
+        tg += 1;
+        tt += (grp.tasks || []).filter(function (x) { return !x.archived; }).length;
+      });
     });
-    return { periods: periods.length, groups: g, tasks: t };
+    return { periods: periods.length, groups: g, tasks: t, teacherGroups: tg, teacherTasks: tt };
   }
 
   /* ---------- 校验：保存 / 发布前跑一遍 ----------
@@ -9204,27 +10234,47 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var lf = parseInt(p.lessonFrom, 10), lt = parseInt(p.lessonTo, 10);
       if (!(lf >= 1) || !(lt >= lf)) return { ok: false, error: '「' + p.name + '」的 lesson 区间不对' };
       var groups = p.groups || [];
-      if (!groups.length) return { ok: false, error: '「' + p.name + '」下面一个任务组都没有' };
-      for (var j = 0; j < groups.length; j++) {
-        var g = groups[j];
-        if (!g.id) return { ok: false, error: '「' + p.name + '」有任务组没 id' };
-        if (gid[g.id]) return { ok: false, error: '任务组 id 重复：' + g.id };
-        gid[g.id] = 1;
-        if (!String(g.name || '').trim()) return { ok: false, error: '「' + p.name + '」有任务组没名字' };
-        var tasks = g.tasks || [];
-        if (!tasks.length) return { ok: false, error: '任务组「' + g.name + '」里没有任务' };
-        for (var k = 0; k < tasks.length; k++) {
-          var t = tasks[k];
-          if (!t.id) return { ok: false, error: '「' + g.name + '」有任务没 id' };
-          /* id 重复最要命：老师的留痕挂在 id 上，重复等于两份记录混成一份 */
-          if (tid[t.id]) return { ok: false, error: '任务 id 重复：' + t.id };
-          tid[t.id] = 1;
-          if (!String(t.name || '').trim()) return { ok: false, error: '「' + g.name + '」有任务没名字' };
-          var a = parseInt(t.lessonFrom, 10), b = parseInt(t.lessonTo, 10);
-          if (!(a >= 1) || !(b >= a)) return { ok: false, error: '任务「' + t.name + '」的 lesson 区间不对' };
-          if (['photo', 'text', 'either'].indexOf(t.evidence) < 0) {
-            return { ok: false, error: '任务「' + t.name + '」的证据类型不对' };
-          }
+      var tgroups = p.teacherGroups || [];
+      /* 学生任务组和老师任务组至少要有其一（2026-12-06：阶段可以只有老师任务） */
+      if (!groups.length && !tgroups.length) {
+        return { ok: false, error: '「' + p.name + '」下面一个任务组都没有（学生任务组和老师任务组至少有一个）' };
+      }
+
+      /* 学生任务组 */
+      var vg = validateGroups(groups, p.name, '任务组', gid, tid);
+      if (!vg.ok) return vg;
+
+      /* 老师任务组（可空，有就校验） */
+      var vtg = validateGroups(tgroups, p.name, '老师任务组', gid, tid);
+      if (!vtg.ok) return vtg;
+    }
+    return { ok: true };
+  }
+
+  /* 校验一组任务组（学生/老师共用同一套规则） */
+  function validateGroups(groups, pname, glabel, gid, tid) {
+    for (var j = 0; j < groups.length; j++) {
+      var g = groups[j];
+      if (!g.id) return { ok: false, error: '「' + pname + '」有' + glabel + '没 id' };
+      if (gid[g.id]) return { ok: false, error: glabel + ' id 重复：' + g.id };
+      gid[g.id] = 1;
+      if (!String(g.name || '').trim()) return { ok: false, error: '「' + pname + '」有' + glabel + '没名字' };
+      var tasks = g.tasks || [];
+      if (!tasks.length) return { ok: false, error: glabel + '「' + g.name + '」里没有任务' };
+      for (var k = 0; k < tasks.length; k++) {
+        var t = tasks[k];
+        if (!t.id) return { ok: false, error: '「' + g.name + '」有任务没 id' };
+        if (tid[t.id]) return { ok: false, error: '任务 id 重复：' + t.id };
+        tid[t.id] = 1;
+        if (!String(t.name || '').trim()) return { ok: false, error: '「' + g.name + '」有任务没名字' };
+        var a = parseInt(t.lessonFrom, 10), b = parseInt(t.lessonTo, 10);
+        if (!(a >= 1) || !(b >= a)) return { ok: false, error: '任务「' + t.name + '」的 lesson 区间不对' };
+        var ty = t.type || t.evidence || 'either';
+        if (['photo', 'text', 'either', 'choice'].indexOf(ty) < 0) {
+          return { ok: false, error: '任务「' + t.name + '」的提交类型不对' };
+        }
+        if (t.note && ['none', 'optional', 'required'].indexOf(t.note) < 0) {
+          return { ok: false, error: '任务「' + t.name + '」的备注策略不对' };
         }
       }
     }
@@ -9239,34 +10289,57 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         id: String(p.id || ''), name: String(p.name || '').slice(0, 30),
         lessonFrom: parseInt(p.lessonFrom, 10) || 1,
         lessonTo: parseInt(p.lessonTo, 10) || 1,
-        groups: []
+        groups: [],
+        teacherGroups: []
       };
       (p.groups || []).forEach(function (g) {
-        var go = {
-          id: String(g.id || ''), name: String(g.name || '').slice(0, 30),
-          proof: g.proof && g.proof.type
-            ? { type: g.proof.type, label: String(g.proof.label || '').slice(0, 60) }
-            : null,
-          tasks: []
-        };
-        if (g.lessonFrom) go.lessonFrom = parseInt(g.lessonFrom, 10);
-        if (g.lessonTo) go.lessonTo = parseInt(g.lessonTo, 10);
-        (g.tasks || []).forEach(function (t) {
-          var to = {
-            id: String(t.id || ''), name: String(t.name || '').slice(0, 40),
-            lessonFrom: parseInt(t.lessonFrom, 10) || 1,
-            lessonTo: parseInt(t.lessonTo, 10) || 1,
-            evidence: (['photo', 'text', 'either'].indexOf(t.evidence) >= 0 ? t.evidence : 'either')
-          };
-          if (t.archived) to.archived = true;
-          if (t.hint) to.hint = String(t.hint).slice(0, 80);
-          go.tasks.push(to);
-        });
-        po.groups.push(go);
+        po.groups.push(todoGroupSanitize(g));
+      });
+      (p.teacherGroups || []).forEach(function (g) {
+        po.teacherGroups.push(todoGroupSanitize(g));
       });
       out.periods.push(po);
     });
     return out;
+  }
+
+  /* 单个任务组的字段清洗（学生/老师任务组共用） */
+  function todoGroupSanitize(g) {
+    var go = {
+      id: String(g.id || ''), name: String(g.name || '').slice(0, 30),
+      tasks: []
+    };
+    if (g.lessonFrom) go.lessonFrom = parseInt(g.lessonFrom, 10);
+    if (g.lessonTo) go.lessonTo = parseInt(g.lessonTo, 10);
+    (g.tasks || []).forEach(function (t) {
+      go.tasks.push(todoTaskSanitize(t));
+    });
+    return go;
+  }
+
+  /* 单个任务的字段清洗 + 旧 evidence 字段映射为新 type/note。
+   * 旧数据：evidence = photo/text/either → type 同值，note 默认 optional。 */
+  function todoTaskSanitize(t) {
+    var to = {
+      id: String(t.id || ''), name: String(t.name || '').slice(0, 40),
+      lessonFrom: parseInt(t.lessonFrom, 10) || 1,
+      lessonTo: parseInt(t.lessonTo, 10) || 1
+    };
+    /* type：优先用新字段，没有就回退旧 evidence 映射 */
+    var ty = t.type || t.evidence || 'either';
+    to.type = (['photo', 'text', 'either', 'choice'].indexOf(ty) >= 0 ? ty : 'either');
+    /* note：不显示 / 选填 / 必填，默认选填 */
+    to.note = (['none', 'optional', 'required'].indexOf(t.note) >= 0 ? t.note : 'optional');
+    /* choice 类型的选项，默认是/否 */
+    if (to.type === 'choice') {
+      var opts = Array.isArray(t.options) ? t.options : ['是', '否'];
+      to.options = opts.map(function (o) { return String(o).slice(0, 20); })
+        .filter(function (o) { return o.trim(); });
+      if (to.options.length < 2) to.options = ['是', '否'];
+    }
+    if (t.archived) to.archived = true;
+    if (t.hint) to.hint = String(t.hint).slice(0, 80);
+    return to;
   }
 
   /* 版本历史（2026-11-28）：表里本来就按版本一行行存着，只是一直没给人看。
@@ -9407,7 +10480,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
    *   组级 proof    ：整组做完了要交给教总或校长的考核截图，一个班一份
    * ============================================================ */
 
-  var TODO_EV_NAME = { photo: '照片', text: '文字说明', either: '照片或文字' };
+  var TODO_EV_NAME = { photo: '照片', text: '文字说明', either: '照片或文字', choice: '打勾选择' };
+
+  /* 老师任务的固定 student_id：老师任务按班级一份，不按学生，
+   * 但复用 todoLog 表存留痕，所以用一个不可能跟学生 id 撞的固定值。 */
+  var TODO_TEACHER_SID = '__teacher__';
 
   function todoToday() {
     var d = new Date();
@@ -9438,11 +10515,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return hit;
   }
 
-  function todoProofOf(classId, groupId) {
+  function todoProofOf(classId, periodId) {
     var hit = null;
     (db.todoProof || []).forEach(function (r) {
       if (r.revoked) return;
-      if (r.class_id !== classId || r.group_id !== groupId) return;
+      if (r.class_id !== classId || r.period_id !== periodId) return;
       if (!hit || (r.updated_at || 0) > (hit.updated_at || 0)) hit = r;
     });
     return hit;
@@ -9480,12 +10557,12 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return todoUpsert('todoLog', { class_id: classId, student_id: studentId, task_id: taskId }, p);
   }
 
-  function todoSetProof(classId, groupId, patch) {
+  function todoSetProof(classId, periodId, patch) {
     var p = Object.assign({}, patch || {});
     p.class_id = classId;
-    p.group_id = groupId;
+    p.period_id = periodId;
     if (p.at === undefined) p.at = todoToday();
-    return todoUpsert('todoProof', { class_id: classId, group_id: groupId }, p);
+    return todoUpsert('todoProof', { class_id: classId, period_id: periodId }, p);
   }
 
   /* 撤销：不删记录，只打标记。谁在什么时候撤的都要留得住 ——
@@ -9521,15 +10598,26 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     }
     var photos = todoPhotosOf(rec);
     var hasText = todoTextOk(rec.note);
-    var ev = task.evidence || 'either';
-    var ok = (ev === 'photo') ? photos.length > 0
-      : (ev === 'text') ? hasText
-        : (photos.length > 0 || hasText);
+    /* 提交类型（2026-12-06）：photo/text/either/choice */
+    var ty = task.type || task.evidence || 'either';
+    var ok;
+    if (ty === 'photo') ok = photos.length > 0;
+    else if (ty === 'text') ok = hasText;
+    else if (ty === 'choice') ok = !!rec.choice && todoTextOk(rec.choice);
+    else ok = (photos.length > 0 || hasText);
     if (!ok) {
       return {
         state: 'lack',
-        why: ev === 'photo' ? '这一步要照片' : (ev === 'text' ? '这一步要写说明' : '照片和说明都空着')
+        why: ty === 'photo' ? '这一步要照片'
+          : (ty === 'text' ? '这一步要写说明'
+            : (ty === 'choice' ? '这一步要选一下'
+              : '照片和说明都空着'))
       };
+    }
+    /* 备注策略（2026-12-06）：必填却没写备注，算缺证据 */
+    var notePolicy = task.note || 'optional';
+    if (notePolicy === 'required' && !hasText) {
+      return { state: 'lack', why: '这一步还要写备注' };
     }
     return { state: 'done', why: '', photos: photos.length, text: hasText };
   }
@@ -9567,6 +10655,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var hasTpl = !!(payload && Array.isArray(payload.periods) && payload.periods.length);
 
     var flat = payload ? todoTplFlat(payload) : [];
+    var teacherFlat = payload ? todoTplTeacherFlat(payload) : [];
     /* 按名单原序（= 老师加人的顺序），不按字码排 —— 按 Unicode 排出来
      * 「倪/谭/贾」这种顺序对老师是乱的，找个人要扫一遍整列。 */
     var students = db.students.filter(function (s) { return s.class_id === classId; });
@@ -9605,48 +10694,29 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       });
     });
 
-    /* 组级凭证：按班算（一个班交一份给教总），不是按学生 */
-    var groups = {};
-    flat.forEach(function (x) {
-      if (groups[x.groupId]) return;
-      var g = todoGroupStateForGroup(flat, classId, x.groupId, lessonNo, todoFrom);
-      groups[x.groupId] = g;
+    /* 老师任务：按班级一份，student_id 用固定值 '__teacher__'，跟学生留痕共用 todoLog 表 */
+    var teacherCells = {};
+    var teacherStat = { done: 0, lack: 0, overdue: 0, todo: 0, future: 0 };
+    teacherFlat.forEach(function (x) {
+      var rec = todoRecOf(classId, TODO_TEACHER_SID, x.task.id);
+      var j = todoJudge(rec, x.task, lessonNo, todoFrom);
+      teacherCells[x.task.id] = { state: j.state, why: j.why, rec: rec, task: x.task };
+      if (j.state === 'done') teacherStat.done += 1;
+      else if (j.state === 'lack') teacherStat.lack += 1;
+      else if (j.state === 'overdue') teacherStat.overdue += 1;
+      else if (j.state === 'todo') teacherStat.todo += 1;
+      else if (j.state === 'future') teacherStat.future += 1;
     });
 
     return {
       cls: cls, level: level, levelName: todoLevelName(level),
       version: cached ? cached.version : 0,
       hasTpl: hasTpl, flat: flat, cols: cols,
-      students: students, cells: cells, groups: groups,
+      teacherFlat: teacherFlat, teacherCells: teacherCells, teacherStat: teacherStat,
+      students: students, cells: cells,
       lessonNo: lessonNo, todoFrom: todoFrom, stat: stat, dueTotal: dueTotal,
       doneTotal: stat.done
     };
-  }
-
-  /* 组级凭证的真实判定：整组所有学生的这一组都做完了才算"该交"。
-   * todoGroupState 是单学生的，这里是班级口径，别混用。 */
-  function todoGroupStateForGroup(flat, classId, groupId, lessonNo, todoFrom) {
-    var start = parseInt(todoFrom, 10) || 1;
-    var mine = flat.filter(function (x) { return x.groupId === groupId; });
-    /* 整组都在考核起点之前 → 不要求交凭证 */
-    mine = mine.filter(function (x) { return (parseInt(x.task.lessonTo, 10) || 0) >= start; });
-    if (!mine.length) return { state: 'none' };
-    var needProof = mine[0].proof && mine[0].proof.type;
-    var proof = todoProofOf(classId, groupId);
-    var proofOk = !!(proof && (todoPhotosOf(proof).length || todoTextOk(proof.note)));
-    if (!needProof) return { state: 'none' };
-    if (proofOk) return { state: 'ok', proof: proof };
-    var allEnded = mine.every(function (x) { return lessonNo > (parseInt(x.task.lessonTo, 10) || 0); });
-    if (!allEnded) return { state: 'waiting' };
-    /* 整组应填的格子都完成了才催凭证，否则任务没做完就先催截图没道理 */
-    var full = true;
-    db.students.filter(function (s) { return s.class_id === classId; }).forEach(function (s) {
-      mine.forEach(function (x) {
-        var j = todoJudge(todoRecOf(classId, s.id, x.task.id), x.task, lessonNo, start);
-        if (j.state !== 'done' && j.state !== 'dup') full = false;
-      });
-    });
-    return { state: full ? 'missing' : 'waiting' };
   }
 
   /* ---------- 我的待办：跨班清单 ----------
@@ -9702,8 +10772,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         var cell = (b.cells[s.id] || {})[x.task.id] || {};
         var st = cell.state;
         if (st === 'done' || st === 'dup') {
-          var ph = cell.rec ? todoPhotosOf(cell.rec).length : 0;
-          row.push(ph ? (ph + ' 张图') : '文字');
+          var ty = x.task.type || x.task.evidence || 'either';
+          if (ty === 'choice') {
+            row.push(cell.rec && cell.rec.choice ? ('选「' + cell.rec.choice + '」') : '已选');
+          } else {
+            var ph = cell.rec ? todoPhotosOf(cell.rec).length : 0;
+            row.push(ph ? (ph + ' 张图') : '文字');
+          }
           done += 1;
         } else if (st === 'lack') { row.push('缺证据'); bad += 1; }
         else if (st === 'overdue') { row.push('逾期未填'); bad += 1; }
@@ -15205,6 +16280,105 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         skippedNoMatch: skippedNoMatch, skippedEmpty: skippedEmpty, skippedOff: skippedOff };
     },
 
+    /* ================= 晨讲表导入 =================
+     * 教务发的晨讲表（列：序号/姓名/学校/专业/晨讲讲师名），按「姓名 + 学校/专业」双重校验
+     * 对应到系统里的学生，把「晨讲」字段写进档案。对不上的返回 unmatched 让老师手动指认。
+     *
+     * parseChengjiang(text)：把粘贴/OCR 出来的表格文字解析成 [{name, school, major, chenjiang}]。
+     *   兼容三种形态：① 制表符/Tab 分隔（从 Excel 复制出来最常见）；② 空格/全角空格分隔；
+     *   ③ 竖线分隔（AI 读图输出用「姓名｜学校｜专业｜讲师」）。表头行自动跳过。
+     * previewChengjiang(text)：解析 + 按姓名/学校/专业匹配学生，返回待确认行，不落库。
+     * applyChengjiang(rows)：把确认过的行批量写 chenjiang 字段（覆盖模式，老师已确认）。 */
+    parseChengjiang(text) {
+      var raw = String(text || '').replace(/\r/g, '');
+      var lines = raw.split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+      var rows = [];
+      lines.forEach(function (ln) {
+        /* 三种分隔符：Tab、全角空格、竖线（全角｜和半角|）。多空格算一个分隔。 */
+        var cells = ln.split(/\t|\u3000|｜|\|| {2,}|\s{2,}/).map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });
+        if (cells.length < 2) return;   /* 不够两列，不是数据行 */
+        /* 第一个单元格若是纯数字（序号），剥掉 */
+        if (/^\d{1,3}$/.test(cells[0])) cells.shift();
+        if (!cells.length) return;
+        /* 表头再判一次：cells 里只剩关键词 */
+        var name = cells[0];
+        if (!/[\u4e00-\u9fa5·]/.test(name)) return;   /* 姓名必须是中文 */
+        if (/^(姓名|序号|学校|专业|晨讲|讲师|备注|学生|名字)$/.test(name)) return;   /* 表头 */
+        rows.push({
+          name: name,
+          school: cells[1] || '',
+          major: cells[2] || '',
+          chenjiang: cells[3] || ''
+        });
+      });
+      return rows;
+    },
+
+    /* 双重校验匹配：先姓名精确匹配，再看学校/专业是否对得上。
+     * 匹配度分三档：exact(姓名+学校都对) > name(仅姓名对) > none(对不上)。 */
+    _matchChengjiang(rows) {
+      var students = db.students.filter(function (s) { return String(s.name || '').trim(); });
+      var byName = {};
+      students.forEach(function (s) {
+        (byName[s.name] = byName[s.name] || []).push(s);
+      });
+      var out = [];
+      (rows || []).forEach(function (r) {
+        var cand = byName[r.name] || [];
+        var studentId = null, confidence = 'none', note = '';
+        if (cand.length === 1) {
+          /* 唯一同名：再比学校/专业，提升置信度 */
+          var pf = db.profiles[cand[0].id] || {};
+          var schoolHit = r.school && pf.school && String(pf.school).replace(/\s/g, '').indexOf(String(r.school).replace(/\s/g, '')) >= 0;
+          var majorHit = r.major && pf.major && String(pf.major).replace(/\s/g, '').indexOf(String(r.major).replace(/\s/g, '')) >= 0;
+          studentId = cand[0].id;
+          confidence = (schoolHit || majorHit) ? 'exact' : 'name';
+          note = schoolHit || majorHit ? '' : '姓名对上了，但学校/专业和档案里不一致，请核对';
+        } else if (cand.length > 1) {
+          /* 同名多人：靠学校/专业区分 */
+          var hit = cand.filter(function (s) {
+            var pf = db.profiles[s.id] || {};
+            var sh = r.school && pf.school && String(pf.school).replace(/\s/g, '').indexOf(String(r.school).replace(/\s/g, '')) >= 0;
+            var mh = r.major && pf.major && String(pf.major).replace(/\s/g, '').indexOf(String(r.major).replace(/\s/g, '')) >= 0;
+            return sh || mh;
+          });
+          if (hit.length === 1) { studentId = hit[0].id; confidence = 'exact'; }
+          else { confidence = 'none'; note = '系统里有 ' + cand.length + ' 个「' + r.name + '」，学校/专业也区分不开，请手动指认'; }
+        } else {
+          confidence = 'none';
+          note = '系统里没有叫「' + r.name + '」的学生';
+        }
+        out.push({ name: r.name, school: r.school, major: r.major, chenjiang: r.chenjiang, studentId: studentId, confidence: confidence, note: note, taken: !!studentId });
+      });
+      return out;
+    },
+
+    async previewChengjiang(text) {
+      ensure();
+      var rows = this.parseChengjiang(text);
+      var matched = this._matchChengjiang(rows);
+      return { rows: matched, total: matched.length,
+        matchedCount: matched.filter(function (r) { return r.confidence !== 'none'; }).length,
+        unmatched: matched.filter(function (r) { return r.confidence === 'none'; }) };
+    },
+
+    async applyChengjiang(rows) {
+      ensure();
+      var applied = 0, skipped = 0;
+      for (var i = 0; i < (rows || []).length; i++) {
+        var r = rows[i];
+        if (!r.taken || !r.studentId) { skipped += 1; continue; }
+        var val = String(r.chenjiang || '').trim();
+        if (!val) { skipped += 1; continue; }
+        /* 晨讲字段覆盖写：老师已经在预览里确认过要填谁了，不需要再走「只填空」的保守逻辑 */
+        db.profiles[r.studentId] = db.profiles[r.studentId] || {};
+        db.profiles[r.studentId].chenjiang = val;
+        applied += 1;
+      }
+      save();
+      return { ok: true, applied: applied, skipped: skipped };
+    },
+
     /* 导入后补写/修改某人的未交原因 */
     async setHomeworkReason(classId, date, studentId, reason) {      ensure();
       var rec = (db.homework || []).filter(function (x) {
@@ -16015,9 +17189,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return todoRevokeRecord(id, by);
     },
 
-    /* 组级凭证（考核截图）：一个班一份 */
-    async todoSaveProof(classId, groupId, patch) {
-      var rec = todoSetProof(classId, groupId, patch || {});
+    /* 阶段级凭证（考核截图）：一个班一个阶段一份 */
+    async todoSaveProof(classId, periodId, patch) {
+      var rec = todoSetProof(classId, periodId, patch || {});
       return { ok: true, rec: rec };
     },
 
@@ -16055,12 +17229,12 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return { ok: false, queued: true, error: up.error || '没传上去，已排队等重试' };
     },
 
-    /* 组级凭证照片：一个班一份，挂在 todoProof 上 */
-    async todoAddProofPhoto(classId, groupId, file) {
+    /* 阶段级凭证照片：一个班一个阶段一份，挂在 todoProof 上 */
+    async todoAddProofPhoto(classId, periodId, file) {
       var uid = await this.myUid();
       if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
-      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'g_' + groupId });
-      var rec = todoProofOf(classId, groupId) || todoSetProof(classId, groupId, {});
+      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'p_' + periodId });
+      var rec = todoProofOf(classId, periodId) || todoSetProof(classId, periodId, {});
       if (up.ok) {
         rec.photos = (rec.photos || []).concat([up.photo]);
         rec.updated_at = Date.now();
@@ -16074,7 +17248,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       save();
       await todoQueuePut({
         key: up.mainPath || ('q' + Date.now()), recordId: rec.id,
-        classId: classId, studentId: 'g_' + groupId, taskId: '__proof__',
+        classId: classId, studentId: 'p_' + periodId, taskId: '__proof__',
         mainPath: up.mainPath, thumbPath: up.thumbPath,
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null, at: Date.now()
       });
@@ -16093,8 +17267,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return { ok: true };
     },
 
-    async todoDropProofPhoto(classId, groupId, idx) {
-      var rec = todoProofOf(classId, groupId);
+    async todoDropProofPhoto(classId, periodId, idx) {
+      var rec = todoProofOf(classId, periodId);
       if (!rec || !Array.isArray(rec.photos)) return { ok: false, error: '没有照片' };
       var i = parseInt(idx, 10);
       if (isNaN(i) || i < 0 || i >= rec.photos.length) return { ok: false, error: '照片不存在' };
@@ -16930,8 +18104,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var h = '';
 
     /* ---- 页头 ---- */
+    var nm = teacherLabel();
+    var hasNm = nm && nm !== '老师';   /* 没设姓名时只问候，不留「，空」 */
     h += '<div class="pagehead">';
-    h += '  <div class="ph-txt"><h1>' + greetText() + '，' + esc(teacherLabel()) + '</h1>' +
+    h += '  <div class="ph-txt"><h1>' + greetText() + (hasNm ? '，' + esc(nm) : '') + '</h1>' +
          '<p class="ph-sub">' + todayLabel() + ' · <b>' + classes.length + '</b> 个班 · <b>' + studentTotal + '</b> 个学生' +
          (todayLessons.length ? ' · 今天 <b>' + todayLessons.length + '</b> 节课' : ' · 今天没有课') + '</p></div>';
     h += '  <div class="ph-actions"><button class="btn-ghost" data-newclass="1">+ 新建班级</button></div>';
@@ -16949,15 +18125,53 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     if (!todayLessons.length) {
       h += '<div class="hc-empty">今天没有课。要加课点右上角「排课与课次」。</div>';
     } else {
+      /* 时间轴轨道（2026-12-06 概念图版式）：课次按时间铺在小时刻度上。
+       * 交互不变：整条 data-schrec，点一下记录这节课。
+       * 时间解析不出来的课次退回原来的行式列表，保证不丢。 */
+      var tl = [];
       todayLessons.forEach(function (l) {
-        h += '<div class="hrow hrow-lesson" data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
-             '<span class="hr-time num">' + esc(l.time || '—') + '</span>' +
-             '<span class="hr-main">' + esc(l.className) + '</span>' +
-             '<span class="hr-st' + (l.recorded ? ' ok' : '') + '">' +
-             (l.recorded ? attendText(l) : '还没记') + '</span>' +
-             '<span class="hr-act">' + (l.recorded ? '改' : '记录') + '</span>' +
-             '</div>';
+        var m = /^(\d{1,2}):(\d{2})/.exec(l.time || '');
+        if (m) tl.push({ min: (+m[1]) * 60 + (+m[2]), l: l });
       });
+      if (tl.length) {
+        var lo = Math.min.apply(null, tl.map(function (x) { return x.min; })) - 50;
+        var hi = Math.max.apply(null, tl.map(function (x) { return x.min; })) + 70;
+        /* 只有一两节课时轨道会缩成一团：强制最小 4 小时跨度，居中展开 */
+        if (hi - lo < 240) {
+          var mid = (lo + hi) / 2;
+          lo = mid - 120; hi = mid + 120;
+        }
+        var span = Math.max(hi - lo, 60);
+        var pct = function (v) { return Math.max(1.5, Math.min(96, (v - lo) / span * 100)); };
+        h += '<div class="tl-track">';
+        for (var hh = Math.ceil(lo / 60); hh <= Math.floor(hi / 60); hh++) {
+          var tv = (hh * 60 - lo) / span * 100;
+          if (tv < 1.5 || tv > 98.5) continue;
+          h += '<div class="tl-tick" style="left:' + tv.toFixed(1) + '%"><span>' + hh + ':00</span></div>';
+        }
+        tl.forEach(function (x) {
+          var lft = pct(x.min), w = 24;
+          if (lft + w > 97.5) w = Math.max(14, 97.5 - lft);
+          var l = x.l;
+          h += '<div class="tl-lesson' + (l.recorded ? ' done' : '') + '" style="left:' + lft.toFixed(1) + '%;width:' + w.toFixed(1) + '%" ' +
+               'data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
+               '<i class="tl-dot"></i><b>' + esc(l.className) + '</b>' +
+               '<span>' + esc(l.time || '—') + ' · ' + (l.recorded ? attendText(l) : '还没记') + '</span>' +
+               '<em class="tl-act">' + (l.recorded ? '改' : '记录') + '</em>' +
+               '</div>';
+        });
+        h += '</div>';
+      } else {
+        todayLessons.forEach(function (l) {
+          h += '<div class="hrow hrow-lesson" data-schrec="' + l.classId + '|' + today + '" title="点一下记录这节课">' +
+               '<span class="hr-time num">' + esc(l.time || '—') + '</span>' +
+               '<span class="hr-main">' + esc(l.className) + '</span>' +
+               '<span class="hr-st' + (l.recorded ? ' ok' : '') + '">' +
+               (l.recorded ? attendText(l) : '还没记') + '</span>' +
+               '<span class="hr-act">' + (l.recorded ? '改' : '记录') + '</span>' +
+               '</div>';
+        });
+      }
     }
     h += '</section>';
 
@@ -18632,7 +19846,7 @@ async function tdNavWeek(delta) {
     return S.newClassOpen || S.newStuOpen || S.dataOpen || !!S.hoOpen ||
            S.impOpen || S.exportOpen || !!S.delStu || !!S.delCls || !!S.dateEdit ||
            !!S.schEdit || !!S.lessonRec || !!S.promo || !!S.planDraft ||
-           !!S.todoCell || !!S.eduOpen ||
+           !!S.todoCell || !!S.eduOpen || !!S.cjOpen ||
            !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open);
   }
 
@@ -18651,6 +19865,7 @@ async function tdNavWeek(delta) {
     renderWkModal();
     renderPfModal();
     renderHandoffModal();
+    renderChengjiangModal();
     var root = document.getElementById('modalRoot');
     if (root && !anyModalOpen()) root.innerHTML = '';
   }
@@ -20870,6 +22085,7 @@ async function tdNavWeek(delta) {
                '<button class="btn-ghost" data-wkopen="1" title="读的是这台电脑上登录的微信（需先跑 tools\\setup-wechat.bat 装一次）。换电脑或用手机打开时走不通，可以改用「粘贴识别周自评」">从微信拉周自评 · 仅本机</button>' +
                '<button class="btn-ghost" data-pfopen="1" title="读的是这台电脑上登录的微信（需先跑 tools\\setup-wechat.bat 装一次）。换电脑或用手机打开时走不通，可以改用「粘贴识别」">从微信拉信息表 · 仅本机</button>' +
                '<button class="btn-ghost" data-hoopen="1">交接学生</button>' +
+               '<button class="btn-ghost" data-cjopen="1" title="教务发的晨讲表（Excel/截图），按姓名+学校专业对应到人，填进「晨讲」字段">导入晨讲表</button>' +
                '<button class="btn-ghost" data-newstu="1">+ 添加学生</button>' +
                '</div></div>';
       shell += '<div class="searchwrap"><span class="ic">⌕</span>' +
@@ -21653,9 +22869,68 @@ async function tdNavWeek(delta) {
     root.innerHTML = h;
   }
 
-  /* ==================== 升学情况 ==================== */
-  /* 全班升学总览：学期汇总 + 每班一张卡；点卡片进班级升学详情（#/class/:id） */
-  /* 重渲染前把三个文本框收回 draft，否则点一下星号就把刚写的字冲掉 */
+  /* ==================== 晨讲表导入弹层 ====================
+   * 教务发的晨讲表（Excel 复制 / 截图 OCR），粘贴后按「姓名+学校/专业」双重校验对应学生，
+   * 预览里绿色=匹配、黄色=仅姓名对、灰色=对不上，确认后批量写「晨讲」字段。 */
+  function renderChengjiangModal() {
+    var root = document.getElementById('modalRoot');
+    if (!S.cjOpen) { root.innerHTML = ''; return; }
+    var r = S.cjResult;
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="pmodal">';
+    h += '<div class="pm-head"><b>导入晨讲表</b>' +
+         '<span class="muted small">把教务发的晨讲表整段粘进来（从 Excel 复制，或图片已识别出的文字）</span>' +
+         '<span class="sp"></span><button class="x" data-cjclose="1">×</button></div>';
+    h += '<div class="pm-body"><div class="pm-left">';
+    h += '<textarea id="cjInput" placeholder="每行一个学生，格式：&#10;姓名  学校  专业  晨讲讲师名&#10;&#10;例如：&#10;章靖纯  中国地质大学（武汉）  人工智能  千仪&#10;王柏鸿  武汉理工大学  机械车辆  子艳&#10;&#10;表头（序号/姓名/学校…）会自动跳过">' + esc(S.cjText) + '</textarea>';
+    h += '<div class="pm-lbar"><button class="pm-do" data-cjdo="1"' + (S.cjText.trim() ? '' : ' disabled') + '>识别</button>' +
+         '<span class="pm-count" id="cjCount">已粘贴 ' + S.cjText.length + ' 字</span></div>';
+    h += '</div><div class="pm-right">';
+    if (!r) {
+      h += '<div class="pm-empty">粘好表格，点「识别」<br>会按 <b>姓名 + 学校/专业</b> 对应到学生：<br>' +
+           '<span style="color:var(--ok)">● 绿色 已对应</span> · ' +
+           '<span style="color:var(--warn)">● 黄色 仅姓名对</span> · ' +
+           '<span style="color:#b6bdc9">● 灰色 对不上</span></div>';
+    } else {
+      var matched = r.rows.filter(function (x) { return x.confidence !== 'none'; }).length;
+      h += '<div class="pm-stats"><b>' + matched + ' / ' + r.total + ' 人对应上</b>' +
+           '<span>对不上 ' + (r.total - matched) + ' 人</span></div>';
+      r.rows.forEach(function (row) {
+        var on = !!S.cjChecked[row.name];
+        var hasVal = row.chenjiang && String(row.chenjiang).trim();
+        h += '<label class="pm-item ' + row.confidence + (on ? '' : ' off') + '">' +
+             '<input type="checkbox" data-cjcheck="' + esc(row.name) + '"' + (on ? ' checked' : '') + '>' +
+             '<span class="pm-dot"></span>' +
+             '<span class="pm-name">' + esc(row.name) + (row.note ? '<span class="has">' + esc(row.note) + '</span>' : '') + '</span>' +
+             '<span class="pm-val" title="' + esc(row.chenjiang) + '">' + (hasVal ? esc(row.chenjiang) : '<span class="muted">（晨讲列空）</span>') + '</span>' +
+             '<span class="pm-tag">' + (row.confidence === 'exact' ? '已对应' : row.confidence === 'name' ? '仅姓名对' : '对不上') + '</span>' +
+             '</label>';
+      });
+      if (!matched) {
+        h += '<div class="pm-tip">一个都没对应上。检查一下姓名是不是和系统里完全一致（比如「武汉理工」和「武汉理工大学」），或先在「添加学生」里把人建好。</div>';
+      }
+    }
+    h += '</div></div>';
+    h += '<div class="pm-foot">' +
+         '<span class="note">写入的是「晨讲」字段，已有的会覆盖成新值</span><span class="sp"></span>' +
+         '<button class="btn-ghost" data-cjclose="1">取消</button>' +
+         '<button class="btn-primary" data-cjapply="1"' + (r && matched ? '' : ' disabled style="opacity:.4"') + '>确认写入</button>' +
+         '</div>';
+    h += '</div></div>';
+    root.innerHTML = h;
+    /* 文本框实时回写 S.cjText + 联动识别按钮，避免重渲染丢字 */
+    var ci = document.getElementById('cjInput');
+    if (ci) {
+      ci.addEventListener('input', function (e) {
+        S.cjText = e.target.value;
+        var c = document.getElementById('cjCount');
+        if (c) c.textContent = '已粘贴 ' + S.cjText.length + ' 字';
+        var btn = document.querySelector('[data-cjdo]');
+        if (btn) btn.disabled = !S.cjText.trim();
+      });
+    }
+  }
+
 
   /* ============================================================
    * 课堂展示（星一 · 等级版）
@@ -23087,7 +24362,7 @@ async function tdNavWeek(delta) {
   var AI_CHAT_ENDPOINT = (location.protocol === 'file:')
     ? 'http://127.0.0.1:8848/ai' : 'ai';
 
-  var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday',
+  var AI_PROFILE_KEYS = ['name_cn', 'name_en', 'school', 'major', 'grade', 'hometown', 'birthday', 'chenjiang',
     'gaokao_english', 'self_drive', 'english_history', 'why_oral', 'college_plan', 'stage2_expect',
     'self_problem', 'breakthrough', 'strengths', 'proudest', 'dream', 'idol', 'mental_health'];
 
@@ -23241,6 +24516,86 @@ async function tdNavWeek(delta) {
     if (aiState().busy) return;
     if (AI_REC.mr && AI_REC.mr.state === 'recording') aiVoiceStop();
     else aiVoiceStart();
+  }
+
+  /* ===== 发图片：读图识别（晨讲表截图等） =====
+   * 图片转 base64 → 后端视觉模型读成文字 → 文字交给 DeepSeek 走现有「识别→确认写入」流程。 */
+  var AI_IMG_INPUT = null;
+
+  function aiImgClick() {
+    var st = aiState();
+    if (st.busy) return;
+    if (!AI_IMG_INPUT) {
+      AI_IMG_INPUT = document.createElement('input');
+      AI_IMG_INPUT.type = 'file';
+      AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.style.display = 'none';
+      document.body.appendChild(AI_IMG_INPUT);
+      AI_IMG_INPUT.addEventListener('change', aiImgSelected);
+    }
+    AI_IMG_INPUT.value = '';
+    AI_IMG_INPUT.click();
+  }
+
+  async function aiImgSelected(e) {
+    var f = e.target && e.target.files && e.target.files[0];
+    if (!f) return;
+    var st = aiState();
+    if (st.busy) return;
+    /* 图片大小上限 6MB（后端同限），超了直接拒，别让老师等半天再报错 */
+    if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再发（6MB 以内）'); return; }
+    st.busy = true;
+    st.views.push({ role: 'user', text: '[图片] ' + (f.name || '未命名图片') });
+    aiStartProgress('正在读图识别…');
+    await renderAi();
+    try {
+      var dataUrl = await readFileAsDataUrl(f);
+      var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
+      var mime = m ? m[1] : 'image/png';
+      var b64 = dataUrl.replace(/^data:image\/[a-z+]+;base64,/, '');
+      var base = AI_CHAT_ENDPOINT;
+      var url = base.replace(/\/ai$/, '') + '/ai/vision' + (shareCode() ? ('?' + (base.indexOf('?') >= 0 ? '&' : '') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+        body: JSON.stringify({ image: dataUrl, mime: mime })
+      });
+      var j = null;
+      try { j = await res.json(); } catch (err) { j = null; }
+      if (!j || !j.ok) {
+        st.views.push({ role: 'error', text: '读图没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
+      } else {
+        var txt = String(j.text || '').trim();
+        if (!txt || txt.indexOf('未识别到表格') >= 0) {
+          st.views.push({ role: 'error', text: '没从图片里认出表格。可以换个清晰点的截图，或直接把表格文字粘贴进来。' });
+        } else {
+          /* 读出的表格文字交给 DeepSeek：让它按姓名匹配学生、把「晨讲」填进档案。
+           * 走现有 confirm 流程，老师确认才落库。 */
+          var instruct = '下面是从晨讲表图片里读出来的内容，每一行是「姓名｜学校｜专业｜晨讲讲师名」。' +
+            '请先用 searchStudents / listClasses 确认这些学生在哪个班，然后调用 fillStudentInfo 把「晨讲」字段填进对应学生的档案（fields 里只用 chenjiang 这个键）。' +
+            '对不上的学生（姓名或学校专业对不上的）列出来告诉我，不要硬填。\n\n【表格内容】\n' + txt;
+          st.msgs.push({ role: 'user', content: instruct });
+          st.views.push({ role: 'note', text: '已读图，识别出 ' + txt.split('\n').filter(function (l) { return l.trim(); }).length + ' 行，正在对应学生…' });
+        }
+      }
+    } catch (err) {
+      st.views.push({ role: 'error', text: '读图失败：' + String(err && err.message || err) });
+    }
+    aiStopProgress();
+    st.busy = false;
+    await renderAi();
+    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
+      await aiRunLoop();
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error('文件读取失败')); };
+      r.readAsDataURL(file);
+    });
   }
 
   function aiTime(ts) {
@@ -23764,6 +25119,7 @@ async function tdNavWeek(delta) {
 
     h += '<div class="ai-inputbar"><textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）"></textarea>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
+      '<button class="ai-mic" data-ai-img="1" title="发图片（晨讲表截图等，AI 读图识别）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
 
@@ -23780,6 +25136,7 @@ async function tdNavWeek(delta) {
       '<button class="ai-chip" data-ai-chip="diagnose">班级诊断</button>' +
       '<button class="ai-chip" data-ai-chip="student">填学生信息</button>' +
       '<button class="ai-chip" data-ai-chip="homework">填作业表</button>' +
+      '<button class="ai-chip" data-ai-chip="chenjiang">填晨讲表</button>' +
       '<button class="ai-chip" data-ai-chip="export">导出评价表</button>' +
       '</div></div>' + aiAuditHtml(audit) + '</div>';
 
@@ -24007,6 +25364,7 @@ async function tdNavWeek(delta) {
     if (kind === 'diagnose') return aiSetInput('帮我诊断一下「」这个班：主要问题是什么，下一步怎么做？');
     if (kind === 'student') return aiSetInput('帮我填学生信息。原资料如下：\n');
     if (kind === 'homework') return aiSetInput('帮我把下面这份作业接龙填进作业表：\n');
+    if (kind === 'chenjiang') return aiSetInput('帮我把下面这份晨讲表填进学生档案的「晨讲」字段（表里有：姓名、学校、专业、晨讲讲师名）：\n');
     if (kind === 'export') return aiExportPicker();
   }
 
@@ -24939,6 +26297,7 @@ async function tdNavWeek(delta) {
     var aiCsvEl = t.closest && t.closest('[data-ai-csv]');
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
+    if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');
     if (aiAskEl) { aiAsk(aiAskEl.getAttribute('data-ai-ask')); return; }
@@ -26252,6 +27611,50 @@ async function tdNavWeek(delta) {
       if (!S.pfImp.classId) S.pfImp.classId = S.stuClass || 'all';
       if (!S.pfImp.status && !S.pfImp.loading) loadPfStatus();
       renderPfModal();
+      return;
+    }
+    /* ---- 晨讲表导入 ---- */
+    if (t.closest('[data-cjopen]')) {
+      S.cjOpen = true; S.cjResult = null; S.cjChecked = {}; S.cjText = '';
+      renderChengjiangModal();
+      var cji = document.getElementById('cjInput');
+      if (cji) cji.focus();
+      return;
+    }
+    if (t.closest('[data-cjclose]') || (t.hasAttribute && t.hasAttribute('data-mask') && !t.closest('[data-cjopen]'))) {
+      S.cjOpen = false; S.cjResult = null;
+      renderChengjiangModal();
+      return;
+    }
+    if (t.closest('[data-cjdo]')) {
+      if (!String(S.cjText || '').trim()) { toast('先粘贴晨讲表'); return; }
+      var cjr = await DB.previewChengjiang(S.cjText);
+      S.cjResult = cjr;
+      S.cjChecked = {};
+      cjr.rows.forEach(function (row) {
+        /* 默认只勾「已对应」的（exact + name），对不上的不勾 */
+        S.cjChecked[row.name] = row.confidence !== 'none' && !!String(row.chenjiang || '').trim();
+      });
+      renderChengjiangModal();
+      if (!cjr.total) toast('没认出表格，检查一下格式');
+      else if (!cjr.matchedCount) toast('没对应上任何学生，先核对姓名或先加人');
+      return;
+    }
+    var cjChkEl = t.closest('[data-cjcheck]');
+    if (cjChkEl) {
+      var nm = cjChkEl.getAttribute('data-cjcheck');
+      S.cjChecked[nm] = !S.cjChecked[nm];
+      return;
+    }
+    if (t.closest('[data-cjapply]')) {
+      if (!S.cjResult) return;
+      var picked = S.cjResult.rows.filter(function (row) { return S.cjChecked[row.name]; });
+      if (!picked.length) { toast('没有勾选任何学生'); return; }
+      var cjRes = await DB.applyChengjiang(picked);
+      if (!cjRes.ok) { toast(cjRes.error || '写入失败'); return; }
+      S.cjOpen = false; S.cjResult = null; S.cjText = '';
+      renderChengjiangModal();
+      toast('已写入 ' + cjRes.applied + ' 人的晨讲' + (cjRes.skipped ? '，跳过 ' + cjRes.skipped + ' 人' : ''), null, 'ok');
       return;
     }
     if (t.closest('[data-pfclose]')) {
@@ -31895,35 +33298,66 @@ var qrcode = function() {
       var pi = parseInt(t.getAttribute('data-tdp'), 10);
       var gi = t.getAttribute('data-tdg');
       var ti = t.getAttribute('data-tdt');
+      var tgi = t.getAttribute('data-tdtg');
+      var tti = t.getAttribute('data-tdtt');
       var f = t.getAttribute('data-tdfield');
       var P = ed.working.periods[pi];
       if (!P) return;
+
+      /* 老师任务组字段 */
+      if (tgi != null) {
+        if (!P.teacherGroups) P.teacherGroups = [];
+        var TG = P.teacherGroups[parseInt(tgi, 10)];
+        if (!TG) return;
+        if (tti == null) {
+          if (f === 'name') TG.name = t.value;
+        } else {
+          var TT = (TG.tasks || [])[parseInt(tti, 10)];
+          if (!TT) return;
+          applyTaskField(TT, f, t.value);
+        }
+        ed.dirty = true; markDirty();
+        return;
+      }
+
       if (gi == null) {
-        P[f] = (f === 'name') ? t.value : (parseInt(t.value, 10) || 1);
+        /* 阶段级字段：name / lessonFrom / lessonTo */
+        if (f === 'name') P.name = t.value;
+        else P[f] = parseInt(t.value, 10) || 1;
       } else {
         var G = (P.groups || [])[parseInt(gi, 10)];
         if (!G) return;
         if (ti == null) {
           if (f === 'name') G.name = t.value;
-          else if (f === 'proofType') {
-            G.proof = t.value ? { type: t.value, label: (G.proof && G.proof.label) || '' } : null;
-          } else if (f === 'proofLabel') {
-            if (G.proof) G.proof.label = t.value;
-          }
         } else {
           var T = (G.tasks || [])[parseInt(ti, 10)];
           if (!T) return;
-          if (f === 'name') T.name = t.value;
-          else if (f === 'evidence') T.evidence = t.value;
-          else T[f] = parseInt(t.value, 10) || 1;
+          applyTaskField(T, f, t.value);
         }
       }
-      ed.dirty = true;
-      var el = document.getElementById('tdDirty');
-      if (el) { el.className = 'td-warn'; el.textContent = '有改动没保存'; }
+      ed.dirty = true; markDirty();
       return;
     }
   });
+
+  /* 任务字段的统一写入（学生/老师任务共用）：name/type/note/options/lessonFrom/lessonTo */
+  function applyTaskField(T, f, value) {
+    if (f === 'name') T.name = value;
+    else if (f === 'type') {
+      T.type = value;
+      if (value === 'choice' && !T.options) T.options = ['是', '否'];
+    }
+    else if (f === 'note') T.note = value;
+    else if (f === 'options') {
+      T.options = value.split(/[,，]/).map(function (o) { return o.trim(); }).filter(function (o) { return o; });
+    }
+    else T[f] = parseInt(value, 10) || 1;
+  }
+
+  function markDirty() {
+    var el = document.getElementById('tdDirty');
+    if (el) { el.className = 'td-warn'; el.textContent = '有改动没保存'; }
+  }
 
   /* ---------- click ---------- */
   document.addEventListener('click', async function (e) {
@@ -31947,6 +33381,13 @@ var qrcode = function() {
       return;
     }
 
+    /* 打开老师考核任务格子（一个班一份） */
+    if ((hit = t.closest('[data-tdteachercell]'))) {
+      var tk2 = hit.getAttribute('data-task');
+      if (S.todoClass) openTodoCell(S.todoClass, '__teacher__', tk2);
+      return;
+    }
+
     /* 从「我的待办」点进来 */
     if ((hit = t.closest('[data-tdopen]'))) {
       S.todoClass = hit.getAttribute('data-cls');
@@ -31957,6 +33398,17 @@ var qrcode = function() {
     }
 
     if (t.closest('[data-tdclosecell]')) { closeTodoCell(); return; }
+
+    /* 打勾选择：点选项即存，立刻上色 */
+    if ((hit = t.closest('[data-tdchoice]')) && S.todoCell) {
+      var cc0 = S.todoCell;
+      var choiceVal = hit.getAttribute('data-tdchoice');
+      var rr0 = await DB.todoSaveRecord(cc0.classId, cc0.studentId, cc0.taskId, { choice: choiceVal });
+      if (!rr0.ok) { toast(rr0.error || '保存失败'); return; }
+      toast('已选「' + choiceVal + '」');
+      await todoRefreshAll(true);
+      return;
+    }
 
     /* 存备注 / 标记完成 */
     if (t.closest('[data-tdsavecell]') && S.todoCell) {
@@ -31994,7 +33446,7 @@ var qrcode = function() {
       return;
     }
 
-    /* 拍照 / 上传（学生任务） */
+    /* 拍照 / 上传（学生任务 / 老师任务共用，student_id 决定存哪） */
     if (t.closest('[data-tdpickphoto]') && S.todoCell) {
       var c3 = S.todoCell;
       todoPickFile(async function (file) {
@@ -32005,49 +33457,6 @@ var qrcode = function() {
         else toast(up.error || '上传失败');
         await todoRefreshAll(true);
       }, true);
-      return;
-    }
-
-    /* 组级凭证面板 */
-    if ((hit = t.closest('[data-tdproof]'))) {
-      await openTodoProof(S.todoClass, hit.getAttribute('data-tdproof'));
-      return;
-    }
-    if (t.closest('[data-tdcloseproof]')) {
-      var root0 = document.getElementById('modalRoot');
-      if (root0) root0.innerHTML = '';
-      return;
-    }
-    if (t.closest('[data-tdpickproof]')) {
-      todoPickFile(async function (file) {
-        toast('正在压缩上传…');
-        var gid = S.todoProofGid;
-        var up = await DB.todoAddProofPhoto(S.todoClass, gid, file);
-        if (up.ok) toast('凭证已保存');
-        else if (up.queued) toast('先排队，联网后自动补');
-        else toast(up.error || '上传失败');
-        await renderTodoBoard();
-        await openTodoProof(S.todoClass, gid);
-      }, true);
-      /* 当前打开的是哪个组：从标题里反查太脆，存一份 */
-      return;
-    }
-    if (t.closest('[data-tdsaveproof]')) {
-      var gid2 = S.todoProofGid;
-      var pn = document.getElementById('tdProofNote');
-      var pr = await DB.todoSaveProof(S.todoClass, gid2, { note: pn ? pn.value : '' });
-      if (!pr.ok) { toast(pr.error || '保存失败'); return; }
-      toast('已保存');
-      await renderTodoBoard();
-      await openTodoProof(S.todoClass, gid2);
-      return;
-    }
-    if ((hit = t.closest('[data-tdproofdel]'))) {
-      var gid3 = S.todoProofGid;
-      var dr2 = await DB.todoDropProofPhoto(S.todoClass, gid3, hit.getAttribute('data-tdproofdel'));
-      if (!dr2.ok) { toast(dr2.error || '删不掉'); return; }
-      await renderTodoBoard();
-      await openTodoProof(S.todoClass, gid3);
       return;
     }
 
@@ -32110,8 +33519,8 @@ var qrcode = function() {
       var ed1 = S.todoTplEdit; if (!ed1) return;
       var id = 'p' + Date.now().toString(36);
       ed1.working.periods.push({
-        id: id, name: '新阶段', lessonFrom: 1, lessonTo: 6,
-        groups: [{ id: id + 'g1', name: '新任务组', proof: null, tasks: [] }]
+        id: id, name: '新阶段', lessonFrom: 1, lessonTo: 6, proof: null,
+        groups: [{ id: id + 'g1', name: '新任务组', tasks: [] }]
       });
       ed1.dirty = true;
       await renderTodoBoard();
@@ -32123,7 +33532,7 @@ var qrcode = function() {
       var pi2 = parseInt(hit.getAttribute('data-tdaddgroup'), 10);
       var P2 = ed2.working.periods[pi2]; if (!P2) return;
       if (!P2.groups) P2.groups = [];
-      P2.groups.push({ id: 'g' + Date.now().toString(36), name: '新任务组', proof: null, tasks: [] });
+      P2.groups.push({ id: 'g' + Date.now().toString(36), name: '新任务组', tasks: [] });
       ed2.dirty = true;
       await renderTodoBoard();
       return;
@@ -32138,9 +33547,62 @@ var qrcode = function() {
       if (!G3.tasks) G3.tasks = [];
       G3.tasks.push({
         id: 't' + Date.now().toString(36), name: '新任务',
-        lessonFrom: P3.lessonFrom, lessonTo: P3.lessonTo, evidence: 'either'
+        lessonFrom: P3.lessonFrom, lessonTo: P3.lessonTo, type: 'either', note: 'optional'
       });
       ed3.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    /* 老师任务组增删 */
+    if ((hit = t.closest('[data-tdaddteachergroup]'))) {
+      var e1 = S.todoTplEdit; if (!e1) return;
+      var pi1 = parseInt(hit.getAttribute('data-tdaddteachergroup'), 10);
+      var P1 = e1.working.periods[pi1]; if (!P1) return;
+      if (!P1.teacherGroups) P1.teacherGroups = [];
+      P1.teacherGroups.push({ id: 'tg' + Date.now().toString(36), name: '老师考核', tasks: [] });
+      e1.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tdaddteachertask]'))) {
+      var e2 = S.todoTplEdit; if (!e2) return;
+      var pp = hit.getAttribute('data-tdaddteachertask').split(',');
+      var P2t = e2.working.periods[parseInt(pp[0], 10)];
+      var TG = P2t && (P2t.teacherGroups || [])[parseInt(pp[1], 10)];
+      if (!TG) return;
+      if (!TG.tasks) TG.tasks = [];
+      TG.tasks.push({
+        id: 'tt' + Date.now().toString(36), name: '新考核',
+        lessonFrom: P2t.lessonFrom, lessonTo: P2t.lessonTo, type: 'photo', note: 'optional'
+      });
+      e2.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tddelteachergroup]'))) {
+      var e3 = S.todoTplEdit; if (!e3) return;
+      var gg = hit.getAttribute('data-tddelteachergroup').split(',');
+      var P3t = e3.working.periods[parseInt(gg[0], 10)];
+      if (!P3t || !P3t.teacherGroups) return;
+      if (!confirm('删掉这个老师任务组？')) return;
+      P3t.teacherGroups.splice(parseInt(gg[1], 10), 1);
+      e3.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tddelteachertask]'))) {
+      var e4 = S.todoTplEdit; if (!e4) return;
+      var dd = hit.getAttribute('data-tddelteachertask').split(',');
+      var P4t = e4.working.periods[parseInt(dd[0], 10)];
+      var TG4 = P4t && (P4t.teacherGroups || [])[parseInt(dd[1], 10)];
+      if (!TG4) return;
+      if (!confirm('删掉这个老师任务？')) return;
+      TG4.tasks.splice(parseInt(dd[2], 10), 1);
+      e4.dirty = true;
       await renderTodoBoard();
       return;
     }
@@ -32264,12 +33726,6 @@ var qrcode = function() {
       return;
     }
   });
-
-  /* 打开组级凭证面板时记住是哪个组 —— 按钮上带 groupId 会跟标题对不上 */
-  document.addEventListener('click', function (e) {
-    var hit = e.target && e.target.closest && e.target.closest('[data-tdproof]');
-    if (hit) S.todoProofGid = hit.getAttribute('data-tdproof');
-  }, true);
 
   /* ============================================================
    * 升学待办 · 页面（2026-11-28）
@@ -32417,7 +33873,7 @@ var qrcode = function() {
       return;
     }
 
-    if (!b.students.length) {
+    if (!b.students.length && !(b.teacherFlat && b.teacherFlat.length)) {
       h += emptyState({ icon: '＋', title: '这个班还没有学生', desc: '加了学生，待办格子才会出现。', btns: '' });
       view.innerHTML = h;
       return;
@@ -32426,9 +33882,54 @@ var qrcode = function() {
     /* 手机屏塞 11 列只会横着滑到烦，窄屏改成「一个学生一张卡」 */
     var isMobile = false;
     try { isMobile = window.matchMedia('(max-width: 700px)').matches; } catch (e) { isMobile = false; }
-    h += isMobile ? todoCardsHtml(b) : todoMatrixHtml(b);
+    if (isMobile) {
+      h += todoCardsHtml(b);
+    } else {
+      /* 老师考核上半区 + 学生跟进下半区（学生任务为空时只显示老师考核） */
+      h += todoProofZoneHtml(b);
+      if (b.flat && b.flat.length) h += todoMatrixHtml(b);
+    }
     view.innerHTML = h;    renderAllModals();
     todoHydrateThumbs();
+  }
+
+  /* ---------- 上半区：老师考核（任务组结构，一个班一份） ----------
+   * 渲染老师任务组里的任务，跟学生任务结构对称：组 → 任务。
+   * 每个任务一个格子，点开填写（照片/文字/打勾），状态上色。 */
+  function todoProofZoneHtml(b) {
+    if (!b.teacherFlat || !b.teacherFlat.length) return '';
+    var h = '<div class="td-proof-zone">';
+    h += '<div class="td-zone-h">老师考核 <span class="td-zone-sub">一个班一份 · 交教总或校长</span></div>';
+    h += '<div class="mx-wrap"><table class="td-matrix td-teacher"><thead>';
+
+    /* 阶段行 */
+    var spans = todoSpans(b.teacherFlat);
+    h += '<tr><th class="td-name" rowspan="2">老师考核</th>';
+    spans.forEach(function (p, i) {
+      h += '<th colspan="' + p.span + '" class="td-p' + ((i % 4) + 1) + '">' +
+           esc(p.name) + ' <span style="font-weight:400">L' + p.from + '-' + p.to + '</span></th>';
+    });
+    h += '</tr>';
+
+    /* 任务组行 */
+    h += '<tr>';
+    spans.forEach(function (p) {
+      p.groups.forEach(function (g) {
+        h += '<th colspan="' + g.span + '">' + esc(g.name) + '</th>';
+      });
+    });
+    h += '</tr>';
+
+    /* 任务行：老师任务一行（一个班一份，不是每学生一行） */
+    h += '</thead><tbody><tr><td class="td-name">考核留痕</td>';
+    b.teacherFlat.forEach(function (x) {
+      var cell = (b.teacherCells || {})[x.task.id] || { state: 'todo' };
+      var inner = todoCellInner(cell, x);
+      h += '<td><span class="td-cell s-' + cell.state + inner.cls + '" data-tdteachercell="1" ' +
+           'data-task="' + esc(x.task.id) + '" title="' + esc(inner.title) + '">' + inner.html + '</span></td>';
+    });
+    h += '</tr></tbody></table></div></div>';
+    return h;
   }
 
   /* 把列按阶段/任务组切成 span，表头要合并单元格 */
@@ -32443,7 +33944,7 @@ var qrcode = function() {
       P.span += 1;
       var G = P.groups[P.groups.length - 1];
       if (!G || G.id !== x.groupId) {
-        G = { id: x.groupId, name: x.groupName, proof: x.proof, span: 0 };
+        G = { id: x.groupId, name: x.groupName, span: 0 };
         P.groups.push(G);
       }
       G.span += 1;
@@ -32488,28 +33989,18 @@ var qrcode = function() {
     var h = '<div class="mx-wrap"><table class="td-matrix"><thead>';
 
     /* 第一行：阶段 */
-    h += '<tr><th class="td-name" rowspan="3">学生</th>';
+    h += '<tr><th class="td-name" rowspan="2">学生</th>';
     spans.forEach(function (p, i) {
       h += '<th colspan="' + p.span + '" class="td-p' + ((i % 4) + 1) + '">' +
            esc(p.name) + ' <span style="font-weight:400">L' + p.from + '-' + p.to + '</span></th>';
     });
     h += '</tr>';
 
-    /* 第二行：任务组 + 组级凭证徽标 */
+    /* 第二行：任务组 */
     h += '<tr>';
     spans.forEach(function (p) {
       p.groups.forEach(function (g) {
-        var gs = (b.groups && b.groups[g.id]) || { state: 'none' };
-        var badge = '';
-        if (g.proof && g.proof.type) {
-          var txt = gs.state === 'ok' ? '凭证已交'
-            : gs.state === 'missing' ? '缺考核截图'
-              : '凭证待交';
-          var cls = gs.state === 'ok' ? 'ok' : (gs.state === 'missing' ? 'missing' : 'waiting');
-          badge = '<span class="td-proof ' + cls + '" data-tdproof="' + g.id + '" title="' +
-                  esc(g.proof.label || '') + '　点一下上传">' + txt + '</span>';
-        }
-        h += '<th colspan="' + g.span + '">' + esc(g.name) + badge + '</th>';
+        h += '<th colspan="' + g.span + '">' + esc(g.name) + '</th>';
       });
     });
     h += '</tr>';
@@ -32538,6 +34029,7 @@ var qrcode = function() {
   }
 
   /* 一个格子里面放什么（2026-11-28）：有图就显示缩略图，没图就显示文字摘要。
+   * choice 类型显示选择结果（是/否），不显示图。
    * 老师之前只能看到「1 图」，还得点进去才知道拍的是啥，等于没有留痕。
    * 图片链接是渲染完再批量换上的（签名链接），这里只放占位。 */
   function todoCellInner(cell, col) {
@@ -32545,6 +34037,20 @@ var qrcode = function() {
     var rec = cell.rec;
     var out = { cls: '', html: esc(stateLabel), title: cell.why || '' };
     if (cell.state !== 'done' && cell.state !== 'dup') return out;
+
+    var ty = col.task.type || col.task.evidence || 'either';
+
+    /* choice 类型：直接显示选择结果 */
+    if (ty === 'choice') {
+      var choice = rec && rec.choice;
+      if (choice) {
+        out.cls = ' has-choice';
+        out.html = '<span class="td-choice">' + esc(choice) + '</span>';
+        out.title = '选「' + choice + '」';
+        return out;
+      }
+      return out;
+    }
 
     var photos = rec && Array.isArray(rec.photos) ? rec.photos : [];
     var real = photos.filter(function (p) { return p && p.path; });
@@ -32657,10 +34163,13 @@ var qrcode = function() {
         : { level: level, rows: [], current: 0 };
     }
 
-    var stats = { periods: e.working.periods.length, tasks: 0 };
+    var stats = { periods: e.working.periods.length, tasks: 0, teacherTasks: 0 };
     e.working.periods.forEach(function (p) {
       (p.groups || []).forEach(function (g) {
         stats.tasks += (g.tasks || []).filter(function (t) { return !t.archived; }).length;
+      });
+      (p.teacherGroups || []).forEach(function (g) {
+        stats.teacherTasks += (g.tasks || []).filter(function (t) { return !t.archived; }).length;
       });
     });
 
@@ -32678,7 +34187,7 @@ var qrcode = function() {
 
     h += '<div class="td-bar">' +
          '<span class="td-k">' + (e.version ? ('线上版本 v' + e.version) : '还没发布过') + '</span>' +
-         '<span class="td-k">阶段 ' + stats.periods + ' · 任务 ' + stats.tasks + '</span>' +
+         '<span class="td-k">阶段 ' + stats.periods + ' · 学生任务 ' + stats.tasks + ' · 老师考核 ' + stats.teacherTasks + '</span>' +
          (e.isSeed ? '<span class="td-warn">当前是预置草稿，还没发布</span>' : '') +
          (e.dirty ? '<span class="td-warn" id="tdDirty">有改动没保存</span>' : '<span class="td-ok" id="tdDirty">已保存</span>') +
          '</div>';
@@ -32739,38 +34248,103 @@ var qrcode = function() {
            '<button class="mx-mini danger" data-tddelperiod="' + pi + '">删阶段</button>' +
            '</div>';
 
+      /* 老师考核任务组（2026-12-06：与学生任务组对称，一个班一份） */
+      h += '<div style="padding:8px 0 4px;border-top:1px solid var(--brand-line)">';
+      h += '<div class="td-ed-s" style="color:var(--brand-deep);font-weight:500">老师考核（一个班一份）</div>';
+      (p.teacherGroups || []).forEach(function (tg, tgi) {
+        h += '<div class="td-ed-row" style="border-top:0">' +
+             '<span class="td-ed-s">老师组</span>' +
+             '<input type="text" value="' + esc(tg.name) + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdfield="name" maxlength="30">' +
+             '<button class="mx-mini danger" data-tddelteachergroup="' + pi + ',' + tgi + '">删组</button>' +
+             '</div>';
+
+        (tg.tasks || []).forEach(function (tt, tti) {
+          var tty = tt.type || tt.evidence || 'either';
+          var tnote = tt.note || 'optional';
+          h += '<div class="td-ed-row' + (tt.archived ? ' td-ed-archived' : '') + '">' +
+               '<input type="text" value="' + esc(tt.name) + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="name" maxlength="40">' +
+               '<span class="td-ed-s">L</span>' +
+               '<input type="number" min="1" max="200" value="' + tt.lessonFrom + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="lessonFrom">' +
+               '<span class="td-ed-s">-</span>' +
+               '<input type="number" min="1" max="200" value="' + tt.lessonTo + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="lessonTo">' +
+               '<select data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="type">' +
+               '<option value="photo"' + (tty === 'photo' ? ' selected' : '') + '>必须照片</option>' +
+               '<option value="either"' + (tty === 'either' ? ' selected' : '') + '>图或文字</option>' +
+               '<option value="text"' + (tty === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<option value="choice"' + (tty === 'choice' ? ' selected' : '') + '>打勾选择</option>' +
+               '</select>' +
+               '<select data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="note">' +
+               '<option value="optional"' + (tnote === 'optional' ? ' selected' : '') + '>备注选填</option>' +
+               '<option value="required"' + (tnote === 'required' ? ' selected' : '') + '>备注必填</option>' +
+               '<option value="none"' + (tnote === 'none' ? ' selected' : '') + '>无备注</option>' +
+               '</select>' +
+               '<button class="mx-mini danger" data-tddelteachertask="' + pi + ',' + tgi + ',' + tti + '">删</button>' +
+               '</div>';
+
+          /* choice 类型：选项配置 */
+          if (tty === 'choice') {
+            var toptsStr = (Array.isArray(tt.options) ? tt.options : ['是', '否']).join(',');
+            h += '<div class="td-ed-row" style="padding-left:12px">' +
+                 '<span class="td-ed-s">选项</span>' +
+                 '<input type="text" style="flex:1" value="' + esc(toptsStr) + '" ' +
+                 'data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="options" maxlength="60">' +
+                 '<span class="td-ed-s">逗号分隔</span>' +
+                 '</div>';
+          }
+        });
+
+        h += '<div class="td-ed-row" style="border-top:0;padding-top:2px">' +
+             '<button class="mx-mini" data-tdaddteachertask="' + pi + ',' + tgi + '">＋ 加老师任务</button>' +
+             '</div>';
+      });
+
+      h += '<div class="td-ed-row" style="border-top:0">' +
+           '<button class="mx-mini" data-tdaddteachergroup="' + pi + '">＋ 加老师任务组</button>' +
+           '</div></div>';
+
       (p.groups || []).forEach(function (g, gi) {
         h += '<div style="padding:8px 0 4px;border-top:1px solid var(--line-soft)">';
         h += '<div class="td-ed-row" style="border-top:0">' +
              '<span class="td-ed-s">任务组</span>' +
              '<input type="text" value="' + esc(g.name) + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="name" maxlength="30">' +
-             '<span class="td-ed-s">凭证</span>' +
-             '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="proofType">' +
-             '<option value=""' + (!g.proof || !g.proof.type ? ' selected' : '') + '>不需要</option>' +
-             '<option value="photo"' + (g.proof && g.proof.type === 'photo' ? ' selected' : '') + '>照片</option>' +
-             '<option value="text"' + (g.proof && g.proof.type === 'text' ? ' selected' : '') + '>文字</option>' +
-             '</select>' +
-             '<input type="text" style="flex:2" placeholder="凭证说明，比如：上交跟教总 or 校长考核截图" ' +
-             'value="' + esc((g.proof && g.proof.label) || '') + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="proofLabel" maxlength="60">' +
              '<button class="mx-mini danger" data-tddelgroup="' + pi + ',' + gi + '">删组</button>' +
              '</div>';
 
         (g.tasks || []).forEach(function (t, ti) {
+          var ty = t.type || t.evidence || 'either';
+          var notePolicy = t.note || 'optional';
           h += '<div class="td-ed-row' + (t.archived ? ' td-ed-archived' : '') + '">' +
                '<input type="text" value="' + esc(t.name) + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="name" maxlength="40">' +
                '<span class="td-ed-s">L</span>' +
                '<input type="number" min="1" max="200" value="' + t.lessonFrom + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="lessonFrom">' +
                '<span class="td-ed-s">-</span>' +
                '<input type="number" min="1" max="200" value="' + t.lessonTo + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="lessonTo">' +
-               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="evidence">' +
-               '<option value="photo"' + (t.evidence === 'photo' ? ' selected' : '') + '>必须照片</option>' +
-               '<option value="either"' + (t.evidence === 'either' ? ' selected' : '') + '>图或文字</option>' +
-               '<option value="text"' + (t.evidence === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="type">' +
+               '<option value="photo"' + (ty === 'photo' ? ' selected' : '') + '>必须照片</option>' +
+               '<option value="either"' + (ty === 'either' ? ' selected' : '') + '>图或文字</option>' +
+               '<option value="text"' + (ty === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<option value="choice"' + (ty === 'choice' ? ' selected' : '') + '>打勾选择</option>' +
+               '</select>' +
+               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="note">' +
+               '<option value="optional"' + (notePolicy === 'optional' ? ' selected' : '') + '>备注选填</option>' +
+               '<option value="required"' + (notePolicy === 'required' ? ' selected' : '') + '>备注必填</option>' +
+               '<option value="none"' + (notePolicy === 'none' ? ' selected' : '') + '>无备注</option>' +
                '</select>' +
                (t.archived
                  ? '<button class="mx-mini" data-tdunarch="' + pi + ',' + gi + ',' + ti + '">恢复</button>'
                  : '<button class="mx-mini danger" data-tdarch="' + pi + ',' + gi + ',' + ti + '">归档</button>') +
                '</div>';
+
+          /* choice 类型：选项配置 */
+          if (ty === 'choice') {
+            var optsStr = (Array.isArray(t.options) ? t.options : ['是', '否']).join(',');
+            h += '<div class="td-ed-row" style="padding-left:12px">' +
+                 '<span class="td-ed-s">选项</span>' +
+                 '<input type="text" style="flex:1" value="' + esc(optsStr) + '" ' +
+                 'data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="options" maxlength="60">' +
+                 '<span class="td-ed-s">逗号分隔</span>' +
+                 '</div>';
+          }
         });
 
         h += '<div class="td-ed-row" style="border-top:0;padding-top:2px">' +
@@ -32814,10 +34388,15 @@ var qrcode = function() {
 
     var b = await DB.todoBoard(c.classId);
     if (!b) { closeTodoCell(); return; }
-    var col = b.flat.filter(function (x) { return x.task.id === c.taskId; })[0];
+    var isTeacher = c.studentId === '__teacher__';
+    var col = (isTeacher ? b.teacherFlat : b.flat).filter(function (x) { return x.task.id === c.taskId; })[0];
     if (!col) { closeTodoCell(); return; }
-    var stu = b.students.filter(function (s) { return s.id === c.studentId; })[0] || { name: '学生' };
-    var cell = (b.cells[c.studentId] || {})[c.taskId] || { state: 'todo' };
+    var stu = isTeacher
+      ? { name: '老师考核' }
+      : (b.students.filter(function (s) { return s.id === c.studentId; })[0] || { name: '学生' });
+    var cell = isTeacher
+      ? ((b.teacherCells || {})[c.taskId] || { state: 'todo' })
+      : ((b.cells[c.studentId] || {})[c.taskId] || { state: 'todo' });
     var rec = cell.rec;
 
     var h = '';
@@ -32826,33 +34405,56 @@ var qrcode = function() {
          '<span class="sp"></span><button class="x" data-tdclosecell="1">×</button></div>';
     h += '<div class="fb-body">';
 
+    var ty = col.task.type || col.task.evidence || 'either';
+    var notePolicy = col.task.note || 'optional';
+
     h += '<div class="td-cellinfo">' +
          esc(col.periodName) + ' · ' + esc(col.groupName) +
          '　L' + col.task.lessonFrom + '-' + col.task.lessonTo +
          '（现在第 ' + b.lessonNo + ' 课）<br>' +
-         '这一步要：<b>' + (col.task.evidence === 'photo' ? '照片'
-           : col.task.evidence === 'text' ? '文字说明' : '照片或文字都行') + '</b>' +
+         '这一步要：<b>' + (ty === 'photo' ? '照片'
+           : ty === 'text' ? '文字说明'
+             : ty === 'choice' ? '打勾选择'
+               : '照片或文字都行') + '</b>' +
          (cell.why ? '<br><span class="td-why">' + esc(cell.why) + '</span>' : '') +
          '</div>';
 
-    /* 照片墙 */
-    var photos = (rec && rec.photos) ? rec.photos : [];
-    h += '<div class="td-ph" id="tdPhotoWall">';
-    photos.forEach(function (p, i) {
-      if (p.pending) {
-        h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
-             '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
-      } else if (p.path) {
-        h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
-             '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+    /* choice 类型：选项按钮，不显示照片墙 */
+    if (ty === 'choice') {
+      var opts = col.task.options || ['是', '否'];
+      var curChoice = (rec && rec.choice) || '';
+      h += '<div class="td-choice-field">';
+      opts.forEach(function (o) {
+        h += '<button class="td-choice-btn' + (curChoice === o ? ' on' : '') + '" ' +
+             'data-tdchoice="' + esc(o) + '">' + esc(o) + '</button>';
+      });
+      h += '</div>';
+    } else {
+      /* 照片墙（photo / either） */
+      var photos = (rec && rec.photos) ? rec.photos : [];
+      h += '<div class="td-ph" id="tdPhotoWall">';
+      photos.forEach(function (p, i) {
+        if (p.pending) {
+          h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
+               '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+        } else if (p.path) {
+          h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
+               '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+        }
+      });
+      if (ty !== 'text') {
+        h += '<div class="td-ph-add" data-tdpickphoto="1">＋ 拍照<br>或上传</div>';
       }
-    });
-    h += '<div class="td-ph-add" data-tdpickphoto="1">＋ 拍照<br>或上传</div>';
-    h += '</div>';
+      h += '</div>';
+    }
 
-    h += '<div class="td-fld"><label>说明（选填，检查时会看）</label>' +
-         '<textarea id="tdNote" rows="3" maxlength="300" placeholder="比如：妈妈在场，确认连报，已发资料">' +
-         esc((rec && rec.note) || '') + '</textarea></div>';
+    /* 备注：按策略显隐 */
+    if (notePolicy !== 'none') {
+      var noteLabel = notePolicy === 'required' ? '备注（必填）' : '说明（选填，检查时会看）';
+      h += '<div class="td-fld"><label>' + noteLabel + '</label>' +
+           '<textarea id="tdNote" rows="3" maxlength="300" placeholder="比如：妈妈在场，确认连报，已发资料">' +
+           esc((rec && rec.note) || '') + '</textarea></div>';
+    }
 
     h += '</div><div class="fb-foot">';
     if (rec && !rec.revoked) {
@@ -32872,50 +34474,6 @@ var qrcode = function() {
         DB.todoPhotoUrl(p).then(function (url) {
           if (url && el.parentNode) el.src = url;
         });
-      })(imgs[i]);
-    }
-  }
-
-  /* 组级凭证面板（考核截图，一个班一份） */
-  async function openTodoProof(classId, groupId) {
-    var b = await DB.todoBoard(classId);
-    if (!b) return;
-    var col = b.flat.filter(function (x) { return x.groupId === groupId; })[0];
-    if (!col) return;
-    var g = (b.groups || {})[groupId] || { state: 'waiting' };
-    var proof = g.proof || null;
-    var root = document.getElementById('modalRoot');
-    var h = '';
-    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(480px,100%)">';
-    h += '<div class="pm-head"><b>组级凭证 · ' + esc(col.groupName) + '</b>' +
-         '<span class="sp"></span><button class="x" data-tdcloseproof="1">×</button></div>';
-    h += '<div class="fb-body">';
-    h += '<div class="td-cellinfo">整组做完要交给教总或校长的那份截图，<b>一个班交一份</b>，不是每个学生一份。<br>' +
-         esc((col.proof && col.proof.label) || '') + '</div>';
-    var photos = (proof && proof.photos) ? proof.photos : [];
-    h += '<div class="td-ph" id="tdProofWall">';
-    photos.forEach(function (p, i) {
-      if (p.pending) {
-        h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
-             '<span class="td-ph-x" data-tdproofdel="' + i + '">×</span></div>';
-      } else if (p.path) {
-        h += '<div class="td-ph-item"><img alt="凭证" data-tdimg="' + esc(p.thumb || p.path) + '">' +
-             '<span class="td-ph-x" data-tdproofdel="' + i + '">×</span></div>';
-      }
-    });
-    h += '<div class="td-ph-add" data-tdpickproof="1">＋ 拍照<br>或上传</div></div>';
-    h += '<div class="td-fld"><label>说明（选填）</label>' +
-         '<input type="text" id="tdProofNote" maxlength="120" value="' + esc((proof && proof.note) || '') + '" ' +
-         'placeholder="比如：11-28 已交教总，成绩 92"></div>';
-    h += '</div><div class="fb-foot"><span class="sp"></span>' +
-         '<button class="btn-ghost" data-tdcloseproof="1">关闭</button>' +
-         '<button class="btn-primary" data-tdsaveproof="1">保存</button></div></div></div>';
-    root.innerHTML = h;
-    var imgs = root.querySelectorAll('[data-tdimg]');
-    for (var i = 0; i < imgs.length; i++) {
-      (function (el) {
-        var p = el.getAttribute('data-tdimg');
-        DB.todoPhotoUrl(p).then(function (url) { if (url && el.parentNode) el.src = url; });
       })(imgs[i]);
     }
   }
@@ -33522,6 +35080,200 @@ var qrcode = function() {
         '<br><br>刷新页面重试；一直不行就清一下浏览器数据。</div>';
     });
   }
+
+/* ============================================================
+ * 主题切换（2026-12-06）
+ *
+ * 四套莫兰迪主题：竹露青提(默认) / 春莓序曲 / 紫薯奶方 / 鲸落于海。
+ * 机制：点色点 → body[data-theme] → CSS 变量整体换肤（见
+ * src/styles/23~26-theme-*.css）。不碰任何业务逻辑。
+ * 选择存 localStorage('xinghe_theme')，刷新后保持。
+ * 入口：侧栏底部一排色点（桌面端）。侧栏由登录后的渲染逻辑生成，
+ * 所以这里轮询等它出现再注入。
+ * ============================================================ */
+(function () {
+  'use strict';
+  var KEY = 'xinghe_theme';
+  var THEMES = [
+    ['zhuliu', '竹露青提 · 宣纸案头', '#66944F'],
+    ['chunmei', '春莓序曲 · 奶油软糖', '#CD6F6F'],
+    ['zishu', '紫薯奶方 · 雾紫书房', '#8671AC'],
+    ['jingluo', '鲸落于海 · 清爽工作板', '#44649F']
+  ];
+
+  /* 尽早恢复上次选择：JS 在 body 末尾执行，body 已存在 */
+  var saved = 'zhuliu';
+  try { saved = localStorage.getItem(KEY) || 'zhuliu'; } catch (err) { /* 隐私模式等 */ }
+  if (saved && saved !== 'zhuliu' && THEMES.some(function (t) { return t[0] === saved; })) {
+    document.body.setAttribute('data-theme', saved);
+  }
+
+  function markSelected(bar, theme) {
+    var dots = bar.querySelectorAll('.theme-dot');
+    for (var i = 0; i < dots.length; i++) {
+      var t = THEMES[i][0];
+      var on = t === theme;
+      dots[i].style.boxShadow = on
+        ? '0 0 0 2px var(--card), 0 0 0 3.5px ' + THEMES[i][2]
+        : 'none';
+    }
+  }
+
+  function build() {
+    var foot = document.querySelector('.side-foot');
+    if (!foot || foot.querySelector('.theme-sw')) return false;
+    var bar = document.createElement('div');
+    bar.className = 'theme-sw';
+    bar.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 12px 2px;';
+
+    var label = document.createElement('span');
+    label.textContent = '主题';
+    label.style.cssText = 'font-size:11px;color:var(--ink-3);letter-spacing:1px;flex:none;';
+    bar.appendChild(label);
+
+    THEMES.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'theme-dot';
+      b.title = t[1];
+      b.setAttribute('aria-label', '切换主题：' + t[1]);
+      b.style.cssText =
+        'width:15px;height:15px;border-radius:50%;border:1px solid rgba(0,0,0,.18);' +
+        'cursor:pointer;background:' + t[2] + ';padding:0;flex:none;transition:box-shadow .15s;';
+      b.addEventListener('click', function () {
+        try { localStorage.setItem(KEY, t[0]); } catch (err) { /* 忽略 */ }
+        if (t[0] === 'zhuliu') document.body.removeAttribute('data-theme');
+        else document.body.setAttribute('data-theme', t[0]);
+        markSelected(bar, t[0]);
+      });
+      bar.appendChild(b);
+    });
+
+    markSelected(bar, saved);
+    foot.appendChild(bar);
+    return true;
+  }
+
+  /* 侧栏是登录后由渲染逻辑生成的：轮询等它出现（最多 30 秒） */
+  var tries = 0;
+  var iv = setInterval(function () {
+    if (build()) { clearInterval(iv); }
+    else if (++tries > 60) { clearInterval(iv); }
+  }, 500);
+})();
+
+/* ============================================================
+ * 顶栏数据填充（2026-12-06）
+ *
+ * 顶栏（shell.html .topbar）显示：今天日期 / 星期 / 老师名。
+ * 纯展示，无新功能；搜索按钮走已有的 data-skopen 委托。
+ * 老师名在登录后由 boot 写入 S.teacherName，这里轮询补齐。
+ * ============================================================ */
+(function () {
+  'use strict';
+  var WK = '日一二三四五六';
+
+  function fill() {
+    var d = new Date();
+    var dateEl = document.getElementById('tbDate');
+    if (dateEl) dateEl.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    var wkEl = document.getElementById('tbWk');
+    if (wkEl) wkEl.textContent = '周' + WK[d.getDay()];
+    var raw = '';
+    try { raw = String(teacherName() || '').trim(); } catch (err) { raw = ''; }
+    var nm = raw && !/^老师$/.test(raw) ? teacherLabel() : '';
+    var nameEl = document.getElementById('tbName');
+    if (nameEl) nameEl.textContent = nm;
+    var avaEl = document.getElementById('tbAva');
+    if (avaEl) avaEl.textContent = raw && !/^老师$/.test(raw) ? raw.slice(0, 1) : '师';
+  }
+
+  fill();
+  /* S.teacherName 是登录后异步写入的，轮询补齐（最多约 24 秒） */
+  var t = 0;
+  var iv = setInterval(function () {
+    fill();
+    if (++t > 30) clearInterval(iv);
+  }, 800);
+})();
+
+/* ============================================================
+ * 页面角落图案（2026-12-06）
+ *
+ * 每个功能页一枚对应图案：今天=房子 教学=书 学生=人 升学=阶梯
+ * 问卷=表单 作业=笔 复盘=折线 提醒=铃铛 管理=盾 AI=星。
+ * 随 hash 路由切换；样式见 src/styles/28-page-motif.css
+ * （z-index:-1，压在面板下层，不接触文字）。纯装饰，无逻辑。
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  var SVGS = {
+    today: '<path d="M8 22 24 8l16 14"/><path d="M12 20v14a2 2 0 0 0 2 2h20a2 2 0 0 0 2-2V20"/><path d="M20 36V26h8v10"/>',
+    teach: '<path d="M24 12c-4-3-10-4-16-3v26c6-1 12 0 16 3 4-3 10-4 16-3V9c-6-1-12 0-16 3z"/><path d="M24 12v26"/>',
+    students: '<circle cx="24" cy="15" r="8"/><path d="M8 42c0-9 7-14 16-14s16 5 16 14"/>',
+    promo: '<path d="M6 42h36"/><path d="M10 42v-7h8v-8h8v-8h8v-7h8"/>',
+    forms: '<rect x="10" y="7" width="28" height="35" rx="3"/><path d="M17 17h14M17 24h14M17 31h8"/>',
+    homework: '<path d="M10 41h28"/><path d="M13 33 34 12l6 6-21 21h-6v-6z"/><path d="M31 15l6 6"/>',
+    report: '<path d="M7 41h35"/><path d="M11 34l9-9 6 5 13-14"/><circle cx="11" cy="34" r="1.6"/><circle cx="20" cy="25" r="1.6"/><circle cx="26" cy="30" r="1.6"/><circle cx="39" cy="16" r="1.6"/>',
+    remind: '<path d="M24 7a10 10 0 0 1 10 10c0 8 2.5 11 4.5 13.5h-29C11.5 28 14 25 14 17A10 10 0 0 1 24 7z"/><path d="M20 36a4.5 4.5 0 0 0 8 0"/>',
+    admin: '<path d="M24 6l16 6v12c0 10-7 16.5-16 20.5C15 40.5 8 34 8 24V12l16-6z"/><path d="M17 24l5 5 9-10"/>',
+    ai: '<path d="M24 6l5 13 13 5-13 5-5 13-5-13-13-5 13-5 5-13z"/>'
+  };
+  var WRAP = function (inner) {
+    return '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" ' +
+           'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+  };
+
+  function key() {
+    var h = location.hash || '#/';
+    if (h.indexOf('#/teach') === 0 || h.indexOf('#/schedule') === 0 || h.indexOf('#/show') === 0) return 'teach';
+    if (h.indexOf('#/students') === 0 || h.indexOf('#/student/') === 0) return 'students';
+    if (h.indexOf('#/promo') === 0 || h.indexOf('#/follow') === 0) return 'promo';
+    if (h.indexOf('#/forms') === 0 || h.indexOf('#/form/') === 0) return 'forms';
+    if (h.indexOf('#/homework') === 0) return 'homework';
+    if (h.indexOf('#/report') === 0) return 'report';
+    if (h.indexOf('#/remind') === 0) return 'remind';
+    if (h.indexOf('#/admin') === 0) return 'admin';
+    if (h.indexOf('#/ai') === 0) return 'ai';
+    return 'today';
+  }
+
+  function update() {
+    var svg = WRAP(SVGS[key()] || SVGS.today);
+    var el = document.getElementById('pageMotif');
+    if (el) el.innerHTML = svg;
+    /* 顶栏页签徽章：小尺寸同款图案，永远可见（角落水印可能被面板盖住） */
+    var badge = document.getElementById('tbPageIcon');
+    if (badge) badge.innerHTML = svg;
+  }
+
+  function boot() {
+    if (document.getElementById('pageMotif')) return;
+    var el = document.createElement('div');
+    el.id = 'pageMotif';
+    el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    /* 顶栏徽章：插在老师名前面 */
+    var topbar = document.querySelector('.topbar .tb-user');
+    if (topbar && !document.getElementById('tbPageIcon')) {
+      var badge = document.createElement('span');
+      badge.className = 'tb-page';
+      badge.id = 'tbPageIcon';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.title = '当前页面';
+      topbar.parentNode.insertBefore(badge, topbar);
+    }
+    update();
+    window.addEventListener('hashchange', update);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
 
   /* ============================================================
    * 管理后台 · 总览页（2026-12-05）
