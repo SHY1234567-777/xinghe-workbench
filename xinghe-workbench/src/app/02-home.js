@@ -126,7 +126,7 @@
              '<span class="hr-time num">' + esc(l.time || '—') + '</span>' +
              '<span class="hr-main">' + esc(l.className) + '</span>' +
              '<span class="hr-st' + (l.recorded ? ' ok' : '') + '">' +
-             (l.recorded ? (l.absentCount ? '缺 ' + l.absentCount + ' 人' : '全员到课') : '还没记') + '</span>' +
+             (l.recorded ? attendText(l) : '还没记') + '</span>' +
              '<span class="hr-act">' + (l.recorded ? '改' : '记录') + '</span>' +
              '</div>';
       });

@@ -1,7 +1,7 @@
 - generic [active] [ref=e1]:
   - generic [ref=e2]:
     - complementary [ref=e3]:
-      - generic "点一下改老师姓名" [ref=e4] [cursor=pointer]: 星禾教师工作台
+      - generic "点一下改老师姓名" [ref=e4] [cursor=pointer]: 星禾·教师智能工作台
       - generic [ref=e7]: 升学期工作台
       - navigation [ref=e8]:
         - link "今天" [ref=e9] [cursor=pointer]:

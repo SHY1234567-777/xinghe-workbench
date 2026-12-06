@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -51,6 +53,39 @@ class RoleBody(BaseModel):
 
 class ReminderSwitchBody(BaseModel):
     enabled: bool
+
+
+class RegionsBody(BaseModel):
+    regions: dict[str, str]
+
+
+class ExcludedBody(BaseModel):
+    subs: list[str]
+
+
+class OverrideBody(BaseModel):
+    subject: str
+    den: int | None = None
+    enrolled: int | None = None
+    note: str = ""
+
+
+class RegionBody(BaseModel):
+    name: str
+
+
+class RenameRegionBody(BaseModel):
+    old_name: str
+    new_name: str
+
+
+class CampusBody(BaseModel):
+    name: str
+
+
+class RenameCampusBody(BaseModel):
+    old_name: str
+    new_name: str
 
 
 def build_router(auth, require_user) -> APIRouter:
@@ -144,6 +179,131 @@ def build_router(auth, require_user) -> APIRouter:
     async def get_admin_overview(principal: Principal = Depends(require_admin)) -> dict:
         """管理员总览：所有老师的教学数据 + 升学待办完成情况，按校区分组。"""
         return admin_overview.overview()
+
+    @router.get("/admin/rank")
+    async def get_admin_rank(principal: Principal = Depends(require_admin)) -> dict:
+        """数据 PK 榜：集团总数据 + 阶段进度 + 片区榜 / 校区榜 / 老师榜（单报·连报）。"""
+        return admin_overview.rank()
+
+    @router.get("/admin/rank/config")
+    async def get_rank_config(principal: Principal = Depends(require_admin)) -> dict:
+        """读 PK 配置：校区→片区映射 + 排除老师名单。"""
+        return admin_overview.rank_config()
+
+    @router.get("/campus-list")
+    async def get_campus_list(principal: Principal = Depends(require_user)) -> dict:
+        """受控校区列表（登录即可读，老师设置校区时下拉用）。"""
+        return {"ok": True, "items": admin_overview._campus_list()}
+
+    @router.get("/my/rank")
+    async def get_my_rank(principal: Principal = Depends(require_user)) -> dict:
+        """老师查自己的校区排名（只返回自己的名次，不泄露他人明细）。"""
+        return admin_overview.my_rank(principal.subject)
+
+    @router.post("/admin/rank/config/regions")
+    async def set_rank_regions(body: RegionsBody, principal: Principal = Depends(require_admin)) -> dict:
+        """保存校区→片区映射（JSON：{"校区名":"片区名"}）。"""
+        admin_overview.save_regions(body.regions)
+        db.log_audit("rank.config.regions", actor_sub=principal.subject, target_sub="",
+                     detail=json.dumps(body.regions, ensure_ascii=False))
+        return {"ok": True}
+
+    @router.post("/admin/rank/config/region/add")
+    async def add_rank_region(body: RegionBody, principal: Principal = Depends(require_admin)) -> dict:
+        """新增片区。"""
+        try:
+            result = admin_overview.add_region(body.name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.region_add", actor_sub=principal.subject, target_sub="",
+                     detail=body.name)
+        return result
+
+    @router.post("/admin/rank/config/region/rename")
+    async def rename_rank_region(body: RenameRegionBody, principal: Principal = Depends(require_admin)) -> dict:
+        """重命名片区（同步更新映射）。"""
+        try:
+            result = admin_overview.rename_region(body.old_name, body.new_name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.region_rename", actor_sub=principal.subject, target_sub="",
+                     detail=f"{body.old_name} → {body.new_name}")
+        return result
+
+    @router.post("/admin/rank/config/region/delete")
+    async def delete_rank_region(body: RegionBody, principal: Principal = Depends(require_admin)) -> dict:
+        """删除片区（校区回到未分片区）。"""
+        try:
+            result = admin_overview.delete_region(body.name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.region_delete", actor_sub=principal.subject, target_sub="",
+                     detail=body.name)
+        return result
+
+    @router.post("/admin/rank/config/campus/add")
+    async def add_rank_campus(body: CampusBody, principal: Principal = Depends(require_admin)) -> dict:
+        """新增校区（受控实体）。"""
+        try:
+            result = admin_overview.add_campus(body.name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.campus_add", actor_sub=principal.subject, target_sub="",
+                     detail=body.name)
+        return result
+
+    @router.post("/admin/rank/config/campus/rename")
+    async def rename_rank_campus(body: RenameCampusBody, principal: Principal = Depends(require_admin)) -> dict:
+        """重命名校区（同步更新映射）。"""
+        try:
+            result = admin_overview.rename_campus(body.old_name, body.new_name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.campus_rename", actor_sub=principal.subject, target_sub="",
+                     detail=f"{body.old_name} → {body.new_name}")
+        return result
+
+    @router.post("/admin/rank/config/campus/delete")
+    async def delete_rank_campus(body: CampusBody, principal: Principal = Depends(require_admin)) -> dict:
+        """删除校区。"""
+        try:
+            result = admin_overview.delete_campus(body.name)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.config.campus_delete", actor_sub=principal.subject, target_sub="",
+                     detail=body.name)
+        return result
+
+    @router.post("/admin/rank/config/excluded")
+    async def set_rank_excluded(body: ExcludedBody, principal: Principal = Depends(require_admin)) -> dict:
+        """保存排除老师名单（sub 数组）。"""
+        admin_overview.save_excluded(body.subs)
+        db.log_audit("rank.config.excluded", actor_sub=principal.subject, target_sub="",
+                     detail=json.dumps(body.subs, ensure_ascii=False))
+        return {"ok": True}
+
+    @router.get("/admin/rank/overrides")
+    async def list_rank_overrides(principal: Principal = Depends(require_admin)) -> dict:
+        """录入台：列出所有人工修正值。"""
+        return admin_overview.list_overrides()
+
+    @router.post("/admin/rank/override")
+    async def set_rank_override(body: OverrideBody, principal: Principal = Depends(require_admin)) -> dict:
+        """录入台：设置某老师的人工修正值（应升/升学）。传 None 表示清除覆盖。"""
+        try:
+            result = admin_overview.set_teacher_override(
+                body.subject, body.den, body.enrolled, body.note, principal.subject)
+        except ValueError as e:
+            raise LocalPermissionDenied(str(e))
+        db.log_audit("rank.override", actor_sub=principal.subject, target_sub=body.subject,
+                     detail=json.dumps({"den": body.den, "enrolled": body.enrolled, "note": body.note},
+                                       ensure_ascii=False))
+        return result
+
+    @router.get("/admin/rank/audit")
+    async def list_rank_audit(principal: Principal = Depends(require_admin)) -> dict:
+        """审计：PK 相关操作留痕。"""
+        return admin_overview.list_rank_audit()
 
     @router.get("/admin/teacher/{subject}")
     async def get_admin_teacher(subject: str, principal: Principal = Depends(require_admin)) -> dict:

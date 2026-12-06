@@ -23,7 +23,7 @@
     var hero = '' +
       '<div class="lg-hero">' +
         '<div>' +
-          '<div class="lg-eyebrow">Teacher Workbench</div>' +
+          '<div class="lg-eyebrow">Xinghe · Intelligent Teacher Workbench</div>' +
           '<h1 class="lg-title">今天要做的，<em>一屏看完</em></h1>' +
           '<p class="lg-lead">课表、班级、学生、作业、周报都在一处。<br>' +
           '数据存在云端，换电脑、清缓存、换浏览器都能找回来。</p>' +
@@ -414,7 +414,29 @@
     var st0 = await DB.cloudState();
     S.cloudSignedIn = !!st0.signedIn;
     bindCloudState();
-    if (!S.cloudSignedIn) { renderLogin(); return; }
+    if (!S.cloudSignedIn) {
+      /* 生产环境不该出现登录页：容器 nginx 用 auth_request 挡着，页面能加载
+       * 就说明门禁已经放行。真走到这里只有两种可能：
+       *   1) 页面来自本地缓存（旧版），会话早就失效；
+       *   2) 会话在页面加载后被清掉。
+       * 两种情况都只能重新走一次天关。原来的手机号/密码登录在这个部署里
+       * 已经是死代码（00-local-cloud.js 的 signInWithPassword 只查 session），
+       * 摆在界面上只会让老师点了又点 —— 12-06 的「进不去」就是这么来的。
+       * 本地开发（node platform/dev.js）没有天关，保留登录页。
+       * 15 秒冷却：万一跳回天关后又没会话，别无限重定向，显示登录页让人看到状态。 */
+      if (location.protocol === 'https:' && /singho-global\.com$/i.test(location.hostname)) {
+        var GUARD = 'ciciTgRedirectAt';
+        var last = 0;
+        try { last = Number(sessionStorage.getItem(GUARD) || 0); } catch (e2) { last = 0; }
+        if (!last || Date.now() - last > 15000) {
+          try { sessionStorage.setItem(GUARD, String(Date.now())); } catch (e3) {}
+          location.replace('/auth/login?return_to=/');
+          return;
+        }
+      }
+      renderLogin();
+      return;
+    }
     await loadIdentity();
     route();
     scheduleRemindSync();
@@ -443,7 +465,7 @@
           S.isAdmin = !!(await DB.isAdmin());
         }
         if (typeof updateAdminNav === 'function') updateAdminNav();
-        var cr = await DB.listCampusOptions();
+        var cr = await DB.listManagedCampuses();
         if (cr && cr.ok) S.campusOptions = cr.items;
         if (S.dataOpen && typeof renderAllModals === 'function') renderAllModals();
       } catch (e) { /* 读不到就用内置候选，不影响使用 */ }

@@ -38,7 +38,7 @@ src/
     01-base.js            常量、12 态枚举、日期工具
     02-fields.js          学生 20 字段 + 对接表 13 项
     03-parse-profile.js   学生信息粘贴识别
-    04-weekly.js          周次评 9 项 + 作业记录
+    04-weekly.js          周自评 9 项 + 作业记录
     05-parse-roster.js    批量加学生的名单解析
     06-parse-checkin.js   微信接龙表解析
     07-rubric.js          评分表与提醒阈值

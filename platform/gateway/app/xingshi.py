@@ -68,8 +68,8 @@ def install(app, auth) -> None:
         auth,
         Config(
             version=SETTINGS.xingshi_version,
-            title="星禾教师工作台",
-            description="查询当前老师在星禾教师工作台里的身份与绑定状态，只读。",
+            title="星禾·教师智能工作台",
+            description="查询当前老师在星禾·教师智能工作台里的身份与绑定状态，只读。",
             endpoint=endpoint,
             allow_http=SETTINGS.xingshi_allow_http,
             limits=Limits(timeout_ms=10_000, max_result_bytes=16 << 10),

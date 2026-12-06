@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>校区升学系统 · MVP 演示</title>
+<style>
+:root{
+  --ink:#1c1917; --ink2:#44403c; --muted:#78716c; --faint:#a8a29e;
+  --paper:#fbfaf7; --card:#fff; --line:#e7e5e4; --line2:#f5f5f4;
+  --gold:#f59e0b; --gold-bg:#fffbeb; --silver:#d6d3d1; --bronze:#fdba74;
+  --hot:#b91c1c; --ok:#15803d;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.tnum{font-variant-numeric:tabular-nums}
+button{font-family:inherit;cursor:pointer}
+a{color:inherit}
+
+/* ---------- 外壳 ---------- */
+.appbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:24px;
+  padding:0 24px;height:56px;background:rgba(251,250,247,.92);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(8px);
+}
+.brand{font-size:13px;font-weight:500;letter-spacing:.02em;white-space:nowrap}
+.brand small{display:block;font-size:10px;color:var(--faint);font-weight:400;letter-spacing:.16em}
+.nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+.nav a{
+  padding:6px 12px;border-radius:8px;font-size:13px;text-decoration:none;
+  color:var(--muted);white-space:nowrap;
+}
+.nav a:hover{background:#f0eee9;color:var(--ink)}
+.nav a.on{background:var(--ink);color:#fff}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.who b{color:var(--ink);font-weight:500}
+
+.banner{
+  display:flex;gap:10px;align-items:flex-start;
+  margin:0;padding:10px 24px;font-size:12px;line-height:1.6;
+  background:#fffbeb;border-bottom:1px solid #fde68a;color:#78350f;
+}
+.banner b{font-weight:500}
+.banner button{margin-left:auto;border:0;background:none;color:#a16207;font-size:16px;line-height:1;padding:0 4px}
+
+.wrap{max-width:1024px;margin:0 auto;padding:32px 24px 72px}
+h1{font-size:28px;font-weight:500;margin:4px 0 0;letter-spacing:-.02em}
+.sub{font-size:11px;letter-spacing:.2em;color:var(--faint)}
+h2{font-size:14px;font-weight:500;margin:0}
+.hint{font-size:12px;color:var(--muted);line-height:1.7}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pad{padding:16px 18px}
+.row{display:flex;align-items:center;gap:12px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mt{margin-top:12px}.mt2{margin-top:20px}.mt3{margin-top:32px}
+
+.tag-demo{
+  display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;
+  background:#fef3c7;color:#92400e;border:1px solid #fde68a;white-space:nowrap;
+}
+.tag{
+  display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;
+  border:1px solid var(--line);color:var(--muted);background:#fafaf9;
+}
+.tag.warn{border-color:#fed7aa;background:#fff7ed;color:#9a3412}
+.tag.agent{border-color:#ddd6fe;background:#f5f3ff;color:#5b21b6}
+
+/* ---------- 指标卡 ---------- */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 16px}
+.metric.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.metric .v{font-size:24px;line-height:1.2}
+.metric .k{font-size:11px;color:var(--faint);margin-top:4px}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:24px}
+.tabs button{
+  border:1px solid var(--line);background:var(--card);color:var(--ink2);
+  padding:6px 12px;border-radius:8px;font-size:12px;
+}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tabs button i{font-style:normal;font-size:10px;color:#b45309;margin-left:4px}
+.tabs button.on i{color:#fcd34d}
+
+/* ---------- 领奖台 ---------- */
+.podium{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;margin-top:12px}
+.pod{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:16px 10px;text-align:center}
+.pod.first{border-color:#fcd34d;background:var(--gold-bg);padding:24px 10px}
+.pod .pos{font-size:10px;letter-spacing:.16em;color:var(--faint)}
+.pod .nm{font-size:14px;margin-top:4px}
+.pod .rt{font-size:26px;margin-top:8px}
+.pod.first .rt{font-size:32px}
+.pod .fr{font-size:11px;color:var(--faint);margin-top:2px}
+
+/* ---------- 列表 ---------- */
+.list{border:1px solid var(--line);background:var(--card);border-radius:12px;overflow:hidden}
+.list .head{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line2);font-size:12px;color:var(--muted)}
+.rrow{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid var(--line2)}
+.rrow:last-child{border-bottom:0}
+.rk{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;font-size:11px;flex:0 0 auto;color:var(--faint)}
+.rk.g{background:var(--gold);color:#fff}
+.rk.s{background:var(--silver);color:#44403c}
+.rk.b{background:var(--bronze);color:#7c2d12}
+.rrow .nm{flex:1;font-size:14px}
+.rrow .rt{font-size:16px}
+.rrow .fr{font-size:11px;color:var(--faint);text-align:right}
+
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{
+  text-align:left;font-weight:400;font-size:11px;color:var(--faint);
+  padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;
+}
+td{padding:9px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.edit{
+  display:inline-block;min-width:44px;padding:2px 6px;border-radius:5px;
+  border:1px dashed transparent;color:var(--ink);cursor:text;
+}
+.edit{background:#fcfcfb;border-bottom:1px dashed #e0ddd8}
+.edit:hover{border-color:#d6d3d1;background:#f5f4f1}
+.edit.changed{border-color:#fcd34d;background:#fffbeb}
+input.cell{
+  width:56px;padding:2px 6px;font:inherit;text-align:right;
+  border:1px solid var(--ink);border-radius:5px;outline:none;
+}
+.bar{height:6px;border-radius:3px;background:#f0eee9;overflow:hidden;min-width:64px}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:3px}
+
+.pill{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;border:1px solid var(--line)}
+.pill.done{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+.pill.live{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}
+
+/* ---------- 提示 ---------- */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translateX(-50%);
+  background:var(--ink);color:#fff;font-size:12px;padding:9px 16px;border-radius:999px;
+  opacity:0;transition:.25s;pointer-events:none;z-index:50;white-space:nowrap;
+}
+.toast.on{opacity:1;bottom:36px}
+.toast.err{background:#b91c1c}
+
+/* ---------- 大屏 ---------- */
+body.screen-mode .appbar,body.screen-mode .banner,body.screen-mode .wrap{display:none}
+.screen{
+  position:fixed;inset:0;background:#0c0a09;color:#fafaf9;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+.screen[hidden]{display:none}
+.screen .stage{
+  width:1920px;height:1080px;padding:56px 64px;display:flex;flex-direction:column;gap:28px;
+  transform-origin:center center;
+}
+.screen .top{display:flex;align-items:flex-end;justify-content:space-between}
+.screen .top .t{font-size:34px;font-weight:500;letter-spacing:-.02em}
+.screen .top .s{font-size:16px;color:#78716c;margin-top:8px}
+.screen .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.screen .kpi{border:1px solid #292524;border-radius:14px;padding:20px 24px;background:#171412}
+.screen .kpi .v{font-size:44px;line-height:1.1}
+.screen .kpi .k{font-size:14px;color:#78716c;margin-top:8px}
+.screen .kpi.accent .v{color:#fbbf24}
+.screen .band{border:1px solid #292524;border-radius:14px;padding:22px 26px;background:#171412}
+.screen .band h3{margin:0 0 6px;font-size:16px;font-weight:500;color:#d6d3d1}
+.screen .grid3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:20px;flex:1;min-height:0}
+.screen .panel{border:1px solid #292524;border-radius:14px;background:#171412;padding:20px 22px;display:flex;flex-direction:column;min-height:0;transition:.4s}
+.screen .panel.live{border-color:#57534e;box-shadow:0 0 0 1px #57534e inset}
+.screen .panel h3{margin:0 0 14px;font-size:15px;font-weight:500;color:#a8a29e;display:flex;justify-content:space-between}
+.screen .srow{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:15px;border-bottom:1px solid #1f1c19}
+.screen .srow:last-child{border-bottom:0}
+.screen .srow .i{width:22px;color:#57534e;font-size:13px}
+.screen .srow .n{flex:1}
+.screen .srow .v{color:#fbbf24;font-size:15px}
+.screen .stagebar{display:flex;align-items:center;gap:14px;padding:9px 0;font-size:15px}
+.screen .stagebar .n{width:60px;color:#a8a29e}
+.screen .stagebar .bar{flex:1;height:10px;background:#292524}
+.screen .stagebar .bar i{background:#fbbf24}
+.screen .stagebar .v{width:76px;text-align:right;color:#fbbf24}
+.screen .foot{display:flex;justify-content:space-between;font-size:13px;color:#57534e}
+.screen .dots{display:flex;gap:6px}
+.screen .dots i{width:22px;height:3px;border-radius:2px;background:#292524;transition:.3s}
+.screen .dots i.on{background:#fbbf24}
+
+@media (max-width:760px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .appbar{gap:12px;padding:0 14px}
+  .wrap{padding:20px 14px 60px}
+  h1{font-size:22px}
+  .podium{grid-template-columns:1fr}
+  .pod.first{order:-1}
+}
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">校区升学系统<small>集团教学部</small></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="who"><b>admin</b> 管理员</div>
+</header>
+
+<div class="banner" id="banner">
+  <span>
+    <b>演示版</b>：榜单与集团总数是真实计算（149 条记录），其余页面为演示数据，会在标题旁标
+    <span class="tag-demo">演示</span>。
+  </span>
+  <button onclick="document.getElementById('banner').remove()">×</button>
+</div>
+
+<main class="wrap" id="view"></main>
+<div class="screen" id="screenRoot" hidden><div class="stage" id="stage"></div></div>
+<div class="toast" id="toast"></div>
+
+<script id="boot" type="application/json">{"data_version": 1, "calc_version": "2026.11.1", "current": "11月", "campuses": ["南京校区", "南昌校区", "合肥校区", "大连校区", "广州校区", "成都校区", "昆明校区", "杭州校区", "武汉校区", "福州校区", "西安校区", "郑州校区", "重庆校区", "长沙校区", "龙校区"], "figures": [{"value": "53.5%", "label": "学期 8–11 月 · 107 条"}, {"value": "56.5%", "label": "9 月 · 37 条"}, {"value": "56.4%", "label": "10 月 · 33 条"}, {"value": "30.7%", "label": "11 月 · 16 条"}], "periods": [{"label": "学期总榜", "months": ["8月", "9月", "10月", "11月"], "meta": "107 条 · 15 个校区有数据", "hint": "15 个校区全部有数据。 8–11 月合并计算，11 月数据未完成。", "rows": [{"name": "南昌校区", "rate": 0.6666666666666666, "sort_key": -0.667, "m": 88, "j": 132, "records": 5, "rate_pct": "66.7%", "rank": 1, "top": true, "zero": false, "thin": false}, {"name": "武汉校区", "rate": 0.6516129032258065, "sort_key": -0.652, "m": 101, "j": 155, "records": 6, "rate_pct": "65.2%", "rank": 2, "top": true, "zero": false, "thin": false}, {"name": "重庆校区", "rate": 0.5951417004048583, "sort_key": -0.595, "m": 147, "j": 247, "records": 9, "rate_pct": "59.5%", "rank": 3, "top": true, "zero": false, "thin": false}, {"name": "合肥校区", "rate": 0.5762081784386617, "sort_key": -0.576, "m": 155, "j": 269, "records": 10, "rate_pct": "57.6%", "rank": 4, "top": false, "zero": false, "thin": false}, {"name": "昆明校区", "rate": 0.574468085106383, "sort_key": -0.574, "m": 108, "j": 188, "records": 8, "rate_pct": "57.4%", "rank": 5, "top": false, "zero": false, "thin": false}, {"name": "杭州校区", "rate": 0.5652173913043478, "sort_key": -0.565, "m": 91, "j": 161, "records": 6, "rate_pct": "56.5%", "rank": 6, "top": false, "zero": false, "thin": false}, {"name": "龙校区", "rate": 0.5574324324324325, "sort_key": -0.557, "m": 165, "j": 296, "records": 11, "rate_pct": "55.7%", "rank": 7, "top": false, "zero": false, "thin": false}, {"name": "成都校区", "rate": 0.493006993006993, "sort_key": -0.493, "m": 141, "j": 286, "records": 11, "rate_pct": "49.3%", "rank": 8, "top": false, "zero": false, "thin": false}, {"name": "郑州校区", "rate": 0.4744897959183674, "sort_key": -0.474, "m": 93, "j": 196, "records": 9, "rate_pct": "47.4%", "rank": 9, "top": false, "zero": false, "thin": false}, {"name": "长沙校区", "rate": 0.4744897959183674, "sort_key": -0.474, "m": 93, "j": 196, "records": 8, "rate_pct": "47.4%", "rank": 9, "top": false, "zero": false, "thin": false}, {"name": "大连校区", "rate": 0.47368421052631576, "sort_key": -0.474, "m": 63, "j": 133, "records": 6, "rate_pct": "47.4%", "rank": 9, "top": false, "zero": false, "thin": false}, {"name": "广州校区", "rate": 0.47435897435897434, "sort_key": -0.474, "m": 37, "j": 78, "records": 3, "rate_pct": "47.4%", "rank": 9, "top": false, "zero": false, "thin": false}, {"name": "南京校区", "rate": 0.4583333333333333, "sort_key": -0.458, "m": 11, "j": 24, "records": 1, "rate_pct": "45.8%", "rank": 13, "top": false, "zero": false, "thin": true}, {"name": "西安校区", "rate": 0.45384615384615384, "sort_key": -0.454, "m": 118, "j": 260, "records": 10, "rate_pct": "45.4%", "rank": 14, "top": false, "zero": false, "thin": false}, {"name": "福州校区", "rate": 0.44339622641509435, "sort_key": -0.443, "m": 47, "j": 106, "records": 4, "rate_pct": "44.3%", "rank": 15, "top": false, "zero": false, "thin": false}], "tail": "", "absent": [], "sum": {"records": 107, "j": 2727, "k": 1458}, "overall": 0.5346534653465347, "key": "term", "overall_pct": "53.5%"}, {"label": "9 月榜", "months": ["9月"], "meta": "37 条 · 15 个校区有数据", "hint": "15 个校区全部有数据。", "rows": [{"name": "大连校区", "rate": 0.8, "sort_key": -0.8, "m": 16, "j": 20, "records": 1, "rate_pct": "80.0%", "rank": 1, "top": true, "zero": false, "thin": true}, {"name": "郑州校区", "rate": 0.7058823529411765, "sort_key": -0.706, "m": 48, "j": 68, "records": 3, "rate_pct": "70.6%", "rank": 2, "top": true, "zero": false, "thin": false}, {"name": "杭州校区", "rate": 0.6842105263157895, "sort_key": -0.684, "m": 39, "j": 57, "records": 2, "rate_pct": "68.4%", "rank": 3, "top": true, "zero": false, "thin": false}, {"name": "合肥校区", "rate": 0.6785714285714286, "sort_key": -0.679, "m": 19, "j": 28, "records": 1, "rate_pct": "67.9%", "rank": 4, "top": false, "zero": false, "thin": true}, {"name": "南昌校区", "rate": 0.673469387755102, "sort_key": -0.673, "m": 33, "j": 49, "records": 2, "rate_pct": "67.3%", "rank": 5, "top": false, "zero": false, "thin": false}, {"name": "武汉校区", "rate": 0.6516129032258065, "sort_key": -0.652, "m": 101, "j": 155, "records": 6, "rate_pct": "65.2%", "rank": 6, "top": false, "zero": false, "thin": false}, {"name": "长沙校区", "rate": 0.5918367346938775, "sort_key": -0.592, "m": 29, "j": 49, "records": 2, "rate_pct": "59.2%", "rank": 7, "top": false, "zero": false, "thin": false}, {"name": "龙校区", "rate": 0.5460122699386503, "sort_key": -0.546, "m": 89, "j": 163, "records": 6, "rate_pct": "54.6%", "rank": 8, "top": false, "zero": false, "thin": false}, {"name": "成都校区", "rate": 0.5454545454545454, "sort_key": -0.545, "m": 12, "j": 22, "records": 1, "rate_pct": "54.5%", "rank": 9, "top": false, "zero": false, "thin": true}, {"name": "西安校区", "rate": 0.5, "sort_key": -0.5, "m": 38, "j": 76, "records": 3, "rate_pct": "50.0%", "rank": 10, "top": false, "zero": false, "thin": false}, {"name": "重庆校区", "rate": 0.4810126582278481, "sort_key": -0.481, "m": 38, "j": 79, "records": 3, "rate_pct": "48.1%", "rank": 11, "top": false, "zero": false, "thin": false}, {"name": "南京校区", "rate": 0.4583333333333333, "sort_key": -0.458, "m": 11, "j": 24, "records": 1, "rate_pct": "45.8%", "rank": 12, "top": false, "zero": false, "thin": true}, {"name": "福州校区", "rate": 0.44339622641509435, "sort_key": -0.443, "m": 47, "j": 106, "records": 4, "rate_pct": "44.3%", "rank": 13, "top": false, "zero": false, "thin": false}, {"name": "昆明校区", "rate": 0.43478260869565216, "sort_key": -0.435, "m": 10, "j": 23, "records": 1, "rate_pct": "43.5%", "rank": 14, "top": false, "zero": false, "thin": true}, {"name": "广州校区", "rate": 0.17857142857142858, "sort_key": -0.179, "m": 5, "j": 28, "records": 1, "rate_pct": "17.9%", "rank": 15, "top": false, "zero": false, "thin": true}], "tail": "", "absent": [], "sum": {"records": 37, "j": 947, "k": 535}, "overall": 0.5649419218585006, "key": "2026-09", "overall_pct": "56.5%"}, {"label": "10 月榜", "months": ["10月"], "meta": "33 条 · 12 个校区有数据", "hint": "12 个校区有数据，其余 3 家本期无记录。", "rows": [{"name": "广州校区", "rate": 0.8, "sort_key": -0.8, "m": 20, "j": 25, "records": 1, "rate_pct": "80.0%", "rank": 1, "top": true, "zero": false, "thin": true}, {"name": "昆明校区", "rate": 0.7384615384615385, "sort_key": -0.738, "m": 48, "j": 65, "records": 3, "rate_pct": "73.8%", "rank": 2, "top": true, "zero": false, "thin": false}, {"name": "重庆校区", "rate": 0.6524822695035462, "sort_key": -0.652, "m": 92, "j": 141, "records": 5, "rate_pct": "65.2%", "rank": 3, "top": true, "zero": false, "thin": false}, {"name": "龙校区", "rate": 0.6309523809523809, "sort_key": -0.631, "m": 53, "j": 84, "records": 3, "rate_pct": "63.1%", "rank": 4, "top": false, "zero": false, "thin": false}, {"name": "南昌校区", "rate": 0.6071428571428571, "sort_key": -0.607, "m": 34, "j": 56, "records": 2, "rate_pct": "60.7%", "rank": 5, "top": false, "zero": false, "thin": false}, {"name": "长沙校区", "rate": 0.5769230769230769, "sort_key": -0.577, "m": 15, "j": 26, "records": 1, "rate_pct": "57.7%", "rank": 6, "top": false, "zero": false, "thin": true}, {"name": "大连校区", "rate": 0.5714285714285714, "sort_key": -0.571, "m": 32, "j": 56, "records": 2, "rate_pct": "57.1%", "rank": 7, "top": false, "zero": false, "thin": false}, {"name": "成都校区", "rate": 0.5481481481481482, "sort_key": -0.548, "m": 74, "j": 135, "records": 5, "rate_pct": "54.8%", "rank": 8, "top": false, "zero": false, "thin": false}, {"name": "杭州校区", "rate": 0.5185185185185185, "sort_key": -0.519, "m": 14, "j": 27, "records": 1, "rate_pct": "51.9%", "rank": 9, "top": false, "zero": false, "thin": true}, {"name": "西安校区", "rate": 0.5, "sort_key": -0.5, "m": 50, "j": 100, "records": 4, "rate_pct": "50.0%", "rank": 10, "top": false, "zero": false, "thin": false}, {"name": "合肥校区", "rate": 0.4918032786885246, "sort_key": -0.492, "m": 30, "j": 61, "records": 2, "rate_pct": "49.2%", "rank": 11, "top": false, "zero": false, "thin": false}, {"name": "郑州校区", "rate": 0.30851063829787234, "sort_key": -0.309, "m": 29, "j": 94, "records": 4, "rate_pct": "30.9%", "rank": 12, "top": false, "zero": false, "thin": false}], "tail": "南京、武汉、福州 共 3 家本期无记录，未列入榜内。", "absent": ["南京校区", "武汉校区", "福州校区"], "sum": {"records": 33, "j": 870, "k": 491}, "overall": 0.5643678160919541, "key": "2026-10", "overall_pct": "56.4%"}, {"label": "11 月榜", "months": ["11月"], "meta": "16 条 · 10 个校区有数据", "hint": "10 个校区有数据，其余 5 家本期无记录。", "rows": [{"name": "重庆校区", "rate": 0.6296296296296297, "sort_key": -0.63, "m": 17, "j": 27, "records": 1, "rate_pct": "63.0%", "rank": 1, "top": true, "zero": false, "thin": true}, {"name": "广州校区", "rate": 0.48, "sort_key": -0.48, "m": 12, "j": 25, "records": 1, "rate_pct": "48.0%", "rank": 2, "top": true, "zero": false, "thin": true}, {"name": "合肥校区", "rate": 0.43137254901960786, "sort_key": -0.431, "m": 22, "j": 51, "records": 2, "rate_pct": "43.1%", "rank": 3, "top": true, "zero": false, "thin": false}, {"name": "昆明校区", "rate": 0.41304347826086957, "sort_key": -0.413, "m": 19, "j": 46, "records": 2, "rate_pct": "41.3%", "rank": 4, "top": false, "zero": false, "thin": false}, {"name": "龙校区", "rate": 0.2916666666666667, "sort_key": -0.292, "m": 7, "j": 24, "records": 1, "rate_pct": "29.2%", "rank": 5, "top": false, "zero": false, "thin": true}, {"name": "长沙校区", "rate": 0.2765957446808511, "sort_key": -0.277, "m": 13, "j": 47, "records": 2, "rate_pct": "27.7%", "rank": 6, "top": false, "zero": false, "thin": false}, {"name": "大连校区", "rate": 0.2631578947368421, "sort_key": -0.263, "m": 15, "j": 57, "records": 3, "rate_pct": "26.3%", "rank": 7, "top": false, "zero": false, "thin": false}, {"name": "成都校区", "rate": 0.20408163265306123, "sort_key": -0.204, "m": 10, "j": 49, "records": 2, "rate_pct": "20.4%", "rank": 8, "top": false, "zero": false, "thin": false}, {"name": "西安校区", "rate": 0, "sort_key": 0, "m": 0, "j": 26, "records": 1, "rate_pct": "0.0%", "rank": 9, "top": false, "zero": true, "thin": true}, {"name": "杭州校区", "rate": 0, "sort_key": 0, "m": 0, "j": 22, "records": 1, "rate_pct": "0.0%", "rank": 9, "top": false, "zero": true, "thin": true}], "tail": "南京、南昌、武汉、福州、郑州 共 5 家本期无记录，未列入榜内。", "absent": ["南京校区", "南昌校区", "武汉校区", "福州校区", "郑州校区"], "sum": {"records": 16, "j": 374, "k": 115}, "overall": 0.3074866310160428, "key": "2026-11", "overall_pct": "30.7%"}]}</script>
+<script>
+const DATA = JSON.parse(document.getElementById('boot').textContent);
+const PERIODS = DATA.periods;
+const labels = { term: '学期总榜', '2026-09': '9 月', '2026-10': '10 月', '2026-11': '11 月' };
+
+const state = {
+  period: PERIODS.find(p => p.months[0] === DATA.current)?.key || 'term',
+  ledgerConflict: false,
+  ledgerVersion: 7,
+  screenSlide: 0,
+  screenTimer: null,
+};
+
+/* ---------------- 演示数据（除榜单外） ---------------- */
+const ME = {
+  name: 'Carrie', campus: '合肥校区', role: '老师',
+  months: [
+    { m: '8月', classes: 2, j: 38, k: 24 },
+    { m: '9月', classes: 3, j: 52, k: 30 },
+    { m: '10月', classes: 2, j: 34, k: 19 },
+    { m: '11月', classes: 1, j: 16, k: 8 },
+  ],
+  classes: [
+    { name: '0718线上', level: '星二', open: '7/18', cur: '结课', total: 16, pct: 100, j: 38, k: 24, status: 'done' },
+    { name: '0725线上', level: '星二', open: '7/25', cur: 'L12', total: 16, pct: 75, j: 34, k: 20, status: 'live' },
+    { name: '0802线下', level: '星一', open: '8/2', cur: 'L10', total: 20, pct: 50, j: 26, k: 14, status: 'live' },
+    { name: '0815线上', level: '星一', open: '8/15', cur: 'L8', total: 16, pct: 50, j: 26, k: 15, status: 'live' },
+    { name: '0901线上', level: '星一', open: '9/1', cur: 'L5', total: 16, pct: 31, j: 16, k: 8, status: 'live' },
+  ],
+};
+
+const LEDGER = [
+  { id: 1, cls: '0718线上', teacher: 'Carrie', j: 26, k: 16, o: 1, ver: 3 },
+  { id: 2, cls: '0725线上', teacher: 'Carrie', j: 22, k: 13, o: 0, ver: 2 },
+  { id: 3, cls: '0802线下', teacher: 'Leo', j: 18, k: 9, o: 2, ver: 5 },
+  { id: 4, cls: '0815线上', teacher: 'Carrie', j: 20, k: 12, o: 0, ver: 1 },
+  { id: 5, cls: '0901线上', teacher: 'Ivy', j: 16, k: 8, o: 1, ver: 4 },
+  { id: 6, cls: '0910线下', teacher: 'Leo', j: 14, k: 7, o: 0, ver: 2 },
+];
+
+const AUDIT = [
+  { t: '11-07 18:42', who: 'admin', agent: false, field: '应升 j', from: '19', to: '20', row: '郑州 0730线下' },
+  { t: '11-07 17:20', who: 'admin', agent: true, field: '升学 k', from: '11', to: '13', row: '合肥 0802线下' },
+  { t: '11-07 16:08', who: 'Carrie', agent: false, field: '当前课节', from: 'L11', to: 'L12', row: '0725线上' },
+  { t: '11-06 20:15', who: 'admin', agent: false, field: '退款 o', from: '0', to: '1', row: '南昌 0810线上' },
+  { t: '11-06 19:03', who: 'admin', agent: true, field: '应升 j', from: '24', to: '26', row: '武汉 0715线下' },
+];
+
+const REGION = [
+  { name: 'Echo 片区', j: 690, k: 392, campuses: 4 },
+  { name: 'Libra 片区', j: 712, k: 381, campuses: 4 },
+  { name: 'Lucy 片区', j: 664, k: 361, campuses: 4 },
+  { name: 'Maura 片区', j: 661, k: 324, campuses: 3 },
+];
+
+const TEACHERS = [
+  { name: 'Carrie', campus: '合肥', classes: 5, j: 102, k: 58 },
+  { name: 'Leo', campus: '南昌', classes: 4, j: 96, k: 62 },
+  { name: 'Ivy', campus: '重庆', classes: 4, j: 88, k: 55 },
+  { name: 'Mona', campus: '郑州', classes: 3, j: 74, k: 44 },
+  { name: 'Rita', campus: '广州', classes: 3, j: 68, k: 39 },
+];
+
+const STAGES = [
+  { name: '星一', records: 88, j: 1602, k: 921 },
+  { name: '星二', records: 61, j: 1125, k: 537 },
+  { name: '星三', records: 0, j: 0, k: 0 },
+  { name: '创客', records: 0, j: 0, k: 0 },
+];
+
+/* ---------------- 工具 ---------------- */
+const pct = (k, j) => j ? (k / j * 100).toFixed(1) + '%' : '—';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rankOf = key => PERIODS.find(p => p.key === key) || PERIODS[0];
+
+function toast(msg, err) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'toast'; }, 2200);
+}
+
+/* ---------------- 页面：榜单（真实数据） ---------------- */
+function viewRank() {
+  const p = rankOf(state.period);
+  const tabs = PERIODS.map(x => {
+    const cur = x.months[0] === DATA.current;
+    return `<button data-period="${x.key}" class="${x.key === state.period ? 'on' : ''}">
+      ${labels[x.key] || x.label}${cur ? '<i>当前</i>' : ''}</button>`;
+  }).join('');
+
+  const top3 = p.rows.filter(r => r.top).slice(0, 3);
+  const order = [1, 0, 2];
+  const podium = order.map(i => {
+    const r = top3[i];
+    if (!r) return '<div></div>';
+    return `<div class="pod ${i === 0 ? 'first' : ''}">
+      <div class="pos">第 ${r.rank} 名</div>
+      <div class="nm">${esc(r.name)}</div>
+      <div class="rt tnum">${r.rate_pct}</div>
+      <div class="fr tnum">${r.m} / ${r.j}</div>
+    </div>`;
+  }).join('');
+
+  const rows = p.rows.map(r => {
+    const tag = r.thin ? '<span class="tag warn" style="margin-left:8px">样本少</span>'
+      : r.zero ? '<span class="tag" style="margin-left:8px">待结算</span>' : '';
+    const cls = r.rank === 1 ? 'g' : r.rank === 2 ? 's' : r.rank === 3 ? 'b' : '';
+    return `<div class="rrow">
+      <div class="rk ${cls} tnum">${r.rank}</div>
+      <div class="nm">${esc(r.name)}${tag}</div>
+      <div><div class="rt tnum">${r.rate_pct}</div>
+      <div class="fr tnum">${r.m} / ${r.j} · ${r.records} 条</div></div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="sub">2026 下学期 · 集团教学部</div>
+    <h1>校区升学率表彰</h1>
+    <div class="metrics mt3">
+      ${DATA.figures.map((f, i) => `<div class="metric ${i === 0 ? 'dark' : ''}">
+        <div class="v tnum">${f.value}</div><div class="k">${esc(f.label)}</div></div>`).join('')}
+    </div>
+    <div class="tabs">${tabs}</div>
+    <div class="podium">${podium}</div>
+    <div class="list mt">
+      <div class="head"><span>${esc(p.meta)}</span><span class="tnum">整体 ${p.overall_pct} · ${p.months.join('、')}</span></div>
+      ${rows}
+    </div>
+    <div class="hint mt2">
+      <div>${esc(p.hint)}</div>
+      ${p.tail ? `<div>${esc(p.tail)}</div>` : ''}
+      <div class="mt">口径：升学率 = Σ升学 ÷ Σ应升，按校区加权，不是各校区比率的算术平均；并列按 round(率,3) 判定，同值同名次。</div>
+      <div class="tnum">数据版本 v${DATA.data_version} · 口径 ${DATA.calc_version} · 共 ${DATA.campuses.length} 个校区</div>
+    </div>`;
+}
+
+/* ---------------- 页面：我的数据（演示） ---------------- */
+function viewMe() {
+  const tj = ME.months.reduce((s, m) => s + m.j, 0);
+  const tk = ME.months.reduce((s, m) => s + m.k, 0);
+  const hefei = rankOf('term').rows.find(r => r.name.includes('合肥'));
+  const months = ME.months.map(m => `<tr>
+      <td>${m.m}</td><td class="num">${m.classes}</td>
+      <td class="num tnum">${m.j}</td><td class="num tnum">${m.k}</td>
+      <td class="num tnum"><b>${pct(m.k, m.j)}</b></td></tr>`).join('');
+  const classes = ME.classes.map(c => `<tr>
+      <td>${c.name}</td><td>${c.level}</td><td class="tnum">${c.j}</td>
+      <td class="num tnum">${c.k}</td><td class="num tnum">${pct(c.k, c.j)}</td></tr>`).join('');
+
+  return `
+    <div class="sub">老师端</div>
+    <h1>我的数据 <span class="tag-demo">演示</span></h1>
+    <div class="metrics mt3">
+      <div class="metric dark"><div class="v tnum">${pct(tk, tj)}</div><div class="k">我的学期升学率 · ${tk}/${tj}</div></div>
+      <div class="metric"><div class="v tnum">${hefei ? hefei.rate_pct : '—'}</div><div class="k">合肥校区 · ${hefei ? hefei.m + '/' + hefei.j : ''}</div></div>
+      <div class="metric"><div class="v tnum">4 / 15</div><div class="k">我在校区内的位置</div></div>
+      <div class="metric"><div class="v tnum">5</div><div class="k">我带的教学班</div></div>
+    </div>
+    <div class="card mt2">
+      <div class="pad between"><h2>逐月</h2><span class="hint">只到 11 月，12 月与 1 月未结算</span></div>
+      <table><thead><tr><th>月份</th><th class="num">班数</th><th class="num">应升</th><th class="num">升学</th><th class="num">升学率</th></tr></thead>
+      <tbody>${months}</tbody></table>
+    </div>
+    <div class="card mt2">
+      <div class="pad"><h2>我带的班</h2><div class="hint">只看得到自己的班，同校区别的老师看不到</div></div>
+      <table><thead><tr><th>班级</th><th>级别</th><th>应升</th><th class="num">升学</th><th class="num">升学率</th></tr></thead>
+      <tbody>${classes}</tbody></table>
+    </div>`;
+}
+
+/* ---------------- 页面：我的班级（演示） ---------------- */
+function viewClasses() {
+  const rows = ME.classes.map(c => `<tr>
+    <td>${c.name}</td><td>${c.level}</td><td class="tnum">${c.open}</td>
+    <td><span class="edit" data-act="edit-session" data-cls="${c.name}">${c.cur}</span></td>
+    <td class="tnum">${c.total}</td>
+    <td><div class="row"><div class="bar" style="width:80px"><i style="width:${c.pct}%"></i></div>
+      <span class="tnum" style="font-size:11px;color:var(--muted)">${c.pct}%</span></div></td>
+    <td class="num tnum">${c.j}</td><td class="num tnum">${c.k}</td>
+    <td><span class="pill ${c.status === 'done' ? 'done' : 'live'}">${c.status === 'done' ? '已结课' : '进行中'}</span></td>
+  </tr>`).join('');
+
+  return `
+    <div class="sub">老师端</div>
+    <h1>我的班级 <span class="tag-demo">演示</span></h1>
+    <div class="hint mt">进度默认自己填，随时可改，每改一次留一条旧记录。进度<b>不进榜单</b>，也不影响升学率——它只用来看「课上到哪了」。</div>
+    <div class="card mt2">
+      <table>
+        <thead><tr><th>班级</th><th>级别</th><th>开课</th><th>当前课节</th><th>总课节</th><th>进度</th>
+          <th class="num">应升</th><th class="num">升学</th><th>状态</th></tr></thead>
+        <tbody id="classBody">${rows}</tbody>
+      </table>
+    </div>
+    <div class="hint mt2">点「当前课节」那一格可以改：允许 <code>L10</code>、<code>第10节</code>、<code>10</code>、<code>结课</code> 任意写法，原样保存，不归一。</div>`;
+}
+
+/* ---------------- 页面：录入台（演示） ---------------- */
+function viewAdmin() {
+  const rows = LEDGER.map(r => `<tr data-id="${r.id}">
+    <td>${r.cls}</td><td>${r.teacher}</td>
+    <td class="num"><span class="edit" data-act="edit" data-f="j">${r.j}</span></td>
+    <td class="num"><span class="edit" data-act="edit" data-f="k">${r.k}</span></td>
+    <td class="num"><span class="edit" data-act="edit" data-f="o">${r.o}</span></td>
+    <td class="num tnum" style="color:var(--faint)">v${r.ver}</td>
+  </tr>`).join('');
+
+  return `
+    <div class="sub">管理端</div>
+    <h1>录入台 <span class="tag-demo">演示</span></h1>
+    <div class="between mt">
+      <div class="row">
+        <select class="cell" style="width:auto;padding:5px 8px;text-align:left"><option>2026 年 11 月</option><option>2026 年 10 月</option><option>2026 年 9 月</option></select>
+        <select class="cell" style="width:auto;padding:5px 8px;text-align:left"><option>合肥校区</option><option>南昌校区</option><option>重庆校区</option></select>
+      </div>
+      <div class="row">
+        <button onclick="simulateConflict()" style="border:1px solid var(--line);background:#fff;padding:5px 10px;border-radius:8px;font-size:12px">模拟他人先改</button>
+        <button onclick="saveLedger()" style="border:0;background:var(--ink);color:#fff;padding:6px 14px;border-radius:8px;font-size:12px">保存改动</button>
+      </div>
+    </div>
+    <div class="card mt2">
+      <div class="head between" style="padding:10px 16px;border-bottom:1px solid var(--line2);font-size:12px;color:var(--muted)">
+        <span>点数字可直接改；保存时校验版本</span><span class="tnum" id="verLabel">数据版本 v${state.ledgerVersion}</span>
+      </div>
+      <table>
+        <thead><tr><th>班级</th><th>老师</th><th class="num">应升</th><th class="num">升学</th><th class="num">退款</th><th class="num">版本</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr style="background:#fafaf9">
+          <td><b>本月合计</b></td><td style="color:var(--muted)">6 个班</td>
+          <td class="num tnum" style="padding-right:18px"><b>116</b></td><td class="num tnum" style="padding-right:18px"><b>65</b></td>
+          <td class="num tnum" style="padding-right:18px"><b>4</b></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="hint mt2">
+      保存走四步同一个事务：改数 → 写审计 → 数据版本 +1 → 广播。审计写失败就整体回滚，不会出现「数改了、没人知道谁改的」。
+      两人同时改一行，后提交的会收到 <b>409</b>，页面上直接告诉你「已被他人修改」。
+    </div>`;
+}
+
+/* ---------------- 页面：审计（演示） ---------------- */
+function viewAudit() {
+  const rows = AUDIT.map(a => `<tr>
+    <td class="tnum" style="color:var(--muted)">${a.t}</td>
+    <td>${a.who} ${a.agent ? '<span class="tag agent">agent 代录</span>' : ''}</td>
+    <td>${a.row}</td><td>${a.field}</td>
+    <td class="tnum">${a.from} → <b>${a.to}</b></td>
+  </tr>`).join('');
+  return `
+    <div class="sub">管理端</div>
+    <h1>审计 <span class="tag-demo">演示</span></h1>
+    <div class="hint mt">只写不改。每条记两个名字：谁委托的、谁执行的——半年后能还原当时是怎么回事。</div>
+    <div class="card mt2"><table>
+      <thead><tr><th>时间</th><th>操作人</th><th>记录</th><th>字段</th><th>变化</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------------- 页面：大屏 ---------------- */
+function viewScreen() {
+  const term = rankOf('term');
+  const campusRows = term.rows.slice(0, 8).map((r, i) => `<div class="srow">
+    <span class="i tnum">${r.rank}</span><span class="n">${esc(r.name)}</span>
+    <span class="v tnum">${r.rate_pct}</span></div>`).join('');
+  const regionRows = REGION.map((r, i) => `<div class="srow">
+    <span class="i tnum">${i + 1}</span><span class="n">${esc(r.name)} <span style="color:#57534e;font-size:13px">${r.campuses} 校区</span></span>
+    <span class="v tnum">${pct(r.k, r.j)}</span></div>`).join('');
+  const teacherRows = TEACHERS.map((t, i) => `<div class="srow">
+    <span class="i tnum">${i + 1}</span><span class="n">${t.name} <span style="color:#57534e;font-size:13px">${t.campus}</span></span>
+    <span class="v tnum">${pct(t.k, t.j)}</span></div>`).join('');
+  const stageBars = STAGES.map(s => {
+    const p = s.j ? Math.round(s.k / s.j * 100) : 0;
+    return `<div class="stagebar"><span class="n">${s.name}</span>
+      <span class="bar"><i style="width:${p}%"></i></span>
+      <span class="v tnum">${s.j ? p + '%' : '未开班'}</span></div>`;
+  }).join('');
+
+  return `
+    <div class="top">
+      <div>
+        <div class="t">2026 下学期 · 校区升学进度</div>
+        <div class="s">数据截止 11 月 · 共 ${DATA.campuses.length} 个校区 · ${term.sum.records} 条记录</div>
+      </div>
+      <div class="s" style="text-align:right">
+        集团整体<br><span style="font-size:30px;color:#fbbf24" class="tnum">${term.overall_pct}</span>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi accent"><div class="v tnum">${term.overall_pct}</div><div class="k">集团升学率</div></div>
+      <div class="kpi"><div class="v tnum">${term.sum.records}</div><div class="k">明细记录</div></div>
+      <div class="kpi"><div class="v tnum">${term.sum.j.toLocaleString()}</div><div class="k">应升人次</div></div>
+      <div class="kpi"><div class="v tnum">${term.sum.k.toLocaleString()}</div><div class="k">实际升学</div></div>
+    </div>
+
+    <div class="band">
+      <h3>各阶段班级升学进度 <span class="tag-demo" style="vertical-align:middle">演示</span></h3>
+      ${stageBars}
+    </div>
+
+    <div class="grid3">
+      <div class="panel ${state.screenSlide === 0 ? 'live' : ''}">
+        <h3>片区榜 <span class="tag-demo">演示</span></h3>${regionRows}</div>
+      <div class="panel ${state.screenSlide === 1 ? 'live' : ''}">
+        <h3>校区榜</h3>${campusRows}</div>
+      <div class="panel ${state.screenSlide === 2 ? 'live' : ''}">
+        <h3>老师榜 · 前 5 <span class="tag-demo">演示</span></h3>${teacherRows}</div>
+    </div>
+
+    <div class="foot">
+      <span>口径：Σ升学 ÷ Σ应升，按校区加权；并列按 round(率,3) 判定</span>
+      <span class="dots">${[0, 1, 2].map(i => `<i class="${i === state.screenSlide ? 'on' : ''}"></i>`).join('')}</span>
+      <span>数据版本 v${DATA.data_version} · 口径 ${DATA.calc_version}</span>
+    </div>`;
+}
+
+/* ---------------- 路由 ---------------- */
+const ROUTES = [
+  { k: 'rank', t: '榜单' }, { k: 'me', t: '我的数据' }, { k: 'classes', t: '我的班级' },
+  { k: 'admin', t: '录入台' }, { k: 'screen', t: '大屏' }, { k: 'audit', t: '审计' },
+];
+
+function render() {
+  const key = (location.hash.replace('#/', '') || 'rank').split('?')[0];
+  const route = ROUTES.find(r => r.k === key) ? key : 'rank';
+  document.getElementById('nav').innerHTML = ROUTES.map(r =>
+    `<a href="#/${r.k}" class="${r.k === route ? 'on' : ''}">${r.t}</a>`).join('');
+
+  const view = document.getElementById('view');
+  const root = document.getElementById('screenRoot');
+
+  if (route === 'screen') {
+    document.body.classList.add('screen-mode');
+    root.hidden = false;
+    document.getElementById('stage').innerHTML = viewScreen();
+    startScreenTimer();
+    fitStage();
+    return;
+  }
+
+  document.body.classList.remove('screen-mode');
+  root.hidden = true;
+  stopScreenTimer();
+
+  const map = { rank: viewRank, me: viewMe, classes: viewClasses, admin: viewAdmin, audit: viewAudit };
+  view.innerHTML = map[route]();
+}
+
+function fitStage() {
+  const stage = document.getElementById('stage');
+  if (!stage || document.getElementById('screenRoot').hidden) return;
+  const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  stage.style.transform = `scale(${s})`;
+}
+window.addEventListener('resize', fitStage);
+
+function startScreenTimer() {
+  stopScreenTimer();
+  state.screenTimer = setInterval(() => {
+    state.screenSlide = (state.screenSlide + 1) % 3;
+    document.getElementById('stage').innerHTML = viewScreen();
+  }, 12000);
+}
+function stopScreenTimer() {
+  if (state.screenTimer) { clearInterval(state.screenTimer); state.screenTimer = null; }
+}
+
+/* ---------------- 交互 ---------------- */
+document.addEventListener('click', e => {
+  const tab = e.target.closest('[data-period]');
+  if (tab) { state.period = tab.dataset.period; render(); return; }
+
+  const edit = e.target.closest('[data-act="edit"]');
+  if (edit) {
+    const td = edit.parentElement;
+    const old = edit.textContent;
+    td.innerHTML = `<input class="cell" value="${old}" />`;
+    const input = td.querySelector('input');
+    input.focus(); input.select();
+    let done = false;
+    const commit = () => {
+      if (done) return; done = true;
+      const v = input.value.trim();
+      td.innerHTML = `<span class="edit changed" data-act="edit" data-f="${edit.dataset.f}">${v || old}</span>`;
+      toast('已改动，点右上「保存改动」提交');
+    };
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+    return;
+  }
+
+  const ses = e.target.closest('[data-act="edit-session"]');
+  if (ses) {
+    const old = ses.textContent;
+    ses.outerHTML = `<input class="cell" style="width:78px;text-align:left" value="${old}" />`;
+    const input = document.querySelector('#classBody input.cell');
+    input.focus(); input.select();
+    let done = false;
+    const commit = () => {
+      if (done) return; done = true;
+      input.outerHTML = `<span class="edit changed" data-act="edit-session" data-cls="${ses.dataset.cls}">${input.value.trim() || old}</span>`;
+      toast('已保存，旧值留痕');
+    };
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') input.blur(); });
+  }
+});
+
+function simulateConflict() {
+  state.ledgerConflict = true;
+  toast('已模拟：另一位管理员刚改了同一行');
+}
+
+function saveLedger() {
+  if (state.ledgerConflict) {
+    state.ledgerConflict = false;
+    toast('409 已被他人修改，请刷新后重试', true);
+    return;
+  }
+  state.ledgerVersion += 1;
+  const el = document.getElementById('verLabel');
+  if (el) el.textContent = `数据版本 v${state.ledgerVersion}`;
+  toast('已保存 · 审计已写 · 版本 +1');
+}
+
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>

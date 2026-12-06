@@ -1,4 +1,4 @@
-"""星禾教师工作台 · 天关网关（Python FastAPI）。
+"""星禾·教师智能工作台 · 天关网关（Python FastAPI）。
 
 职责，按优先级：
 1. 登录：/auth/login、/auth/callback、/auth/logout 由天关 SDK（过所）提供，本文件不写 OIDC。
@@ -76,7 +76,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="星禾教师工作台 · 网关",
+        title="星禾·教师智能工作台 · 网关",
         docs_url=None,
         redoc_url=None,
         openapi_url=None,

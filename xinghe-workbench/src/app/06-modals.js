@@ -87,13 +87,13 @@
       if (d.filled) items.push('信息表已填 ' + d.filled + ' / 19 项');
       if (d.logs) items.push(d.logs + ' 条状态变更记录');
       if (d.records) items.push(d.records + ' 条录音 / 聊天记录');
-      if (d.weeklies) items.push(d.weeklies + ' 周周次评');
+      if (d.weeklies) items.push(d.weeklies + ' 周周自评');
       if (!items.length) items.push('这个学生还没有任何记录');
     } else {
       if (d.students) items.push(d.students + ' 个学生，以及他们的全部档案');
       if (d.homeworkDays) items.push(d.homeworkDays + ' 天作业记录');
       if (d.logs) items.push(d.logs + ' 条状态变更记录');
-      if (d.weeklies) items.push(d.weeklies + ' 周周次评');
+      if (d.weeklies) items.push(d.weeklies + ' 周周自评');
       if (d.records) items.push(d.records + ' 条录音 / 聊天记录');
       if (!items.length) items.push('这个班还没有任何数据');
     }
@@ -276,15 +276,23 @@
     h += '<div class="fld"><label>日期 / 时间</label><div style="display:flex;gap:8px">' +
          '<input type="date" id="lsDate" value="' + esc(r.date) + '" style="flex:1">' +
          '<input type="time" id="lsTime" value="' + esc(r.time || '') + '" style="width:118px"></div></div>';
-    h += '<div class="fld"><label>谁没来</label><div>';
+    h += '<div class="fld"><label>谁没来 · 谁请假</label><div>';
     h += '<div class="abpick">';
     (r.roster || []).forEach(function (st) {
-      var off = r.absent.indexOf(st.id) >= 0;
-      h += '<button type="button" class="abchip' + (off ? ' on' : '') + '" data-absence="' + st.id + '">' + esc(st.name) + '</button>';
+      var off = (r.absent || []).indexOf(st.id) >= 0;
+      var lv = !off && (r.leave || []).indexOf(st.id) >= 0;
+      h += '<button type="button" class="abchip' + (off ? ' on' : '') + (lv ? ' lea' : '') +
+           '" data-absence="' + st.id + '">' + esc(st.name) +
+           (off ? '<i class="tag-ab">缺</i>' : (lv ? '<i class="tag-ab">假</i>' : '')) +
+           '</button>';
     });
     h += '</div>';
-    h += '<div class="hint">点名字 = 这次没来；都没点就是全员到课。' +
-         (r.absent.length ? '现在勾了 <b>' + r.absent.length + '</b> 人没来' : '现在算全员到课') + '</div>';
+    var nOff = (r.absent || []).length, nLea = (r.leave || []).length;
+    h += '<div class="hint">点名字循环：缺勤 → 请假 → 到课。都没点 = 全员到课。' +
+         (nOff || nLea
+           ? '现在：缺勤 <b>' + nOff + '</b> 人' + (nLea ? '，请假 <b>' + nLea + '</b> 人' : '') +
+             (nLea ? '（请假不计入出勤率）' : '')
+           : '现在算全员到课') + '</div>';
     h += '</div></div>';
     h += '<div class="fld"><label>备注</label><div>' +
          '<input type="text" id="lsNote" maxlength="60" placeholder="可不填，比如：补了上周落下的纠音" value="' + esc(r.note || '') + '"></div></div>';
@@ -633,33 +641,24 @@
          '之后抓取时打开「AI 智能核对」，就会按你的模板自动对齐，不用再手动改。没存就还是用默认规则。</div>';
     h += renderTemplateCards();
 
-    /* 校区：候选从云端共享表读（管理员可增删），老师仍可手动输入别的校区。
+    /* 校区：受控列表（管理员在「管理后台 → PK配置」维护），老师只能从列表选。
      * 不要退回内置常量：管理员删空之后常量会让删掉的校区「复活」。 */
     var campusNow = readCampus();
     var campusOpts = S.campusOptions || [];
     h += '<div class="data-act"><div class="dt"><b>校区</b>' +
          '<span>交接学生时按校区筛老师；这里只改你自己账号的校区</span></div>' +
-         '<input class="dtext" data-campus="1" list="campusList" maxlength="40" ' +
-         'placeholder="从列表选，或直接输入校区名" value="' + esc(campusNow) + '">' +
-         '<datalist id="campusList">' +
+         '<select class="dsel" data-campus="1" style="max-width:180px">' +
+         '<option value="">（未设置校区）</option>' +
          campusOpts.map(function (c) {
-           return '<option value="' + esc(c) + '"></option>';
+           return '<option value="' + esc(c) + '"' + (c === campusNow ? ' selected' : '') + '>' + esc(c) + '</option>';
          }).join('') +
-         '</datalist></div>';
+         '</select></div>';
 
+    /* 管理员：片区 / 校区管理（就地展开，异步填充） */
     if (S.isAdmin) {
-      h += '<div class="campus-admin-box">' +
-           '<div class="dt"><b>校区候选（管理员）</b>' +
-           '<span>这里的增删对所有老师生效；普通老师仍可手动输入别的校区</span></div>' +
-           '<div class="campus-admin-row">' +
-           '<input class="dtext" data-newcampus="1" maxlength="40" placeholder="新校区名">' +
-           '<button class="btn-ghost" data-campusadd="1">添加</button></div>' +
-           '<div class="campus-chips">' +
-           (campusOpts.length ? campusOpts.map(function (c) {
-             return '<span class="campus-chip">' + esc(c) +
-                    ' <button class="x" data-campusdel="' + esc(c) + '" title="移除 ' + esc(c) + '">×</button></span>';
-           }).join('') : '<span class="muted small">还没有候选，先加一个</span>') +
-           '</div></div>';
+      h += '<div class="data-act" style="display:block"><div class="dt"><b>片区与校区管理</b>' +
+           '<span>在这里新建 / 重命名 / 删除片区和校区，给校区指派片区（用于 PK 片区榜）</span></div>' +
+           '<div id="campusRegionAdmin" style="margin-top:12px"><span class="muted small">加载中…</span></div></div>';
     }
 
     h += '<div class="data-act"><div class="dt"><b>导出备份</b>' +
@@ -704,6 +703,118 @@
          '<button class="btn-ghost" data-closedata="1">关闭</button></div>';
     h += '</div></div>';
     root.innerHTML = h;
+
+    /* 管理员：异步加载片区/校区管理面板，填充到弹窗里的占位容器 */
+    if (S.isAdmin) loadCampusRegionAdmin();
+    /* 所有人：异步刷新校区下拉（每次打开弹窗都重拉，保证与后端受控列表同频） */
+    refreshCampusDropdown();
+  }
+
+  /* 刷新「校区」下拉：重新拉 /api/campus-list，更新 S.campusOptions 并重渲染下拉。
+   * 解决「管理员建了校区，但下拉还是空的」这类不同步问题。 */
+  async function refreshCampusDropdown() {
+    try {
+      if (typeof DB === 'undefined' || !DB.listManagedCampuses) return;
+      var cr = await DB.listManagedCampuses();
+      if (!cr || !cr.ok) return;
+      S.campusOptions = cr.items;
+      /* 更新已渲染的下拉：找到 data-campus 的 select，重填 options */
+      var sel = document.querySelector('[data-campus]');
+      if (!sel) return;
+      var cur = sel.value;
+      var opts = '<option value="">（未设置校区）</option>';
+      (cr.items || []).forEach(function (c) {
+        opts += '<option value="' + esc(c) + '"' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>';
+      });
+      sel.innerHTML = opts;
+    } catch (e) {}
+  }
+
+  /* 片区 / 校区管理面板（管理员，就地展开在设置弹窗里）。
+   * 数据走后端 /api/admin/rank/config，增删改走后端接口，改完重新填充。 */
+  async function loadCampusRegionAdmin() {
+    var box = document.getElementById('campusRegionAdmin');
+    if (!box) return;
+    var cfg = null;
+    try {
+      var r = await fetch('/api/admin/rank/config', { credentials: 'same-origin' });
+      var j = await r.json();
+      if (j && j.ok) cfg = j;
+    } catch (e) {}
+    if (!cfg) { box.innerHTML = '<span class="muted small">读不到配置</span>'; return; }
+
+    var regionList = cfg.region_list || [];
+    var campusList = cfg.campus_list || [];
+    var regions = cfg.regions || {};   // 校区 → 片区
+
+    var h = '';
+
+    /* 片区管理 */
+    h += '<div style="margin-bottom:10px"><b style="font-size:14px">片区</b>' +
+         '<div style="display:flex;gap:6px;margin:6px 0 8px">' +
+         '<input class="dtext" data-region-new="1" placeholder="新片区名（如 华中片区）" style="flex:1;min-width:0">' +
+         '<button class="btn-ghost" data-region-add="1">+ 新建片区</button></div>';
+    if (!regionList.length) {
+      h += '<span class="muted small">还没有片区</span>';
+    } else {
+      regionList.forEach(function (rn) {
+        h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">' +
+             '<span style="font-size:14px;min-width:120px">' + esc(rn) + '</span>' +
+             '<input class="dtext" data-region-rename-old="' + esc(rn) + '" placeholder="改新名" style="flex:1;min-width:0">' +
+             '<button class="btn-ghost" data-region-rename="' + esc(rn) + '">改名</button>' +
+             '<button class="btn-ghost" data-region-del="' + esc(rn) + '" style="color:var(--danger)">删</button>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    /* 校区管理 */
+    h += '<div style="margin-bottom:10px"><b style="font-size:14px">校区</b>' +
+         '<div style="display:flex;gap:6px;margin:6px 0 8px">' +
+         '<input class="dtext" data-campus-new="1" placeholder="新校区名（如 武汉校区）" style="flex:1;min-width:0">' +
+         '<button class="btn-ghost" data-campus-add="1">+ 新建校区</button></div>';
+    if (!campusList.length) {
+      h += '<span class="muted small">还没有校区</span>';
+    } else {
+      campusList.forEach(function (cn) {
+        var cur = regions[cn] || '';
+        var opts = '<option value="">（未分片区）</option>';
+        regionList.forEach(function (rn) {
+          opts += '<option value="' + esc(rn) + '"' + (rn === cur ? ' selected' : '') + '>' + esc(rn) + '</option>';
+        });
+        h += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">' +
+             '<span style="font-size:14px;min-width:110px">' + esc(cn) + '</span>' +
+             '<select class="dsel" data-campus-assign="' + esc(cn) + '" style="flex:1;min-width:0">' + opts + '</select>' +
+             '<button class="btn-ghost" data-campus-rename="' + esc(cn) + '">改名</button>' +
+             '<button class="btn-ghost" data-campus-del="' + esc(cn) + '" style="color:var(--danger)">删</button>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    h += '<button class="btn-primary" data-campus-region-save="1" style="margin-top:4px">保存校区指派</button>';
+
+    box.innerHTML = h;
+  }
+
+  /* 保存校区→片区指派（就地弹窗里的） */
+  async function saveCampusAssign() {
+    var regions = {};
+    document.querySelectorAll('[data-campus-assign]').forEach(function (sel) {
+      var c = sel.getAttribute('data-campus-assign');
+      var v = sel.value;
+      if (v) regions[c] = v;
+    });
+    try {
+      var r = await fetch('/api/admin/rank/config/regions', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regions: regions })
+      });
+      var j = await r.json();
+      if (j && j.ok) { toast('已保存校区指派'); loadCampusRegionAdmin(); }
+      else { toast('保存失败'); }
+    } catch (e) { toast('保存失败，请重试'); }
   }
 
   /* 学生交接弹层：选自己的班 → 勾学生 → 选目标老师 → 选目标班 → 直接转交。

@@ -245,3 +245,83 @@
     }
   }
 
+  /* 「我的数据」页（2026-12-06）：对齐 campus-rank 的「我的数据」结构。
+   * 回答三件事：我带得怎么样（率+构成）、校区内第几、比校区高/低多少。
+   * 数据：getSemester（个人总览）+ listClasses（我的班明细）+ getMyRank（排名+对比）。 */
+  async function renderPromoMine() {
+    var sum = await DB.getSemester();
+    var classes = await DB.listClasses();
+    var rank = await DB.getMyRank();   // { ok, rank, total, campus, rate_pct, campus_avg_pct, diff_pct }
+
+    var h = '';
+    h += '<div class="pagehead"><div class="ph-txt"><h1>我的数据</h1>' +
+         '<p class="ph-sub">' + sum.classes + ' 个班 · 有效 ' + sum.den + ' 人 · 已升 ' + sum.enrolled + ' 人</p></div></div>';
+
+    /* Hero 大卡：学期升学率 + 实际升学/应升/班级数 + 校区排名与对比 */
+    h += '<div style="background:var(--brand);color:#fff;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px">';
+    h += '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">';
+    h += '<div style="flex:1;min-width:200px">';
+    h += '<div style="font-size:14px;opacity:.82">学期升学率</div>';
+    h += '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
+         '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + pct(sum.rate).replace('%', '') + '</span>' +
+         '<span style="font-size:22px;opacity:.85">%</span></div>';
+    h += '<div style="display:flex;gap:20px;margin-top:16px">';
+    h += '<div><div style="font-size:20px;font-weight:600">' + sum.enrolled + '</div><div style="font-size:12px;opacity:.75">实际升学</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + sum.den + '</div><div style="font-size:12px;opacity:.75">应升人次</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + sum.classes + '</div><div style="font-size:12px;opacity:.75">班级数</div></div>';
+    h += '</div>';
+    /* 排名与对比一行灰字 */
+    h += '<div style="margin-top:14px;font-size:12px;opacity:.8">';
+    if (rank && rank.ok && rank.total > 0) {
+      h += '校区内第 <b>' + rank.rank + '</b> / ' + rank.total + ' 名';
+    } else {
+      h += '校区内无名次';
+    }
+    if (rank && rank.ok && rank.campus_avg_pct) {
+      h += ' · ' + (rank.campus ? esc(rank.campus) : '校区') + '平均 ' + rank.campus_avg_pct +
+           (rank.diff_pct ? ' <b style="color:#ffe08a">' + rank.diff_pct + '</b>' : '');
+    }
+    h += '</div></div>';
+    /* 右：目标达成 + 单报连报构成 */
+    h += '<div style="flex:1;min-width:200px;border-left:1px solid rgba(255,255,255,.2);padding-left:20px">';
+    h += '<div style="font-size:14px;font-weight:600;opacity:.9;margin-bottom:12px">构成与目标</div>';
+    h += '<div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap">';
+    h += '<div><div style="font-size:18px;font-weight:600">' + sum.single + '</div><div style="font-size:12px;opacity:.75">单报</div></div>';
+    h += '<div><div style="font-size:18px;font-weight:600">' + sum.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
+    h += '<div><div style="font-size:18px;font-weight:600">' + sum.refund + '</div><div style="font-size:12px;opacity:.75">退款</div></div>';
+    h += '</div>';
+    if (sum.hasTarget) {
+      h += '<div style="font-size:13px;opacity:.9">目标 ' + pct(sum.targetRate) + ' · 当前 ' + pct(sum.rate) +
+           (sum.met ? ' · 已达标' : ' · 还差 ' + sum.gapCount + ' 人') + '</div>';
+      h += '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:8px">' +
+           '<div style="height:100%;width:' + Math.min(100, Math.round(sum.progress * 100)) + '%;background:#fff;border-radius:4px"></div></div>';
+    } else {
+      h += '<div style="font-size:13px;opacity:.75">还没设目标升学率（去「数据视角」设置）</div>';
+    }
+    h += '</div></div></div>';
+
+    /* 我的班明细列表 */
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden">';
+    h += '<div style="padding:14px 18px;font-weight:600;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line-soft)">我的班</div>';
+    if (!classes.length) {
+      h += '<div style="padding:16px;font-size:13px;color:var(--ink-3)">还没有班级</div>';
+    } else {
+      /* 表头 */
+      h += '<div style="display:grid;grid-template-columns:minmax(0,1fr) 60px 60px 60px 80px;gap:8px;padding:10px 18px;font-size:11px;color:var(--ink-3);background:var(--bg-c)">' +
+           '<span>班级</span><span style="text-align:right">级别</span><span style="text-align:right">应升</span><span style="text-align:right">升学</span><span style="text-align:right">升学率</span></div>';
+      classes.forEach(function (c) {
+        var lvName = { star1: '星一', star2: '星二', star3: '星三' }[c.level] || (c.level || '—');
+        h += '<div style="display:grid;grid-template-columns:minmax(0,1fr) 60px 60px 60px 80px;gap:8px;padding:11px 18px;border-top:1px solid var(--line-soft);align-items:center">' +
+             '<span style="font-size:14px;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.name) + '</span>' +
+             '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + lvName + '</span>' +
+             '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + c.den + '</span>' +
+             '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + c.enrolled + '</span>' +
+             '<span style="text-align:right;font-size:14px;font-weight:600;color:var(--brand-deep)">' + pct(c.rate) + '</span>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    document.getElementById('view').innerHTML = h;
+  }
+

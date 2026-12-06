@@ -86,7 +86,7 @@
       }
       var a = document.createElement('a');
       a.href = cv.toDataURL('image/png');
-      a.download = '星禾教师工作台_问卷二维码_' + DB.today().replace(/-/g, '') + '.png';
+      a.download = '星禾·教师智能工作台_问卷二维码_' + DB.today().replace(/-/g, '') + '.png';
       document.body.appendChild(a); a.click(); a.remove();
       toast('二维码图片已下载', null, 'ok');
     } catch (e) {
@@ -606,7 +606,7 @@
       var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = '星禾教师工作台_问卷_' + (f.title || '结果') + '_' + DB.today().replace(/-/g, '') + '.csv';
+      a.download = '星禾·教师智能工作台_问卷_' + (f.title || '结果') + '_' + DB.today().replace(/-/g, '') + '.csv';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
       toast('已导出 ' + d.entries.length + ' 条提交', null, 'ok');

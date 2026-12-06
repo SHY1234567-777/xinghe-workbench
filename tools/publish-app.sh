@@ -75,7 +75,7 @@ scp -F "$SSH_CFG/config" -i "$SSH_CFG/id_ed25519" -o StrictHostKeyChecking=no \
 DIST="/d/AI/星禾教师工作台/dist"
 mkdir -p "$DIST"
 STAMP="$(date +%Y%m%d)"
-ARCHIVE="$DIST/星禾教师工作台_App_v${NEW_NAME}_${STAMP}.apk"
+ARCHIVE="$DIST/星禾·教师智能工作台_App_v${NEW_NAME}_${STAMP}.apk"
 # 旧清单留一份备份，便于回看上一版发了什么
 if [ -f "$DIST/version.json" ]; then
   cp -f "$DIST/version.json" "$DIST/version.json.bak-before-$(echo "$NEW_NAME" | tr -d '.')"

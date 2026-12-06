@@ -196,7 +196,7 @@ const server = http.createServer(function (req, res) {
 
 server.listen(PORT, HOST, function () {
   console.log('');
-  console.log('  星禾工作台 · 本地小助手');
+  console.log('  星禾·教师智能工作台 · 本地小助手');
   console.log('  地址：http://' + HOST + ':' + PORT);
   console.log('  微信环境：' + (wechat._findPython() ? '已就绪' : '未安装（双击 tools\\setup-wechat.bat 装一次）'));
   console.log('  允许的页面来源：');

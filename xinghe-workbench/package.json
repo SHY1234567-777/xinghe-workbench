@@ -2,7 +2,7 @@
   "name": "cici-workbench",
   "version": "1.0.0",
   "private": true,
-  "description": "Cici 老师工作台（页面 + 语音转写接口）",
+  "description": "星禾·教师智能工作台（页面 + 语音转写接口）",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

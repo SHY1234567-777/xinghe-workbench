@@ -7,7 +7,7 @@ rem If already running, just open the browser (avoid port-in-use error)
 netstat -ano | findstr ":8848" | findstr "LISTENING" >nul 2>&1
 if not errorlevel 1 goto opened
 
-echo Starting Xinghe Teacher Workbench on http://127.0.0.1:8848 ...
+echo Starting Xinghe · Intelligent Teacher Workbench on http://127.0.0.1:8848 ...
 start "" cmd /c "timeout /t 2 >nul & start http://127.0.0.1:8848"
 node server.js
 echo.

@@ -6,7 +6,7 @@
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="pmodal">';
     var isWkMode = S.pasteMode === 'weekly';
-    h += '<div class="pm-head"><b>粘贴识别 · ' + (isWkMode ? '周次评 9 项' : '信息表 20 字段') + '</b>' +
+    h += '<div class="pm-head"><b>粘贴识别 · ' + (isWkMode ? '周自评 9 项' : '信息表 20 字段') + '</b>' +
          '<span class="muted small">整段粘学生发来的原文，自动对号入座</span>' +
          '<span class="sp"></span><button class="x" data-closepaste="1">×</button></div>';
 

@@ -400,16 +400,28 @@
   }
   function pct(v) { return pctNum(v) === '—' ? '—' : pctNum(v) + '%'; }
 
-  /* 产品名固定为「星禾教师工作台」：浏览器标题不跟老师姓名走，
-   * 左上角招牌仍显示「姓名 + 工作台」，两者分工不同。 */
-  var SITE_TITLE = '星禾教师工作台';
+  /* 一节课的到课文案：全员到课 / 缺 2 人 / 请假 1 人 / 缺 2 · 假 1。
+   * 三态从 2026-12-06 起：absentCount=缺勤，leaveCount=请假。
+   * bOpen/bClose 给数字加粗用，各处 CSS 不同，交给调用方传。 */
+  function attendText(l, bOpen, bClose) {
+    if (!l || !l.recorded) return '还没记';
+    var o = bOpen || '', c = bClose || '';
+    var a = l.absentCount || 0, v = l.leaveCount || 0;
+    if (!a && !v) return '全员到课';
+    if (!v) return '缺 ' + o + a + c + ' 人';
+    if (!a) return '请假 ' + o + v + c + ' 人';
+    return '缺 ' + o + a + c + ' · 假 ' + o + v + c;
+  }
 
-  /* 老师姓名：没设就不编名字，直接叫「星禾教师工作台」。 */
+  /* 产品名固定为「星禾·教师智能工作台」：浏览器标题和左上角招牌都只显示产品名，
+   * 不跟老师姓名走。老师姓名只影响右侧问候语（「下午好，X 老师」）。 */
+  var SITE_TITLE = '星禾·教师智能工作台';
+
+  /* 老师姓名：没设就不编名字，问候语直接叫「老师」。 */
   function teacherName() { return S.teacherName || ''; }
-  /* 招牌：有名字叫「X 工作台」，没名字就显示产品名 */
+  /* 招牌：恒定显示产品名，改了姓名也不变 */
   function brandText() {
-    var n = teacherName().replace(/\s+/g, '');
-    return n ? n + '工作台' : SITE_TITLE;
+    return SITE_TITLE;
   }
   /* 称呼：设置里已经带「老师」就不重复加 */
   function teacherLabel() {
@@ -441,7 +453,7 @@
       if (v !== cur) {
         await DB.setSetting('teacherName', v);
         S.teacherName = v;
-        toast(v ? '老师姓名：' + v : '招牌已经恢复成「星禾教师工作台」了');
+        toast(v ? '老师姓名：' + v : '老师姓名已清空');
       }
       box.innerHTML = '<span class="dot"></span><span id="brandName">' + esc(brandText()) + '</span>';
       document.title = SITE_TITLE;

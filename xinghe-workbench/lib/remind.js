@@ -22,7 +22,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 
-/* 新站点（星禾教师工作台）的地址与分享码。
+/* 新站点（星禾·教师智能工作台）的地址与分享码。
  * 分享码由发布环节决定，只在这里和 server.js 的保温请求里各写一处，换码时改这两处。 */
 /* 2026-11-29：老云站点已停服，链接不能再指向它。生产由 docker compose 注入
  * REMIND_APP_URL（= 对外域名），本地默认回落到入口服务。 */
@@ -1266,7 +1266,7 @@ async function handle(action, body) {
    * 前端绑定完成后的「发条测试消息」用的就是它。 */
   if (act === 'testchannel') {
     try {
-      const id = await sendVia(rec, '', '【星禾教师工作台】这是一条测试消息，收到说明微信提醒通道已打通。');
+      const id = await sendVia(rec, '', '【星禾·教师智能工作台】这是一条测试消息，收到说明微信提醒通道已打通。');
       rec.lastError = '';
       rec.lastCheckAt = beijingNow().date + ' ' + beijingNow().hm;
       save();

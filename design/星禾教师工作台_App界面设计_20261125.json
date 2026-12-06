@@ -1,5 +1,5 @@
 {
-  "title": "星禾教师工作台",
+  "title": "星禾·教师智能工作台",
   "brief": "老师随身用的班级工作台：今天上什么课、谁的作业没交、哪个学生该跟进了。和网页版共用同一份云端数据。",
   "frame": "phone",
   "platform": "android",
@@ -162,7 +162,7 @@
       { "id": "mo-l5", "kind": "listItem", "label": "账号与安全", "supporting": "手机号登录 · 退出", "icon": "settings", "icon2": "chevron_right", "variant": "filled" }
     ]},
     { "id": "mo-ver", "x": 2476, "y": 480, "axis": "x", "items": [
-      { "id": "mo-ver-1", "kind": "text", "label": "星禾教师工作台 v1.0 · 数据与网页版同步", "icon": null, "variant": "filled", "size": 13 }
+      { "id": "mo-ver-1", "kind": "text", "label": "星禾·教师智能工作台 v1.0 · 数据与网页版同步", "icon": null, "variant": "filled", "size": 13 }
     ]},
     { "id": "mo-nav", "x": 2460, "y": 788, "axis": "x", "items": [
       { "id": "mo-nav-1", "kind": "bottomNav", "label": "", "icon": null, "variant": "filled", "selected": 4,

@@ -111,7 +111,7 @@
       }
 
       if (r.weeklies.length) {
-        h += '<div class="sres-block"><div class="sres-h">周次评<span class="n">' + r.weeklies.length + ' 条命中</span></div>';
+        h += '<div class="sres-block"><div class="sres-h">周自评<span class="n">' + r.weeklies.length + ' 条命中</span></div>';
         r.weeklies.forEach(function (w) {
           h += '<div class="sres-item" data-nav="#/student/' + w.studentId + '">' +
                '<span class="who">' + esc(w.who.name) + '</span>' +

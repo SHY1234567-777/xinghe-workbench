@@ -24,7 +24,7 @@
     var hero = '' +
       '<div class="lg-hero">' +
         '<div>' +
-          '<div class="lg-eyebrow">Teacher Workbench</div>' +
+          '<div class="lg-eyebrow">Intelligent Teacher Workbench</div>' +
           '<h1 class="lg-title">今天要做的，<em>一屏看完</em></h1>' +
           '<p class="lg-lead">课表、班级、学生、作业、周报都在一处。<br>' +
           '数据存在云端，换电脑、清缓存、换浏览器都能找回来。</p>' +

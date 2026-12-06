@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title 星禾工作台 · 本地小助手
+title 星禾·教师智能工作台 · 本地小助手
 cd /d "%~dp0"
 
 where node >nul 2>nul

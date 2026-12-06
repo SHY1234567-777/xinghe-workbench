@@ -48,8 +48,19 @@
       test: /^#\/(promo|follow)/,
       tabs: [
         { h: '#/promo', n: '数据视角' },
+        { h: '#/promo/mine', n: '我的数据' },
         { h: '#/promo/follow', n: '跟进视角' },
         { h: '#/promo/todo', n: '升学待办' }
+      ]
+    },
+    {
+      test: /^#\/admin/,
+      tabs: [
+        { h: '#/admin/rank', n: '数据PK榜' },
+        { h: '#/admin/rank-entry', n: '录入台' },
+        { h: '#/admin/rank-config', n: 'PK配置' },
+        { h: '#/admin/rank-audit', n: '审计' },
+        { h: '#/admin', n: '总览' }
       ]
     }
   ];
@@ -142,6 +153,8 @@
       await renderStudents(true);
     } else if (hash === '#/promo' || hash === '#/promo/') {
       await renderPromo();
+    } else if (hash === '#/promo/mine' || hash === '#/promo/mine/') {
+      await renderPromoMine();
     } else if (hash.indexOf('#/promo/todo') === 0) {
       /* 支持 #/promo/todo/<classId>：首页提醒点进来要直接落到那个班 */
       var todoCid = hash.replace('#/promo/todo', '').replace(/^\//, '');
@@ -165,6 +178,14 @@
       await renderRemindPush();
     } else if (hash === '#/admin' || hash === '#/admin/') {
       await renderAdminOverview();
+    } else if (hash === '#/admin/rank' || hash === '#/admin/rank/') {
+      await renderAdminRank();
+    } else if (hash === '#/admin/rank-entry' || hash === '#/admin/rank-entry/') {
+      await renderAdminRankEntry();
+    } else if (hash === '#/admin/rank-config' || hash === '#/admin/rank-config/') {
+      await renderAdminRankConfig();
+    } else if (hash === '#/admin/rank-audit' || hash === '#/admin/rank-audit/') {
+      await renderAdminRankAudit();
     } else if (hash === '#/report' || hash === '#/report/') {
       await renderReport();
     } else if (hash.indexOf('#/student/') === 0) {

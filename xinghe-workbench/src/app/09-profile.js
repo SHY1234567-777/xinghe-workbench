@@ -329,6 +329,44 @@
     return h;
   }
 
+  /* ==================== 课堂考勤 ====================
+   * 数据来自上课记录（课表里点一节课、勾「谁没来」）。
+   * 只记缺席，不记到场，所以「没被勾」就等于到课。 */
+  function renderAttendPane(att) {
+    var h = '';
+    if (!att.items.length) {
+      return '<div class="empty-block">还没有课堂记录<br>去课表里点一节这班的课，勾「谁没来」，这里就会出现</div>';
+    }
+    h += '<div class="att-bar">' +
+         '<span class="ab-k">应到 <b class="num">' + att.total + '</b> 次</span>' +
+         '<span class="ab-k">到课 <b class="num">' + att.attended + '</b> 次</span>' +
+         '<span class="ab-k">请假 <b class="num"' + (att.leave ? ' style="color:var(--warn)"' : '') + '>' + att.leave + '</b> 次</span>' +
+         '<span class="ab-k">缺勤 <b class="num"' + (att.absent ? ' style="color:var(--danger)"' : '') + '>' + att.absent + '</b> 次</span>' +
+         (att.rate === null ? ''
+           : '<span class="ab-k" title="出勤率 = 到课 ÷（应到 − 请假），请假不参加计算">出勤率 <b class="num"' +
+             (att.rate < 0.8 ? ' style="color:var(--danger)"' : (att.rate < 0.9 ? ' style="color:var(--warn)"' : '')) +
+             '>' + pctNum(att.rate) + '%</b></span>') +
+         (att.leave ? '<span class="ab-k muted">请假 ' + att.leave + ' 次未计入出勤率</span>' : '') +
+         (att.otherAbsent ? '<span class="ab-k muted">另有 ' + att.otherAbsent + ' 次缺勤发生在此前的班</span>' : '') +
+         '</div>';
+
+    h += '<div class="att-list">';
+    att.items.forEach(function (it) {
+      var st = it.otherClass ? 'off' : it.state;
+      var stTxt = st === 'leave' ? '请假' : (st === 'off' ? '缺勤' : '到课');
+      if (it.otherClass) stTxt = '缺勤 · ' + esc(it.className);
+      h += '<div class="att-row' + (st === 'off' ? ' off' : (st === 'leave' ? ' lea' : '')) + '">' +
+           '<span class="att-date num">' + it.date.replace(/-/g, '/') +
+           (it.time ? ' <em>' + esc(it.time) + '</em>' : '') + '</span>' +
+           '<span class="att-no num">' + (it.seq ? '第 ' + it.seq + ' 节' : '—') + '</span>' +
+           '<span class="att-st ' + (st === 'off' ? 'no' : (st === 'leave' ? 'lea' : 'ok')) + '">' + stTxt + '</span>' +
+           (it.note ? '<span class="att-note">' + esc(it.note) + '</span>' : '') +
+           '</div>';
+    });
+    h += '</div>';
+    return h;
+  }
+
   async function renderStudent(studentId) {
     var d = await DB.getStudent(studentId);
     if (!d) { go('#/'); return; }
@@ -342,7 +380,8 @@
     var editing = S.editingProfile;
     var tab = S.tab || 'info';
 
-    var absStat = await DB.studentAbsence(studentId);
+    /* 课堂考勤：应到/到课/缺勤 + 明细，KPI 和考勤页签共用一份 */
+    var attStat = await DB.studentAttendance(studentId);
 
     /* 对接表只在切到那个 tab 时才读，省一次计算 */
     S.pfId = studentId;
@@ -365,8 +404,15 @@
     if (d.classClosed && d.new2Text) {
       h += '<span class="fx fx-n2" title="结课去向">' + esc(d.new2Text) + '</span>';
     }
-    h += '<span class="tag">' + esc(d.profile.school || '—') + ' · ' + esc(d.profile.major || '—') + ' · ' + esc(d.profile.grade || '—') +
-         (d.enrollLevel ? ' · ' + esc(d.enrollLevel) : '') + '</span>';
+    /* 学校/专业/年级/已报级别：字段名始终显示，空值显示「未填」，一目了然。
+     * 值从 d.profile / d.enrollLevel 实时读，学生信息一改这里就跟着变。 */
+    var headTags = [
+      '学校 ' + (d.profile.school ? esc(d.profile.school) : '未填'),
+      '专业 ' + (d.profile.major ? esc(d.profile.major) : '未填'),
+      '年级 ' + (d.profile.grade ? esc(d.profile.grade) : '未填'),
+      '已报 ' + (d.enrollLevel ? esc(d.enrollLevel) : '未填')
+    ];
+    h += '<span class="tag">' + headTags.join(' · ') + '</span>';
     if (d.crossClass) h += '<span class="revtag">业绩归属 <b>' + esc(d.revenueClassName) + '</b></span>';
     h += '<span class="sp"></span>';
     h += '<button class="btn-primary" data-status-panel="1">改状态</button>';
@@ -383,17 +429,31 @@
     var pfTotal = pfAll.length;
 
     h += '<div class="kpis kpis-pf">';
-    h += '<div class="kpi"><div class="k">周次评</div><div class="v num"' +
+    h += '<div class="kpi"><div class="k">周自评</div><div class="v num"' +
          (weeklies.length ? '' : ' style="color:var(--ink-4)"') + '>' + weeklies.length + '<small> 周</small></div></div>';
     var hwRate = hwStat.rate;
     h += '<div class="kpi"><div class="k">近 4 周作业</div><div class="v num" style="' +
          (hwRate === null ? 'font-size:18px;color:var(--ink-3)' :
           'color:' + (hwRate < 0.7 ? 'var(--danger)' : (hwRate < 0.9 ? 'var(--warn)' : 'var(--ok)'))) + '">' +
          (hwRate === null ? '—' : pctNum(hwRate) + '<small>%</small>') + '</div></div>';
-    h += '<div class="kpi"' + (absStat.count ? ' title="最近：' + esc(absStat.dates.join('、')) + '"' : '') + '>' +
-         '<div class="k">缺勤</div><div class="v num" style="' +
-         (absStat.count >= 3 ? 'color:var(--danger)' : (absStat.count ? 'color:var(--warn)' : 'color:var(--ink-4)')) + '">' +
-         absStat.count + '<small> 次</small></div></div>';
+    /* 课堂出勤：出勤率做主角，分子分母放在标签行里 —— 只看「缺 3 次」
+     * 没法判断严重程度，不同开课频率的班不可比。
+     * 分母用「应到 − 请假」：请假不计入出勤率，否则百分比和标签对不上。 */
+    var attBase = attStat.total - attStat.leave;
+    var attTone = attStat.rate === null ? 'font-size:18px;color:var(--ink-3)'
+      : 'color:' + (attStat.rate < 0.8 ? 'var(--danger)' : (attStat.rate < 0.9 ? 'var(--warn)' : 'var(--ok)'));
+    var attTitle = '到课 ' + attStat.attended + ' 次 · 请假 ' + attStat.leave + ' 次 · 缺勤 ' + attStat.absent + ' 次';
+    if (attStat.leave) {
+      attTitle += '\n出勤率 = 到课 ÷（应到 ' + attStat.total + ' − 请假 ' + attStat.leave + '），请假不参加计算';
+    }
+    if (attStat.otherAbsent) {
+      attTitle += '\n另有 ' + attStat.otherAbsent + ' 次缺勤在此前的班（不计入这个率）';
+    }
+    h += '<div class="kpi"' + (attStat.total ? ' title="' + attTitle + '"' : '') + '>' +
+         '<div class="k">课堂出勤 <span class="num muted">' +
+         (attStat.total ? attStat.attended + '/' + attBase : '—') + '</span></div>' +
+         '<div class="v num" style="' + attTone + '">' +
+         (attStat.rate === null ? '—' : pctNum(attStat.rate) + '<small>%</small>') + '</div></div>';
     h += '<div class="kpi"><div class="k">资料</div><div class="v num" style="' +
          (pfFilled >= pfTotal ? 'color:var(--ok)' : '') + '">' + pfFilled + '<small>/' + pfTotal + ' 项</small></div></div>';
     h += '</div>';
@@ -401,9 +461,11 @@
     /* 四个表 + 时间线 */
     h += '<div class="tabs">';
     h += '<button class="tab' + (tab === 'info' ? ' on' : '') + '" data-tab="info">信息表<i>' + pfFilled + '/' + pfTotal + '</i></button>';
-    h += '<button class="tab' + (tab === 'weekly' ? ' on' : '') + '" data-tab="weekly">周次评表<i>' + weeklies.length + '</i></button>';
+    h += '<button class="tab' + (tab === 'weekly' ? ' on' : '') + '" data-tab="weekly">周自评表<i>' + weeklies.length + '</i></button>';
     h += '<button class="tab' + (tab === 'voice' ? ' on' : '') + '" data-tab="voice">录音信息表<i>' + voices.length + '</i></button>';
     h += '<button class="tab' + (tab === 'chat' ? ' on' : '') + '" data-tab="chat">聊天记录<i>' + chats.length + '</i></button>';
+    h += '<button class="tab' + (tab === 'atten' ? ' on' : '') + '" data-tab="atten">课堂考勤<i>' +
+         (attStat.total ? attStat.attended + '/' + attBase : '0') + '</i></button>';
     h += '<button class="tab' + (tab === 'timeline' ? ' on' : '') + '" data-tab="timeline">状态时间线<i>' + logs.length + '</i></button>';
     h += '<button class="tab' + (tab === 'handoff' ? ' on' : '') + '" data-tab="handoff">学生对接表<i>' +
          (tab === 'handoff' ? handoffFilled(ho) + '/13' : '13 项') + '</i></button>';
@@ -447,6 +509,7 @@
     h += '<div class="pane"' + (tab === 'handoff' ? ' id="hoPane"' : '') + '>';
     if (tab === 'info') h += renderInfoPane(d, editing);
     else if (tab === 'weekly') h += renderWeeklyPane(weeklies);
+    else if (tab === 'atten') h += renderAttendPane(attStat);
     else if (tab === 'voice') h += renderLogPane(voices, 'voice');
     else if (tab === 'chat') h += renderLogPane(chats, 'chat');
     else if (tab === 'handoff') h += renderHandoffPane(d, ho);

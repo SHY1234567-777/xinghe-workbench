@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 星禾教师工作台 · 服务器端部署
+# 星禾·教师智能工作台 · 服务器端部署
 # 由本地 release.ps1 调用，也可以在服务器上手动跑。
 #
 # 用法：bash remote-deploy.sh <tag>

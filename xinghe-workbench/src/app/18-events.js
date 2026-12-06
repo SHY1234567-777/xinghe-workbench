@@ -944,7 +944,7 @@
         className: (cL && cL.name) || '',
         date: nextL ? nextL.date : DB.today(),
         time: (cL && cL.schedule && cL.schedule.time) || '',
-        absent: [], note: '', isExisting: false,
+        absent: [], leave: [], note: '', isExisting: false,
         roster: rosterL.map(function (x) { return { id: x.id, name: x.name }; })
       };
       /* 这天已经记过就回填，避免重复记两遍 */
@@ -952,6 +952,7 @@
       var same = lsAll.filter(function (x) { return x.date === S.lessonRec.date; })[0];
       if (same) {
         S.lessonRec.absent = same.absent.slice();
+        S.lessonRec.leave = (same.leave || []).slice();
         S.lessonRec.note = same.note || '';
         S.lessonRec.time = same.time || S.lessonRec.time;
         S.lessonRec.isExisting = true;
@@ -967,8 +968,20 @@
         if (dEl && dEl.value) S.lessonRec.date = dEl.value;
         if (tEl) S.lessonRec.time = tEl.value;
         if (nEl) S.lessonRec.note = nEl.value;
-        var kL = S.lessonRec.absent.indexOf(aidL);
-        if (kL >= 0) S.lessonRec.absent.splice(kL, 1); else S.lessonRec.absent.push(aidL);
+        /* 三态循环（2026-12-06）：到课 → 缺勤 → 请假 → 到课。
+         * 第一下仍是「缺勤」，保住原来只点一下的习惯；点错了再点两下回来。 */
+        var recL2 = S.lessonRec;
+        recL2.leave = recL2.leave || [];
+        var kA = recL2.absent.indexOf(aidL);
+        var kLv = recL2.leave.indexOf(aidL);
+        if (kA >= 0) {                 /* 缺勤 → 请假 */
+          recL2.absent.splice(kA, 1);
+          recL2.leave.push(aidL);
+        } else if (kLv >= 0) {         /* 请假 → 到课 */
+          recL2.leave.splice(kLv, 1);
+        } else {                       /* 到课 → 缺勤 */
+          recL2.absent.push(aidL);
+        }
       }
       renderAllModals();
       return;
@@ -981,10 +994,12 @@
     if (t.closest('[data-lessonsave]')) {
       var dS = document.getElementById('lsDate'), tS = document.getElementById('lsTime'), nS = document.getElementById('lsNote');
       var nAbs = S.lessonRec ? S.lessonRec.absent.length : 0;
+      var nLv = S.lessonRec ? (S.lessonRec.leave || []).length : 0;
       var rLs = await DB.saveLesson(S.lessonRec.classId, {
         date: dS ? dS.value : S.lessonRec.date,
         time: tS ? tS.value : S.lessonRec.time,
         absent: S.lessonRec.absent,
+        leave: S.lessonRec.leave || [],
         note: nS ? nS.value : ''
       });
       if (!rLs.ok) { toast(rLs.error || '保存失败'); return; }
@@ -992,7 +1007,8 @@
       renderAllModals();
       await go(S.currentHash || '#/');
       toast(rLs.updated ? '这次记录已更新'
-        : ('已记一次课' + (nAbs ? '，缺 ' + nAbs + ' 人' : '，全员到课') +
+        : ('已记一次课' +
+           (nAbs || nLv ? '，缺 ' + nAbs + ' 人' + (nLv ? '、请假 ' + nLv + ' 人' : '') : '，全员到课') +
            (rLs.advanced ? ('　进度推进到第 ' + rLs.lessonNo + ' 课') : '　（补录旧课，进度不变）')));
       return;
     }
@@ -1196,13 +1212,14 @@
         classId: cidP, className: (cPr && cPr.name) || '',
         date: dateP,
         time: (cPr && cPr.schedule && cPr.schedule.time) || '',
-        absent: [], note: '', isExisting: false,
+        absent: [], leave: [], note: '', isExisting: false,
         roster: rosterPr.map(function (x) { return { id: x.id, name: x.name }; })
       };
       var lsPr = await DB.listLessons(cidP);
       var samePr = lsPr.filter(function (x) { return x.date === dateP; })[0];
       if (samePr) {
         S.lessonRec.absent = samePr.absent.slice();
+        S.lessonRec.leave = (samePr.leave || []).slice();
         S.lessonRec.note = samePr.note || '';
         S.lessonRec.time = samePr.time || S.lessonRec.time;
         S.lessonRec.isExisting = true;

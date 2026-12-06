@@ -616,6 +616,30 @@
     async addCampusOption(name) { return await hoAddCampus(name); },
     async removeCampusOption(name) { return await hoRemoveCampus(name); },
 
+    /* 受控校区列表（2026-12-06 起）：从后端 /api/campus-list 读，
+     * 管理员在 PK 配置页维护，老师设置校区只能从这里选。 */
+    async listManagedCampuses() {
+      try {
+        var r = await fetch('/api/campus-list', { credentials: 'same-origin' });
+        var j = await r.json();
+        if (j && j.ok) return { ok: true, items: j.items || [] };
+        return { ok: false, error: j && j.error };
+      } catch (e) {
+        return { ok: false, error: '读不到校区列表' };
+      }
+    },
+
+    /* 我的校区排名（2026-12-06）：只返回自己的名次和校区人数，不泄露他人。 */
+    async getMyRank() {
+      try {
+        var r = await fetch('/api/my/rank', { credentials: 'same-origin' });
+        var j = await r.json();
+        return (j && j.ok) ? j : { ok: false };
+      } catch (e) {
+        return { ok: false };
+      }
+    },
+
     /* 本地快照 / 本地落库。界面不用，给离线测试用。 */
     buildHandoffPayload: function (studentId) { ensure(); return hoPayload(studentId, todayStr()); },
     applyHandoffLocal: function (row) { return hoApplyLocal(row); },
@@ -816,7 +840,12 @@
       return {
         schedule: sc,
         count: mine.length,
-        last: last ? { date: last.date, absentCount: (last.absent || []).length, note: last.note || '' } : null,
+        last: last ? {
+          date: last.date,
+          absentCount: (last.absent || []).length,
+          leaveCount: (last.leave || []).length,
+          note: last.note || ''
+        } : null,
         next: next
       };
     },
@@ -830,9 +859,12 @@
         .sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); })
         .map(function (l) {
           var ids = (l.absent || []).filter(function (id) { return byId[id]; });
+          /* 请假：只留还在册的 id，老记录没这个字段当空 */
+          var lids = (l.leave || []).filter(function (id) { return byId[id]; });
           return {
             id: l.id, date: l.date, time: l.time || '',
             absent: ids, absentNames: ids.map(function (id) { return byId[id].name; }),
+            leave: lids, leaveNames: lids.map(function (id) { return byId[id].name; }),
             note: l.note || ''
           };
         });
@@ -849,13 +881,18 @@
       var roster = {};
       db.students.forEach(function (s) { if (s.class_id === classId) roster[s.id] = 1; });
       var absent = ((data || {}).absent || []).filter(function (id) { return roster[id]; });
+      /* 请假：也必须在册；同一个人不能既算缺勤又算请假，请假优先把缺勤剔掉 */
+      var leave = ((data || {}).leave || []).filter(function (id) { return roster[id]; });
+      if (leave.length) {
+        absent = absent.filter(function (id) { return leave.indexOf(id) < 0; });
+      }
       var time = String((data || {}).time || (cls.schedule && cls.schedule.time) || '').trim();
       var note = String((data || {}).note || '').trim();
       var one = db.lessons.filter(function (x) { return x.class_id === classId && x.date === d; })[0];
       var wasExisting = !!one;
       var advanced = false;
       if (one) {
-        one.absent = absent; one.note = note; one.time = time;
+        one.absent = absent; one.leave = leave; one.note = note; one.time = time;
       } else {
         /* 课次自动推进（2026-11-28）：记一节课 = 这节上完了，进度自动 +1。
          * 之前全靠老师在待办页手动改数字，漏一次后面全错。
@@ -869,7 +906,7 @@
           id: 'ls' + Date.now() + Math.floor(Math.random() * 1000),
           class_id: classId, date: d, time: time,
           lesson_no: advanced ? (parseInt(cls.lesson_no, 10) || 1) : null,
-          absent: absent, note: note, created_at: todayStr()
+          absent: absent, leave: leave, note: note, created_at: todayStr()
         };
         db.lessons.push(one);
         if (advanced && one.lesson_no < 200) cls.lesson_no = one.lesson_no + 1;
@@ -897,6 +934,79 @@
       return {
         count: mine.length,
         dates: mine.slice(0, 5).map(function (l) { return l.date; })
+      };
+    },
+
+    /* 某个学生的课堂考勤：应到 / 到课 / 缺勤 / 出勤率 + 逐条明细。
+     *
+     * 口径（2026-12-06 定版）：
+     * - 分母只算「他当前所在班」记过的课。上课记录本身没有到场名单，
+     *   只存缺席名单，所以当前班每一条 lesson 都算一次应到。
+     * - 三态：到课 / 请假 / 缺勤。请假与缺勤并列存（leave / absent），互斥。
+     * - 出勤率 = 到课 ÷（应到 − 请假）。请假不参加计算：既不扣分也不加分，
+     *   单独显示次数——请假多本身就是流失信号，别让它被百分比盖住。
+     * - 转班前在旧班的缺勤仍列进明细（标 otherClass），但不进当前班的率：
+     *   分母分子必须同一个班，否则百分比没有意义。
+     */
+    async studentAttendance(studentId) {
+      ensure();
+      var stu = null;
+      db.students.forEach(function (s) { if (s.id === studentId) stu = s; });
+      if (!stu) return { total: 0, attended: 0, leave: 0, absent: 0, rate: null, otherAbsent: 0, items: [] };
+
+      var clsName = {};
+      db.classes.forEach(function (c) { clsName[c.id] = c.name; });
+
+      /* 当前班：按日期升序编号（第 N 节），再倒序输出。
+       * 三态（2026-12-06）：到课 on / 请假 leave / 缺勤 off。
+       * 请假和缺勤分开存，请假的人不在 absent 里。 */
+      var cur = (db.lessons || []).filter(function (l) { return l.class_id === stu.class_id; })
+        .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+      var items = [];
+      var offCur = 0, leaveCur = 0;
+      cur.forEach(function (l, i) {
+        var isOff = (l.absent || []).indexOf(studentId) >= 0;
+        var isLeave = !isOff && (l.leave || []).indexOf(studentId) >= 0;
+        if (isOff) offCur += 1;
+        if (isLeave) leaveCur += 1;
+        items.push({
+          id: l.id, date: l.date, time: l.time || '', seq: i + 1,
+          className: clsName[l.class_id] || '',
+          state: isOff ? 'off' : (isLeave ? 'leave' : 'on'),
+          absent: isOff, leave: isLeave, otherClass: false, note: l.note || ''
+        });
+      });
+
+      /* 其他班：只收他缺席的那些，供明细参考（请假不跨班提醒） */
+      var other = (db.lessons || []).filter(function (l) {
+        return l.class_id !== stu.class_id && (l.absent || []).indexOf(studentId) >= 0;
+      });
+      other.forEach(function (l) {
+        items.push({
+          id: l.id, date: l.date, time: l.time || '', seq: null,
+          className: clsName[l.class_id] || '',
+          state: 'off', absent: true, leave: false, otherClass: true, note: l.note || ''
+        });
+      });
+
+      items.sort(function (a, b) {
+        if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+        return a.otherClass === b.otherClass ? 0 : (a.otherClass ? 1 : -1);
+      });
+
+      var total = cur.length;
+      var attended = total - offCur - leaveCur;
+      /* 请假不参加计算：分母是「该来的课」，即应到减去请假。
+       * 全都请假时没有分母，出勤率给 null，别伪造 100%。 */
+      var base = total - leaveCur;
+      return {
+        total: total,
+        attended: attended,
+        leave: leaveCur,
+        absent: offCur,
+        rate: base > 0 ? attended / base : null,
+        otherAbsent: other.length,
+        items: items
       };
     },
 
@@ -2591,15 +2701,20 @@
       var from = o.from || weekStart(to);
       var self = this;
 
-      /* 授课节数 / 出勤率：只认真正记过的课 */
+      /* 授课节数 / 出勤率：只认真正记过的课。
+       * 出勤率口径与学生页一致：到课 ÷（应到 − 请假），请假不参加计算。 */
       var lessons = (db.lessons || []).filter(function (l) { return l.date >= from && l.date <= to; });
-      var seatTotal = 0, absentSeats = 0;
+      var seatTotal = 0, absentSeats = 0, leaveSeats = 0;
       lessons.forEach(function (l) {
         var roster = db.students.filter(function (s) { return s.class_id === l.class_id; }).length;
         seatTotal += roster;
         absentSeats += (l.absent || []).length;
+        leaveSeats += (l.leave || []).length;
       });
-      var attendance = seatTotal ? Math.round((1 - absentSeats / seatTotal) * 1000) / 10 : null;
+      var seatBase = seatTotal - leaveSeats;
+      var attendance = seatBase > 0
+        ? Math.round(((seatBase - absentSeats) / seatBase) * 1000) / 10
+        : null;
 
       /* 应上课节数：按班级固定上课时间推算。
        * 用来区分"这周没课"和"上了但没记"—— 不然只显示 0 节，老师会以为数据坏了。 */
@@ -2812,6 +2927,10 @@
           var names = rec ? (rec.absent || []).map(function (id) {
             return byId[id] ? byId[id].name : '';
           }).filter(Boolean) : [];
+          /* 请假（2026-12-06）：和缺勤并列存，老记录没有这个字段就当空 */
+          var leaveNames = rec ? (rec.leave || []).map(function (id) {
+            return byId[id] ? byId[id].name : '';
+          }).filter(Boolean) : [];
           var tm = sc.time || '';
           var dur = parseInt(sc.duration, 10) || 120;
           var hm = /^(\d{1,2}):(\d{2})$/.exec(tm);
@@ -2821,6 +2940,7 @@
             duration: dur, startMin: stMin, endMin: stMin > 0 ? stMin + dur : -1,
             recorded: !!rec, lessonId: rec ? rec.id : null,
             absentCount: names.length, absentNames: names,
+            leaveCount: leaveNames.length, leaveNames: leaveNames,
             note: rec ? (rec.note || '') : ''
           });
         });
@@ -3112,7 +3232,7 @@
     },
 
     /* ---------- 跨表自动补全 ----------
-     * 录音信息表 / 学生对接表 / 周次评里已经写过、信息表还空着的字段，自动补上。
+     * 录音信息表 / 学生对接表 / 周自评里已经写过、信息表还空着的字段，自动补上。
      * 只补空、不覆盖、不改原文；scanAutoFill 识别，applyAutoFill 落库。 */
 
     async scanAutoFill(studentId) {
@@ -3375,7 +3495,7 @@
       return recognizeWith(text, WEEKLY_FIELDS);
     },
 
-    /* ---------- 周次评 ---------- */
+    /* ---------- 周自评 ---------- */
 
     async listWeeklies(studentId) {
       ensure();

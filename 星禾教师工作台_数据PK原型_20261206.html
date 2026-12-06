@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数据 PK · 管理员（原型 · 对齐工作台主题）</title>
+<style>
+  /* ===== 完全对齐工作台 index.html 的 :root 主题（晨曦橙暖色毛玻璃） ===== */
+  :root{
+    --brand:#B5727C;
+    --brand-light:#D19AA1;
+    --brand-deep:#9A5C66;
+    --brand-rgb:181,114,124;
+    --accent-rgb:192,138,94;
+    --pink-rgb:154,138,168;
+    --ok-rgb:95,138,90;
+    --brand-soft:rgba(var(--brand-rgb),.10);
+    --brand-line:rgba(var(--brand-rgb),.22);
+    --brand-grad:linear-gradient(135deg,#B5727C 0%,#D19AA1 100%);
+    --bg-a:#FFF8F3;
+    --bg-b:#FFE5D9;
+    --bg-c:#FFF0E6;
+    --bg:#FFF8F3;
+    --glass:rgba(255,255,255,.85);
+    --glass-hi:rgba(255,255,255,.95);
+    --glass-soft:rgba(255,255,255,.55);
+    --glass-line:rgba(var(--brand-rgb),.12);
+    --card:rgba(255,255,255,.85);
+    --side-bg:rgba(255,248,243,.70);
+    --line:rgba(var(--brand-rgb),.12);
+    --line-soft:rgba(var(--brand-rgb),.08);
+    --ink:#2D2424;
+    --ink-2:#6B5D5D;
+    --ink-3:#9D8F8F;
+    --ink-4:#C4B8B8;
+    --info:#B5727C;
+    --info-soft:rgba(var(--brand-rgb),.10);
+    --accent:#C08A5E;
+    --accent-soft:rgba(var(--accent-rgb),.15);
+    --ok:#5F8A5A;
+    --ok-deep:#4A7047;
+    --ok-soft:rgba(var(--ok-rgb),.16);
+    --ok-line:rgba(var(--ok-rgb),.38);
+    --warn:#C08A5E;
+    --warn-deep:#8F5F2A;
+    --warn-soft:rgba(var(--accent-rgb),.16);
+    --warn-line:rgba(var(--accent-rgb),.40);
+    --danger:#B4574E;
+    --danger-deep:#9A4740;
+    --danger-soft:rgba(180,87,78,.13);
+    --danger-line:rgba(180,87,78,.30);
+    --purple:#9A8AA8;
+    --purple-soft:rgba(var(--pink-rgb),.14);
+    --radius:16px;
+    --radius-sm:12px;
+    --radius-btn:8px;
+    --radius-pill:20px;
+    --shadow:0 8px 32px rgba(var(--brand-rgb),.10);
+    --shadow-sm:0 2px 8px rgba(var(--brand-rgb),.06);
+    --shadow-md:0 4px 16px rgba(var(--brand-rgb),.08);
+    --shadow-hover:0 12px 40px rgba(var(--brand-rgb),.15);
+    --ease:cubic-bezier(.4,0,.2,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font:15.5px/1.62 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    font-variant-numeric:tabular-nums;
+    padding:24px 28px 60px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  .num{font-variant-numeric:tabular-nums;letter-spacing:-0.01em}
+
+  /* ===== 复刻工作台 pagehead ===== */
+  .pagehead{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+  .pagehead .ph-txt{flex:1 1 auto;min-width:0}
+  .pagehead h1{font-size:32px;font-weight:700;letter-spacing:-.022em;line-height:1.3;color:var(--ink);margin:0}
+  .pagehead .ph-sub{margin-top:8px;font-size:16px;color:var(--ink-3);line-height:1.6}
+  .pagehead .ph-sub b{color:var(--ink-2);font-weight:600}
+
+  /* ===== 页签（对齐工作台按钮风格） ===== */
+  .tabs{display:inline-flex;background:rgba(var(--brand-rgb),.08);border-radius:var(--radius-btn);padding:4px;margin-bottom:20px;gap:2px}
+  .tab{padding:8px 20px;font-size:15px;border-radius:6px;cursor:pointer;color:var(--ink-2);font-weight:500;transition:var(--ease)}
+  .tab:hover{color:var(--ink)}
+  .tab.on{background:var(--glass-hi);color:var(--brand-deep);font-weight:600;box-shadow:var(--shadow-sm)}
+
+  /* ===== 指标卡（复刻 statCard 视觉） ===== */
+  .metric-bar{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+  .mcard{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:16px 18px;box-shadow:var(--shadow-sm)}
+  .mcard .lb{font-size:13px;color:var(--ink-3);margin-bottom:6px}
+  .mcard .val{font-size:22px;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+  .mcard .val small{font-size:13px;color:var(--ink-3);font-weight:400;margin-left:2px}
+  .mcard .dlt{font-size:12px;margin-top:4px;color:var(--ink-3)}
+
+  /* ===== 分节标题 ===== */
+  .sec-title{font-size:16px;font-weight:600;margin:26px 0 14px;display:flex;align-items:center;gap:9px;color:var(--ink)}
+  .sec-title .bar{width:4px;height:17px;border-radius:2px;background:var(--brand-grad)}
+
+  /* ===== 排行榜行（对齐工作台老师卡：圆角 14、卡片 + hover 阴影） ===== */
+  .rank-row{display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--line-soft);border-radius:14px;padding:16px 20px;margin-bottom:10px;box-shadow:var(--shadow-sm);transition:box-shadow .15s}
+  .rank-row:hover{box-shadow:var(--shadow-hover)}
+  .rank-no{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0;font-variant-numeric:tabular-nums}
+  .rank-no.r1{background:var(--warn-soft);color:var(--warn-deep)}
+  .rank-no.r2{background:rgba(180,87,78,.08);color:var(--danger-deep)}
+  .rank-no.r3{background:var(--accent-soft);color:var(--accent)}
+  .rank-no.rn{background:rgba(var(--brand-rgb),.06);color:var(--ink-3)}
+  .rank-ava{width:40px;height:40px;border-radius:50%;background:var(--purple-soft);color:var(--purple);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;flex-shrink:0}
+  .rank-ava.campus{background:var(--info-soft);color:var(--brand-deep)}
+  .rank-info{flex:0 0 130px;min-width:0}
+  .rank-name{font-size:15.5px;font-weight:600;color:var(--ink)}
+  .rank-meta{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+  .rank-bars{flex:1;min-width:200px}
+  .rbar{display:flex;align-items:center;gap:8px;margin:3px 0}
+  .rbar .rl{font-size:12px;color:var(--ink-3);width:36px;text-align:right;flex-shrink:0}
+  .rbar .track{flex:1;height:10px;background:var(--bg-c);border-radius:5px;overflow:hidden}
+  .rbar .fill{height:100%;border-radius:5px;transition:width .4s var(--ease)}
+  .rbar .rv{font-size:12px;color:var(--ink-2);width:30px;flex-shrink:0;font-weight:600;text-align:left}
+  .rank-score{text-align:right;flex-shrink:0;min-width:64px}
+  .rank-score .n{font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .rank-score .l{font-size:11px;color:var(--ink-3);margin-top:2px}
+
+  /* ===== 一对一 PK ===== */
+  .pk-stage{display:flex;gap:16px;align-items:stretch;margin-top:4px}
+  .pk-side{flex:1;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);padding:22px;position:relative;box-shadow:var(--shadow-sm)}
+  .pk-side.win{border-color:var(--brand);box-shadow:var(--shadow-md)}
+  .pk-vs{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 6px}
+  .pk-vs .vs{width:50px;height:50px;border-radius:50%;background:var(--brand-grad);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+  .pk-head{display:flex;align-items:center;gap:11px;margin-bottom:16px}
+  .pk-item{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+  .pk-item:last-child{border-bottom:none}
+  .pk-item .k{font-size:13px;color:var(--ink-2)}
+  .pk-item .v{font-size:16px;font-weight:700}
+  .pk-item .v.win{color:var(--brand-deep)} .pk-item .v.lose{color:var(--ink-3)}
+  .crown{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:26px}
+  .select-box{margin-bottom:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .select-box select{padding:9px 14px;border-radius:var(--radius-btn);border:1px solid var(--line);background:var(--glass-hi);font-size:14.5px;color:var(--ink);min-width:170px;outline:none}
+  .select-box select:focus{border-color:var(--brand)}
+  .select-box .vs-word{color:var(--ink-3);font-weight:700;font-size:14px}
+  .legend{display:flex;gap:18px;font-size:12.5px;color:var(--ink-3);margin-bottom:12px;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .note{font-size:13px;color:var(--ink-3);background:var(--info-soft);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 16px;margin:22px 0;line-height:1.8}
+  .note b{color:var(--ink-2)}
+  .note code{background:rgba(var(--brand-rgb),.1);color:var(--brand-deep);padding:1px 6px;border-radius:4px;font-size:12.5px}
+  .empty{text-align:center;color:var(--ink-3);padding:48px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="pagehead"><div class="ph-txt">
+    <h1>招生数据 PK</h1>
+    <p class="ph-sub">星二/星三报名转化横向对比 · <b>老师 vs 老师</b>、<b>校区 vs 校区</b>。仅管理员可见。</p>
+  </div></div>
+
+  <!-- 指标卡 -->
+  <div class="metric-bar" id="metricBar"></div>
+
+  <!-- 切换 -->
+  <div class="tabs">
+    <div class="tab on" data-tab="teacher">老师榜</div>
+    <div class="tab" data-tab="campus">校区榜</div>
+    <div class="tab" data-tab="duel">一对一 PK</div>
+  </div>
+
+  <div id="panel"></div>
+
+  <div class="note">
+    <b>数据口径（真实来源）：</b>本页数字来自每位老师 workbench 里学生的 <code>current_status</code> 字段 ——
+    <code>3</code>＝单报（三咨·单报）、<code>2</code>＝连报（三咨·连报）。校区来自 <code>settings.campus</code>。
+    当前为<b>模拟数据</b>，接入后由后端 <code>/api/admin/rank</code> 从 <code>workbench_snapshot</code> 逐人聚合，仅 <code>role == admin</code> 可见。
+  </div>
+</div>
+
+<script>
+// ===== 模拟数据（接入后替换为 /api/admin/rank 返回）=====
+// single = current_status===3 的人数，combo = current_status===2 的人数
+var TEACHERS = [
+  { name:'时浩云', campus:'武汉校区', single:28, combo:12 },
+  { name:'李老师', campus:'武汉校区', single:22, combo:18 },
+  { name:'王老师', campus:'武汉校区', single:15, combo:9  },
+  { name:'赵老师', campus:'观时行',   single:19, combo:7  },
+  { name:'陈老师', campus:'观时行',   single:11, combo:14 },
+  { name:'刘老师', campus:'观时行',   single:8,  combo:5  },
+  { name:'周老师', campus:'未分校区', single:6,  combo:3  },
+];
+
+function agg(rows){
+  var single=0, combo=0;
+  rows.forEach(function(r){ single+=r.single; combo+=r.combo; });
+  var total = single+combo;
+  return { single:single, combo:combo, total:total, rate: total? Math.round(combo/total*100) : 0 };
+}
+function campusAgg(){
+  var map = {};
+  TEACHERS.forEach(function(t){
+    var c = t.campus || '未分校区';
+    if(!map[c]) map[c] = [];
+    map[c].push(t);
+  });
+  var out = [];
+  Object.keys(map).forEach(function(c){
+    var a = agg(map[c]); a.name=c; a.teacherCount=map[c].length; out.push(a);
+  });
+  out.sort(function(x,y){ return y.rate - x.rate; });
+  return out;
+}
+function rankNo(i){
+  if(i===0) return '<div class="rank-no r1">1</div>';
+  if(i===1) return '<div class="rank-no r2">2</div>';
+  if(i===2) return '<div class="rank-no r3">3</div>';
+  return '<div class="rank-no rn">'+(i+1)+'</div>';
+}
+function barHtml(single, combo, maxSingle, maxCombo){
+  var sw = maxSingle? Math.round(single/maxSingle*100) : 0;
+  var cw = maxCombo?  Math.round(combo/maxCombo*100)  : 0;
+  return '<div class="rbar"><span class="rl">单报</span><div class="track"><div class="fill" style="width:'+sw+'%;background:var(--accent)"></div></div><span class="rv">'+single+'</span></div>' +
+         '<div class="rbar"><span class="rl">连报</span><div class="track"><div class="fill" style="width:'+cw+'%;background:var(--brand)"></div></div><span class="rv">'+combo+'</span></div>';
+}
+function renderTeacher(){
+  var sorted = TEACHERS.slice().sort(function(a,b){
+    var ra = a.single+a.combo? a.combo/(a.single+a.combo) : 0;
+    var rb = b.single+b.combo? b.combo/(b.single+b.combo) : 0;
+    return rb-ra;
+  });
+  var maxSingle = Math.max.apply(null, sorted.map(function(t){return t.single;}));
+  var maxCombo  = Math.max.apply(null, sorted.map(function(t){return t.combo;}));
+  var h = '<div class="sec-title"><span class="bar"></span>老师连报转化排名</div>';
+  h += '<div class="legend"><span><span class="dot" style="background:var(--accent)"></span>单报（current_status=3）</span><span><span class="dot" style="background:var(--brand)"></span>连报（current_status=2）</span></div>';
+  sorted.forEach(function(t, i){
+    var rate = (t.single+t.combo)? Math.round(t.combo/(t.single+t.combo)*100) : 0;
+    h += '<div class="rank-row">' +
+         rankNo(i) +
+         '<div class="rank-ava">' + t.name.charAt(0) + '</div>' +
+         '<div class="rank-info"><div class="rank-name">' + t.name + '</div><div class="rank-meta">' + t.campus + '</div></div>' +
+         '<div class="rank-bars">' + barHtml(t.single, t.combo, maxSingle, maxCombo) + '</div>' +
+         '<div class="rank-score"><div class="n" style="color:var(--brand-deep)">' + rate + '%</div><div class="l">连报率</div></div>' +
+         '</div>';
+  });
+  return h;
+}
+function renderCampus(){
+  var list = campusAgg();
+  var maxSingle = Math.max.apply(null, list.map(function(t){return t.single;}));
+  var maxCombo  = Math.max.apply(null, list.map(function(t){return t.combo;}));
+  var h = '<div class="sec-title"><span class="bar"></span>校区连报转化排名</div>';
+  h += '<div class="legend"><span><span class="dot" style="background:var(--accent)"></span>单报</span><span><span class="dot" style="background:var(--brand)"></span>连报</span></div>';
+  list.forEach(function(c, i){
+    h += '<div class="rank-row">' +
+         rankNo(i) +
+         '<div class="rank-ava campus">校</div>' +
+         '<div class="rank-info"><div class="rank-name">' + c.name + '</div><div class="rank-meta">' + c.teacherCount + ' 位老师</div></div>' +
+         '<div class="rank-bars">' + barHtml(c.single, c.combo, maxSingle, maxCombo) + '</div>' +
+         '<div class="rank-score"><div class="n" style="color:var(--brand-deep)">' + c.rate + '%</div><div class="l">连报率</div></div>' +
+         '</div>';
+  });
+  return h;
+}
+function renderDuel(){
+  var opts = TEACHERS.map(function(t,i){ return '<option value="'+i+'">'+t.name+'（'+t.campus+'）</option>'; }).join('');
+  var h = '<div class="select-box">' +
+          '<select id="duelA">'+opts+'</select>' +
+          '<span class="vs-word">VS</span>' +
+          '<select id="duelB">'+opts+'</select>' +
+          '</div>';
+  h += '<div id="duelStage"></div>';
+  return h;
+}
+function duelHtml(ai, bi){
+  var A = TEACHERS[ai], B = TEACHERS[bi];
+  if(ai===bi) return '<div class="empty">同一位老师没法 PK，请选两位不同的老师</div>';
+  var aRate = (A.single+A.combo)? A.combo/(A.single+A.combo) : 0;
+  var bRate = (B.single+B.combo)? B.combo/(B.single+B.combo) : 0;
+  var aWin = aRate >= bRate, bWin = bRate >= aRate;
+  function side(t, rate, win){
+    return '<div class="pk-side ' + (win?'win':'') + '">' +
+           (win?'<div class="crown">👑</div>':'') +
+           '<div class="pk-head"><div class="rank-ava">'+t.name.charAt(0)+'</div><div><div class="rank-name">'+t.name+'</div><div class="rank-meta">'+t.campus+'</div></div></div>' +
+           '<div class="pk-item"><span class="k">单报（星二）</span><span class="v">'+t.single+' 人</span></div>' +
+           '<div class="pk-item"><span class="k">连报（星二星三）</span><span class="v">'+t.combo+' 人</span></div>' +
+           '<div class="pk-item"><span class="k">总报名</span><span class="v">'+(t.single+t.combo)+' 人</span></div>' +
+           '<div class="pk-item"><span class="k">连报率</span><span class="v '+(win?'win':'lose')+'">'+Math.round(rate*100)+'%</span></div>' +
+           '</div>';
+  }
+  return '<div class="pk-stage">' + side(A,aRate,aWin) + '<div class="pk-vs"><div class="vs">VS</div></div>' + side(B,bRate,bWin) + '</div>';
+}
+function renderMetricBar(){
+  var a = agg(TEACHERS);
+  var h = '';
+  h += '<div class="mcard"><div class="lb">全站总报名</div><div class="val num">'+a.total+'<small>人</small></div><div class="dlt">全部校区合计</div></div>';
+  h += '<div class="mcard"><div class="lb">单报</div><div class="val num" style="color:var(--accent)">'+a.single+'<small>人</small></div><div class="dlt">只报星二</div></div>';
+  h += '<div class="mcard"><div class="lb">连报</div><div class="val num" style="color:var(--brand-deep)">'+a.combo+'<small>人</small></div><div class="dlt">星二星三都报</div></div>';
+  h += '<div class="mcard"><div class="lb">全站连报率</div><div class="val num" style="color:var(--brand-deep)">'+a.rate+'<small>%</small></div><div class="dlt">核心转化指标</div></div>';
+  return h;
+}
+var PANEL = { teacher: renderTeacher, campus: renderCampus, duel: renderDuel };
+function show(tab){
+  document.querySelectorAll('.tab').forEach(function(el){ el.classList.toggle('on', el.dataset.tab===tab); });
+  document.getElementById('panel').innerHTML = PANEL[tab]();
+  if(tab==='duel') bindDuel();
+}
+function bindDuel(){
+  var a = document.getElementById('duelA'), b = document.getElementById('duelB');
+  a.value = '0'; b.value = '1';
+  function upd(){ document.getElementById('duelStage').innerHTML = duelHtml(+a.value, +b.value); }
+  a.onchange = upd; b.onchange = upd; upd();
+}
+document.getElementById('metricBar').innerHTML = renderMetricBar();
+document.querySelectorAll('.tab').forEach(function(el){
+  el.onclick = function(){ show(el.dataset.tab); };
+});
+show('teacher');
+</script>
+</body>
+</html>

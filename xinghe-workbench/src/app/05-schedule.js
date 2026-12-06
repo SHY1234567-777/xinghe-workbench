@@ -372,13 +372,17 @@
                  '<span class="sl-time num">' + esc(l.time || '—') + '</span>' +
                  '<span class="sl-name">' + esc(l.className) + '</span>' +
                  '<span class="sl-st' + (l.recorded ? ' ok' : '') + '">' +
-                 (l.recorded ? (l.absentCount ? '缺 <b>' + l.absentCount + '</b> 人' : '全员到课') : '还没记') + '</span>' +
+                 attendText(l, '<b>', '</b>') + '</span>' +
                  '<button class="sl-btn' + (l.recorded ? '' : ' primary') + '" data-schrec="' + l.classId + '|' + d.date + '">' +
                  (l.recorded ? '改记录' : '记录') + '</button></div>';
-            if (l.recorded && (l.absentNames.length || l.note)) {
+            var abTxt = (l.absentNames || []).join('、');
+            var lvTxt = (l.leaveNames || []).join('、');
+            if (l.recorded && (abTxt || lvTxt || l.note)) {
               h += '<div class="sd-ab">' +
-                   (l.absentNames.length ? '缺勤：' + esc(l.absentNames.join('、')) : '') +
-                   (l.absentNames.length && l.note ? '　·　' : '') +
+                   (abTxt ? '缺勤：' + esc(abTxt) : '') +
+                   (abTxt && lvTxt ? '　·　' : '') +
+                   (lvTxt ? '<span class="sd-lea">请假：' + esc(lvTxt) + '</span>' : '') +
+                   ((abTxt || lvTxt) && l.note ? '　·　' : '') +
                    (l.note ? esc(l.note) : '') + '</div>';
             }
           });
@@ -443,7 +447,7 @@
                'data-schrec="' + l.classId + '|' + d.date + '" title="点一下记录这节课">' +
                '<span class="ev-t num">' + esc(l.time || '—') + (endHM(l) ? '–' + endHM(l) : '') + '</span>' +
                '<span class="ev-n">' + esc(l.className) + '</span>' +
-               '<span class="ev-s">' + (l.recorded ? (l.absentCount ? '缺 ' + l.absentCount + ' 人' : '全员到课') : '还没记') + '</span>' +
+               '<span class="ev-s">' + (l.recorded ? attendText(l) : '还没记') + '</span>' +
                '</div>';
         });
         h += '</div>';
@@ -467,7 +471,7 @@
              '<span class="cc-t num">' + esc(l.time || '') + (endHM(l) ? '–' + endHM(l) : '') + '</span>' +
              '<span class="cc-n">' + esc(l.className) + '</span>' +
              '<span class="cc-s' + (l.recorded ? ' ok' : '') + '">' +
-             (l.recorded ? (l.absentCount ? '缺 ' + l.absentCount + ' 人' : '全员到课') : '还没记') + '</span></div>';
+             (l.recorded ? attendText(l) : '还没记') + '</span></div>';
       });
     }
     h += '</div>';

@@ -276,6 +276,633 @@
     }
   }
 
+  /* ==================== 数据 PK 榜（管理员，2026-12-06） ====================
+   * 数据来自 /api/admin/rank。口径与老师端「升学」页 metricsOf 一致：
+   *   应升 den = 班级 effective_count（已剔市场连报）
+   *   升学 enrolled = 单报(st=3) + 连报(st=2)；退款不算
+   * 榜单结构参照 campus-rank：Hero 大屏 + 维度切换 + 前三领奖台 + 并列名次 1,2,2,4。 */
+
+  var RANK_VIEW = { dim: 'campus', scope: 'total' };
+
+  function rankMedal(rank) {
+    if (rank === 1) return 'background:var(--warn-soft);color:var(--warn-deep)';
+    if (rank === 2) return 'background:rgba(110,140,102,.14);color:var(--brand-deep)';
+    if (rank === 3) return 'background:rgba(172,106,88,.12);color:var(--danger-deep)';
+    return 'background:var(--bg-c);color:var(--ink-3)';
+  }
+
+  function rankBar(widthPct) {
+    var w = Math.max(0, Math.min(100, parseFloat(widthPct) || 0));
+    return '<span style="display:inline-block;width:100%;height:8px;border-radius:4px;background:var(--bg-c);overflow:hidden">' +
+           '<span style="display:block;height:100%;width:' + w + '%;background:var(--brand);border-radius:4px"></span></span>';
+  }
+
+  function rankHero(totals, stages) {
+    var rate = totals.rate_pct;
+    var bigRate = (rate && rate !== '—') ? rate.replace('%', '') : '—';
+    var unit = (rate && rate !== '—') ? '%' : '';
+    var h = '';
+    h += '<div style="background:var(--brand);color:#fff;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px">';
+    h += '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">';
+    h += '<div style="flex:1;min-width:220px">';
+    h += '<div style="font-size:14px;opacity:.82">集团整体升学率</div>';
+    h += '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
+         '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + bigRate + '</span>' +
+         '<span style="font-size:22px;opacity:.85">' + unit + '</span></div>';
+    h += '<div style="display:flex;gap:20px;margin-top:16px">';
+    h += '<div><div style="font-size:20px;font-weight:600">' + totals.enrolled + '</div><div style="font-size:12px;opacity:.75">已升学</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + totals.den + '</div><div style="font-size:12px;opacity:.75">应升</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + totals.single + '</div><div style="font-size:12px;opacity:.75">单报</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + totals.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
+    h += '</div></div>';
+    h += '<div style="flex:1;min-width:220px;border-left:1px solid rgba(255,255,255,.2);padding-left:24px">';
+    h += '<div style="font-size:14px;font-weight:600;opacity:.9;margin-bottom:12px">各阶段升学进度</div>';
+    stages.forEach(function (s) {
+      var w = (s.den > 0) ? Math.round(s.enrolled / s.den * 100) : 0;
+      h += '<div style="margin-bottom:12px">';
+      h += '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">' +
+           '<span>' + esc(s.name) + '</span>' +
+           '<span style="opacity:.85">' + s.enrolled + ' / ' + s.den + ' · ' + s.rate_pct + '</span></div>';
+      h += '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden">' +
+           '<div style="height:100%;width:' + w + '%;background:#fff;border-radius:4px"></div></div>';
+      h += '</div>';
+    });
+    h += '</div></div></div>';
+    return h;
+  }
+
+  function rankOneCard(r, lead) {
+    var medal = rankMedal(r.rank);
+    return '<div style="background:var(--card);border:1px solid ' + (lead ? 'var(--brand-line)' : 'var(--line-soft)') + ';border-radius:var(--radius);padding:' + (lead ? '20px' : '16px') + '">' +
+           '<div style="display:flex;align-items:center;gap:10px;margin-bottom:' + (lead ? '18px' : '12px') + '">' +
+           '<span style="width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;' + medal + '">' + r.rank + '</span>' +
+           '<span style="font-weight:600;font-size:' + (lead ? '20px' : '15px') + ';color:var(--ink)">' + esc(r.name) + '</span></div>' +
+           '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px">' +
+           '<span style="font-size:' + (lead ? '40px' : '28px') + ';font-weight:700;color:' + (lead ? 'var(--warn-deep)' : 'var(--brand-deep)') + ';letter-spacing:-.02em">' + r.rate_pct + '</span>' +
+           '<span style="text-align:right;font-size:11px;color:var(--ink-3);line-height:1.6">' + r.enrolled + ' / ' + r.den + '<br>' + (r.teacher_count ? r.teacher_count + ' 老师' : '') + '</span></div>' +
+           '<div style="margin-top:12px">' + rankBar(r.rate_pct) + '</div>' +
+           '</div>';
+  }
+
+  function rankTopCards(rows) {
+    var top = rows.filter(function (r) { return r.rank > 0; }).slice(0, 3);
+    if (!top.length) return '';
+    if (top.length === 1) return rankOneCard(top[0], true);
+    if (top.length === 2) {
+      return '<div style="display:grid;grid-template-columns:2fr 1fr;gap:12px">' +
+             rankOneCard(top[0], true) + rankOneCard(top[1], false) + '</div>';
+    }
+    return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+           rankOneCard(top[0], true) +
+           '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+           rankOneCard(top[1], false) + rankOneCard(top[2], false) + '</div></div>';
+  }
+
+  function rankRow(r, dim, tied) {
+    var medal = rankMedal(r.rank);
+    return '<div style="display:grid;grid-template-columns:36px minmax(0,1fr) minmax(100px,160px) 90px 90px;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line-soft);background:' + (tied ? 'var(--warn-soft)' : 'transparent') + '">' +
+           '<span style="width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;' + medal + '">' + (r.rank || '—') + '</span>' +
+           '<span style="font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(r.name) + '</span>' +
+           '<span>' + rankBar(r.rate_pct) + '</span>' +
+           '<span style="text-align:right;font-weight:600;color:var(--ink)">' + r.rate_pct + '</span>' +
+           '<span style="text-align:right;font-size:12px;color:var(--ink-3)">' + r.enrolled + ' / ' + r.den + '</span>' +
+           '</div>';
+  }
+
+  async function renderAdminRank() {
+    var view = document.getElementById('view');
+    if (!S.isAdmin) {
+      view.innerHTML = emptyState({ icon: '🔒', title: '这个页面只有管理员能看', desc: '', btns: '' });
+      return;
+    }
+    ADMIN_VIEW.mode = 'rank';
+    view.innerHTML = '<div class="empty">正在汇总升学 PK 数据…</div>';
+
+    var data = null;
+    try {
+      var r = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var j = await r.json();
+      if (j && j.ok) data = j;
+    } catch (e) {}
+
+    if (!data) {
+      view.innerHTML = emptyState({ icon: '⚠', title: '读不到 PK 数据', desc: '检查网关是否正常，或稍后再试。', btns: '' });
+      return;
+    }
+
+    var h = '';
+    h += '<div class="pagehead"><div class="ph-txt"><h1>数据 PK 榜</h1>' +
+         '<p class="ph-sub">集团升学转化横向对比 · 按校区 / 片区 / 老师排名。应升为 0 的老师不参与排名。排除老师到「PK 配置」设置。</p></div></div>';
+
+    h += rankHero(data.totals, data.stages);
+
+    var dims = [
+      { key: 'campus', label: '校区榜', count: data.campuses.length },
+      { key: 'region', label: '片区榜', count: data.regions.length },
+      { key: 'teacher', label: '老师榜', count: data.teachers.length }
+    ];
+    h += '<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap">';
+    dims.forEach(function (d) {
+      var on = RANK_VIEW.dim === d.key;
+      h += '<button style="padding:7px 16px;border-radius:var(--radius-btn);font-size:14px;cursor:pointer;' +
+           (on ? 'background:var(--brand);color:#fff;border:1px solid var(--brand)' : 'background:var(--card);color:var(--ink-2);border:1px solid var(--line)') +
+           '" data-rank-dim="' + d.key + '">' + d.label + ' <span style="opacity:.7">' + d.count + '</span></button>';
+    });
+    h += '</div>';
+
+    var rows;
+    if (RANK_VIEW.dim === 'campus') { rows = data.campuses; }
+    else if (RANK_VIEW.dim === 'region') { rows = data.regions; }
+    else { rows = data.teachers; }
+
+    if (RANK_VIEW.dim === 'teacher') {
+      var scopes = [
+        { key: 'total', label: '总榜' },
+        { key: 'single', label: '单报榜' },
+        { key: 'joint', label: '连报榜' }
+      ];
+      h += '<div style="display:flex;gap:6px;margin-bottom:14px">';
+      scopes.forEach(function (s) {
+        var on = RANK_VIEW.scope === s.key;
+        h += '<button style="padding:5px 14px;border-radius:var(--radius-btn);font-size:13px;cursor:pointer;' +
+             (on ? 'background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-line);font-weight:600' : 'background:var(--card);color:var(--ink-3);border:1px solid var(--line)') +
+             '" data-rank-scope="' + s.key + '">' + s.label + '</button>';
+      });
+      h += '</div>';
+
+      var teacherRows = data.teachers.slice();
+      if (RANK_VIEW.scope === 'single' || RANK_VIEW.scope === 'joint') {
+        var field = RANK_VIEW.scope === 'single' ? 'single' : 'joint';
+        teacherRows = teacherRows.map(function (t) {
+          return { name: t.name, rate_pct: '—', enrolled: t[field], den: t.den, rank: 0, teacher_count: 0 };
+        }).filter(function (t) { return t.enrolled > 0; });
+        teacherRows.sort(function (a, b) { return b.enrolled - a.enrolled; });
+        teacherRows.forEach(function (t, i) {
+          t.rank = i + 1;
+          t.rate_pct = (t.den ? Math.round(t.enrolled / t.den * 1000) / 10 : 0) + '%';
+        });
+      }
+      rows = teacherRows;
+    }
+
+    var ranked = rows.filter(function (r) { return r.rank > 0; });
+    var topRows = ranked.slice(0, 3);
+    var restRows = ranked.slice(3);
+
+    if (!rows.length) {
+      h += emptyState({ icon: '▤', title: '还没有可排名数据', desc: '老师录入升学数据后，这里会出现。', btns: '' });
+    } else {
+      h += rankTopCards(topRows);
+      if (restRows.length) {
+        h += '<div style="margin-top:18px;background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden">';
+        h += '<div style="display:grid;grid-template-columns:36px minmax(0,1fr) minmax(100px,160px) 90px 90px;gap:12px;padding:10px 16px;font-size:11px;color:var(--ink-3);background:var(--bg-c)">' +
+             '<span style="text-align:center">名次</span><span>' + (RANK_VIEW.dim === 'teacher' ? '老师' : (RANK_VIEW.dim === 'campus' ? '校区' : '片区')) + '</span>' +
+             '<span>升学率</span><span style="text-align:right">率</span><span style="text-align:right">升学 / 应升</span></div>';
+        restRows.forEach(function (r, i) {
+          var tied = (i > 0 && restRows[i - 1].rank === r.rank) || (i + 1 < restRows.length && restRows[i + 1].rank === r.rank);
+          h += rankRow(r, RANK_VIEW.dim, tied);
+        });
+        h += '</div>';
+      }
+    }
+
+    if (data.excluded && data.excluded.length) {
+      h += '<div style="margin-top:16px;font-size:12px;color:var(--ink-3)">' + data.excluded.length + ' 位老师已被管理员排除，不参与 PK 统计。</div>';
+    }
+
+    view.innerHTML = h;
+  }
+
+  /* ==================== PK 配置（管理员） ==================== */
+  async function renderAdminRankConfig() {
+    var view = document.getElementById('view');
+    if (!S.isAdmin) {
+      view.innerHTML = emptyState({ icon: '🔒', title: '这个页面只有管理员能看', desc: '', btns: '' });
+      return;
+    }
+    ADMIN_VIEW.mode = 'rank-config';
+    view.innerHTML = '<div class="empty">正在读取配置…</div>';
+
+    var cfg = null, ov = null;
+    try {
+      var r1 = await fetch('/api/admin/rank/config', { credentials: 'same-origin' });
+      var j1 = await r1.json();
+      if (j1 && j1.ok) cfg = j1;
+      var r2 = await fetch('/api/admin/overview', { credentials: 'same-origin' });
+      var j2 = await r2.json();
+      if (j2 && j2.ok) ov = j2;
+    } catch (e) {}
+
+    if (!cfg) {
+      view.innerHTML = emptyState({ icon: '⚠', title: '读不到配置', desc: '检查网关是否正常。', btns: '' });
+      return;
+    }
+
+    var regions = cfg.regions || {};           // 校区 → 片区
+    var regionList = cfg.region_list || [];    // 片区列表（独立实体）
+    var campusList = cfg.campus_list || [];    // 校区列表（受控实体）
+    var excluded = cfg.excluded || [];
+    var teachers = (ov && ov.teachers) || [];
+    /* 校区 = 受控列表 + 老师已有但还没进列表的值（兜底展示，便于指派后纳入受控） */
+    var campusSet = {};
+    campusList.forEach(function (c) { campusSet[c] = true; });
+    teachers.forEach(function (t) { var c = String(t.campus || '').trim(); if (c) campusSet[c] = true; });
+    var campuses = Object.keys(campusSet).sort();
+
+    var h = '';
+    h += '<div class="pagehead"><div class="ph-txt"><h1>PK 配置</h1>' +
+         '<p class="ph-sub">排除名单、片区、校区。片区是校区的上一级分组，用于「片区榜」。</p></div></div>';
+
+    /* ---- 1. 排除老师（放最前，最常改） ---- */
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);padding:20px;margin-bottom:18px">';
+    h += '<div style="font-weight:600;font-size:16px;color:var(--ink);margin-bottom:6px">排除老师（不参与 PK）</div>';
+    h += '<div style="font-size:13px;color:var(--ink-3);margin-bottom:16px">勾选的老师不会出现在 PK 榜上，也不计入集团/校区/片区汇总。</div>';
+    if (!teachers.length) {
+      h += '<div style="font-size:13px;color:var(--ink-3)">还没有老师数据。</div>';
+    } else {
+      teachers.forEach(function (t) {
+        var ck = excluded.indexOf(t.sub) >= 0;
+        h += '<label style="display:flex;align-items:center;gap:10px;padding:8px 0;cursor:pointer">' +
+             '<input type="checkbox" data-rank-exclude="' + esc(t.sub) + '"' + (ck ? ' checked' : '') + '>' +
+             '<span style="font-size:14px;color:var(--ink)">' + esc(t.name) + '</span>' +
+             (t.campus ? '<span style="font-size:12px;color:var(--ink-3)">' + esc(t.campus) + '</span>' : '') +
+             '</label>';
+      });
+    }
+    h += '</div>';
+
+    /* ---- 2. 片区管理（独立实体，可增删改） ---- */
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);padding:20px;margin-bottom:18px">';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+         '<div><div style="font-weight:600;font-size:16px;color:var(--ink)">片区管理</div>' +
+         '<div style="font-size:13px;color:var(--ink-3);margin-top:2px">新建片区，或重命名 / 删除已有片区。</div></div>' +
+         '<div style="display:flex;gap:8px;align-items:center">' +
+         '<input type="text" placeholder="新片区名（如 华中片区）" data-region-new="1" style="padding:8px 12px;border-radius:var(--radius-btn);border:1px solid var(--line);font-size:14px;color:var(--ink);background:#fff;width:200px">' +
+         '<button style="padding:8px 16px;border-radius:var(--radius-btn);background:var(--brand);color:#fff;border:none;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap" data-region-add="1">+ 新建片区</button>' +
+         '</div></div>';
+    if (!regionList.length) {
+      h += '<div style="font-size:13px;color:var(--ink-3)">还没有片区。先新建一个，再给校区分派。</div>';
+    } else {
+      regionList.forEach(function (rn) {
+        h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-soft)">' +
+             '<span style="font-size:14px;color:var(--ink);font-weight:500;min-width:140px">' + esc(rn) + '</span>' +
+             '<input type="text" placeholder="改成新名" data-region-rename-old="' + esc(rn) + '" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--line);font-size:13px;color:var(--ink);background:#fff">' +
+             '<button style="padding:5px 12px;border-radius:6px;background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-line);font-size:13px;cursor:pointer;white-space:nowrap" data-region-rename="' + esc(rn) + '">重命名</button>' +
+             '<button style="padding:5px 12px;border-radius:6px;background:var(--danger-soft);color:var(--danger-deep);border:1px solid var(--danger-line);font-size:13px;cursor:pointer;white-space:nowrap" data-region-del="' + esc(rn) + '">删除</button>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    /* ---- 2. 校区管理（受控实体，可增删改） ---- */
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);padding:20px;margin-bottom:18px">';
+    h += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">' +
+         '<div><div style="font-weight:600;font-size:16px;color:var(--ink)">校区管理</div>' +
+         '<div style="font-size:13px;color:var(--ink-3);margin-top:2px">新建校区，或重命名 / 删除。老师设置校区时只能从这里选。</div></div>' +
+         '<div style="display:flex;gap:8px;align-items:center">' +
+         '<input type="text" placeholder="新校区名（如 武汉校区）" data-campus-new="1" style="padding:8px 12px;border-radius:var(--radius-btn);border:1px solid var(--line);font-size:14px;color:var(--ink);background:#fff;width:200px">' +
+         '<button style="padding:8px 16px;border-radius:var(--radius-btn);background:var(--brand);color:#fff;border:none;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap" data-campus-add="1">+ 新建校区</button>' +
+         '</div></div>';
+    if (!campusList.length) {
+      h += '<div style="font-size:13px;color:var(--ink-3)">还没有校区。先新建一个。</div>';
+    } else {
+      campusList.forEach(function (cn) {
+        h += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-soft)">' +
+             '<span style="font-size:14px;color:var(--ink);font-weight:500;min-width:140px">' + esc(cn) + '</span>' +
+             '<input type="text" placeholder="改成新名" data-campus-rename-old="' + esc(cn) + '" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--line);font-size:13px;color:var(--ink);background:#fff">' +
+             '<button style="padding:5px 12px;border-radius:6px;background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-line);font-size:13px;cursor:pointer;white-space:nowrap" data-campus-rename="' + esc(cn) + '">重命名</button>' +
+             '<button style="padding:5px 12px;border-radius:6px;background:var(--danger-soft);color:var(--danger-deep);border:1px solid var(--danger-line);font-size:13px;cursor:pointer;white-space:nowrap" data-campus-del="' + esc(cn) + '">删除</button>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    /* ---- 3. 校区 → 片区（下拉指派） ---- */
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);padding:20px;margin-bottom:18px">';
+    h += '<div style="font-weight:600;font-size:16px;color:var(--ink);margin-bottom:6px">校区 → 片区</div>';
+    h += '<div style="font-size:13px;color:var(--ink-3);margin-bottom:16px">给每个校区指派所属片区。老师选校区后自动归入对应片区。</div>';
+    if (!campuses.length) {
+      h += '<div style="font-size:13px;color:var(--ink-3)">还没有校区数据。老师登录并设置校区后，这里会出现。</div>';
+    } else if (!regionList.length) {
+      h += '<div style="font-size:13px;color:var(--ink-3)">还没有片区，先在上面「新建片区」。</div>';
+    } else {
+      campuses.forEach(function (c) {
+        var cur = regions[c] || '';
+        var opts = '<option value="">未分片区</option>';
+        regionList.forEach(function (rn) {
+          opts += '<option value="' + esc(rn) + '"' + (rn === cur ? ' selected' : '') + '>' + esc(rn) + '</option>';
+        });
+        h += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">' +
+             '<span style="font-size:14px;color:var(--ink);min-width:140px">' + esc(c) + '</span>' +
+             '<select style="flex:1;padding:8px 12px;border-radius:var(--radius-btn);border:1px solid var(--line);font-size:14px;color:var(--ink);background:#fff" data-region-campus="' + esc(c) + '">' + opts + '</select>' +
+             '</div>';
+      });
+    }
+    h += '</div>';
+
+    h += '<button style="padding:10px 24px;border-radius:var(--radius-btn);background:var(--brand);color:#fff;border:none;font-size:15px;font-weight:600;cursor:pointer" data-rank-config-save="1">保存校区指派与排除名单</button>';
+
+    view.innerHTML = h;
+  }
+
+  async function saveRankConfig() {
+    var regions = {};
+    document.querySelectorAll('[data-region-campus]').forEach(function (sel) {
+      var c = sel.getAttribute('data-region-campus');
+      var v = sel.value;
+      if (v) regions[c] = v;
+    });
+    var subs = [];
+    document.querySelectorAll('[data-rank-exclude]').forEach(function (cb) {
+      if (cb.checked) subs.push(cb.getAttribute('data-rank-exclude'));
+    });
+
+    var ok1 = false, ok2 = false;
+    try {
+      var r1 = await fetch('/api/admin/rank/config/regions', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regions: regions })
+      });
+      var j1 = await r1.json();
+      ok1 = j1 && j1.ok;
+    } catch (e) {}
+    try {
+      var r2 = await fetch('/api/admin/rank/config/excluded', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subs: subs })
+      });
+      var j2 = await r2.json();
+      ok2 = j2 && j2.ok;
+    } catch (e) {}
+
+    if (ok1 && ok2) {
+      await renderAdminRankConfig();
+    } else {
+      alert('保存失败，请重试。');
+    }
+  }
+
+  /* 操作成功后统一刷新：弹窗开着刷新弹窗面板，管理后台页开着刷新配置页。
+   * 同时重新拉校区列表（S.campusOptions），让上方「校区」下拉立刻出现新建的校区。 */
+  async function refreshRankUI() {
+    /* 重新拉受控校区列表，刷新 S.campusOptions */
+    try {
+      if (typeof DB !== 'undefined' && DB.listManagedCampuses) {
+        var cr = await DB.listManagedCampuses();
+        if (cr && cr.ok) S.campusOptions = cr.items;
+      }
+    } catch (e) {}
+    var box = document.getElementById('campusRegionAdmin');
+    if (box) {
+      if (typeof loadCampusRegionAdmin === 'function') { await loadCampusRegionAdmin(); }
+    }
+    if (ADMIN_VIEW.mode === 'rank-config') {
+      await renderAdminRankConfig();
+    }
+    /* 设置弹窗开着就整体重渲染，让「校区」下拉同步更新 */
+    if (S.dataOpen && typeof renderDataModal === 'function') {
+      renderDataModal();
+    }
+  }
+
+  /* 取输入框值：优先弹窗内的，否则全页 */
+  function rankInputVal(sel) {
+    var box = document.getElementById('campusRegionAdmin');
+    var el = box ? box.querySelector(sel) : null;
+    if (!el) el = document.querySelector(sel);
+    return el ? el.value.trim() : '';
+  }
+
+  async function addRankRegion() {
+    var name = rankInputVal('[data-region-new]');
+    if (!name) { alert('先填片区名'); return; }
+    try {
+      var r = await fetch('/api/admin/rank/config/region/add', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  async function renameRankRegion(oldName) {
+    var inp = document.querySelector('[data-region-rename-old="' + oldName + '"]');
+    var newName = inp ? inp.value.trim() : '';
+    if (!newName) { alert('先填新片区名'); return; }
+    try {
+      var r = await fetch('/api/admin/rank/config/region/rename', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_name: oldName, new_name: newName })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  async function deleteRankRegion(name) {
+    if (!confirm('删除片区「' + name + '」？指向它的校区会回到「未分片区」。')) return;
+    try {
+      var r = await fetch('/api/admin/rank/config/region/delete', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  async function addRankCampus() {
+    var name = rankInputVal('[data-campus-new]');
+    if (!name) { alert('先填校区名'); return; }
+    try {
+      var r = await fetch('/api/admin/rank/config/campus/add', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  async function renameRankCampus(oldName) {
+    var inp = document.querySelector('[data-campus-rename-old="' + oldName + '"]');
+    var newName = inp ? inp.value.trim() : '';
+    if (!newName) { alert('先填新校区名'); return; }
+    try {
+      var r = await fetch('/api/admin/rank/config/campus/rename', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ old_name: oldName, new_name: newName })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  async function deleteRankCampus(name) {
+    if (!confirm('删除校区「' + name + '」？')) return;
+    try {
+      var r = await fetch('/api/admin/rank/config/campus/delete', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name })
+      });
+      var j = await r.json();
+      if (j && j.ok) { await refreshRankUI(); }
+      else { alert('失败：' + ((j && j.error) || '未知错误')); }
+    } catch (e) { alert('失败，请重试。'); }
+  }
+
+  /* ==================== 录入台（管理员） ==================== */
+  async function renderAdminRankEntry() {
+    var view = document.getElementById('view');
+    if (!S.isAdmin) {
+      view.innerHTML = emptyState({ icon: '🔒', title: '这个页面只有管理员能看', desc: '', btns: '' });
+      return;
+    }
+    ADMIN_VIEW.mode = 'rank-entry';
+    view.innerHTML = '<div class="empty">正在读取数据…</div>';
+
+    var rank = null, ov = null;
+    try {
+      var r1 = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var j1 = await r1.json();
+      if (j1 && j1.ok) rank = j1;
+      var r2 = await fetch('/api/admin/rank/overrides', { credentials: 'same-origin' });
+      var j2 = await r2.json();
+      if (j2 && j2.ok) ov = j2;
+    } catch (e) {}
+
+    if (!rank) {
+      view.innerHTML = emptyState({ icon: '⚠', title: '读不到数据', desc: '检查网关是否正常。', btns: '' });
+      return;
+    }
+
+    var overrides = (ov && ov.overrides) || {};
+    var teachers = rank.teachers || [];
+
+    var h = '';
+    h += '<div class="pagehead"><div class="ph-txt"><h1>录入台</h1>' +
+         '<p class="ph-sub">人工修正老师的应升 / 升学。修正值会覆盖自动计算，只在 PK 榜上生效，不影响老师端数据。留空 = 恢复自动值。</p></div></div>';
+
+    if (!teachers.length) {
+      h += emptyState({ icon: '▤', title: '还没有老师数据', desc: '', btns: '' });
+      view.innerHTML = h;
+      return;
+    }
+
+    h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden">';
+    h += '<div style="display:grid;grid-template-columns:minmax(100px,1fr) 80px 80px 80px 80px 90px;gap:12px;padding:10px 16px;font-size:11px;color:var(--ink-3);background:var(--bg-c)">' +
+         '<span>老师</span><span style="text-align:right">自动应升</span><span style="text-align:right">自动升学</span>' +
+         '<span style="text-align:right">修正应升</span><span style="text-align:right">修正升学</span><span style="text-align:right">操作</span></div>';
+
+    teachers.forEach(function (t) {
+      var ovr = overrides[t.sub] || {};
+      var hasDen = typeof ovr.den === 'number';
+      var hasEnr = typeof ovr.enrolled === 'number';
+      h += '<div style="display:grid;grid-template-columns:minmax(100px,1fr) 80px 80px 80px 80px 90px;gap:12px;padding:12px 16px;border-top:1px solid var(--line-soft);align-items:center">' +
+           '<span style="font-size:14px;color:var(--ink);font-weight:500">' + esc(t.name) +
+           (t.campus ? '<span style="font-size:12px;color:var(--ink-3);font-weight:400"> · ' + esc(t.campus) + '</span>' : '') + '</span>' +
+           '<span style="text-align:right;font-size:14px;color:var(--ink-2)">' + t.den + '</span>' +
+           '<span style="text-align:right;font-size:14px;color:var(--ink-2)">' + t.enrolled + '</span>' +
+           '<input type="number" min="0" placeholder="自动" value="' + (hasDen ? ovr.den : '') + '" style="text-align:right;padding:6px 8px;border-radius:6px;border:1px solid var(--line);font-size:14px;width:100%" data-entry-den="' + esc(t.sub) + '">' +
+           '<input type="number" min="0" placeholder="自动" value="' + (hasEnr ? ovr.enrolled : '') + '" style="text-align:right;padding:6px 8px;border-radius:6px;border:1px solid var(--line);font-size:14px;width:100%" data-entry-enr="' + esc(t.sub) + '">' +
+           '<button style="padding:6px 12px;border-radius:6px;background:var(--brand-soft);color:var(--brand-deep);border:1px solid var(--brand-line);font-size:13px;cursor:pointer;font-weight:600" data-entry-save="' + esc(t.sub) + '">保存</button>' +
+           '</div>';
+    });
+    h += '</div>';
+    h += '<div style="margin-top:14px;font-size:12px;color:var(--ink-3)">带「修正」标记的老师在 PK 榜上会用修正值计算。</div>';
+
+    view.innerHTML = h;
+  }
+
+  async function saveTeacherOverride(sub) {
+    var denInp = document.querySelector('[data-entry-den="' + sub + '"]');
+    var enrInp = document.querySelector('[data-entry-enr="' + sub + '"]');
+    var denRaw = denInp ? denInp.value.trim() : '';
+    var enrRaw = enrInp ? enrInp.value.trim() : '';
+    var den = denRaw === '' ? null : parseInt(denRaw, 10);
+    var enr = enrRaw === '' ? null : parseInt(enrRaw, 10);
+    if (den !== null && (isNaN(den) || den < 0)) { alert('应升要是非负整数'); return; }
+    if (enr !== null && (isNaN(enr) || enr < 0)) { alert('升学要是非负整数'); return; }
+
+    try {
+      var r = await fetch('/api/admin/rank/override', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject: sub, den: den, enrolled: enr, note: '' })
+      });
+      var j = await r.json();
+      if (j && j.ok) {
+        await renderAdminRankEntry();
+      } else {
+        alert('保存失败：' + ((j && j.error) || '未知错误'));
+      }
+    } catch (e) {
+      alert('保存失败，请重试。');
+    }
+  }
+
+  /* ==================== 审计（管理员） ==================== */
+  async function renderAdminRankAudit() {
+    var view = document.getElementById('view');
+    if (!S.isAdmin) {
+      view.innerHTML = emptyState({ icon: '🔒', title: '这个页面只有管理员能看', desc: '', btns: '' });
+      return;
+    }
+    ADMIN_VIEW.mode = 'rank-audit';
+    view.innerHTML = '<div class="empty">正在读取审计记录…</div>';
+
+    var data = null;
+    try {
+      var r = await fetch('/api/admin/rank/audit', { credentials: 'same-origin' });
+      var j = await r.json();
+      if (j && j.ok) data = j;
+    } catch (e) {}
+
+    if (!data) {
+      view.innerHTML = emptyState({ icon: '⚠', title: '读不到审计记录', desc: '检查网关是否正常。', btns: '' });
+      return;
+    }
+
+    var h = '';
+    h += '<div class="pagehead"><div class="ph-txt"><h1>审计</h1>' +
+         '<p class="ph-sub">PK 相关的操作留痕：录入台改数、片区映射与排除名单的改动。</p></div></div>';
+
+    if (!data.items.length) {
+      h += emptyState({ icon: '▤', title: '还没有审计记录', desc: '', btns: '' });
+    } else {
+      var actName = {
+        'rank.override': '录入台改数',
+        'rank.config.regions': '改片区映射',
+        'rank.config.excluded': '改排除名单'
+      };
+      h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden">';
+      data.items.forEach(function (it) {
+        h += '<div style="display:flex;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line-soft);align-items:flex-start">' +
+             '<span style="font-size:12px;color:var(--ink-3);white-space:nowrap;min-width:130px">' + esc(String(it.at || '').slice(0, 16)) + '</span>' +
+             '<span style="font-size:13px;color:var(--brand-deep);font-weight:600;min-width:110px">' + (actName[it.action] || it.action) + '</span>' +
+             '<span style="flex:1;font-size:13px;color:var(--ink-2);word-break:break-all">' + esc(it.detail || '') + '</span>' +
+             '</div>';
+      });
+      h += '</div>';
+    }
+
+    view.innerHTML = h;
+  }
+
   /* 点击事件：总览点老师 → 老师页点班级 → 返回按钮回上一级 */
   document.addEventListener('click', async function (e) {
     var t = e.target;
@@ -296,6 +923,74 @@
     var cls = t.closest('[data-admin-class]');
     if (cls) {
       renderAdminClassView(cls.getAttribute('data-admin-class'));
+      return;
+    }
+
+    var rd = t.closest('[data-rank-dim]');
+    if (rd) {
+      RANK_VIEW.dim = rd.getAttribute('data-rank-dim');
+      await renderAdminRank();
+      return;
+    }
+
+    var rs = t.closest('[data-rank-scope]');
+    if (rs) {
+      RANK_VIEW.scope = rs.getAttribute('data-rank-scope');
+      await renderAdminRank();
+      return;
+    }
+
+    var rcs = t.closest('[data-rank-config-save]');
+    if (rcs) {
+      await saveRankConfig();
+      return;
+    }
+
+    var ra = t.closest('[data-region-add]');
+    if (ra) {
+      await addRankRegion();
+      return;
+    }
+
+    var rn = t.closest('[data-region-rename]');
+    if (rn) {
+      await renameRankRegion(rn.getAttribute('data-region-rename'));
+      return;
+    }
+
+    var rdl = t.closest('[data-region-del]');
+    if (rdl) {
+      await deleteRankRegion(rdl.getAttribute('data-region-del'));
+      return;
+    }
+
+    var ca = t.closest('[data-campus-add]');
+    if (ca) {
+      await addRankCampus();
+      return;
+    }
+
+    var crn = t.closest('[data-campus-rename]');
+    if (crn) {
+      await renameRankCampus(crn.getAttribute('data-campus-rename'));
+      return;
+    }
+
+    var cdl = t.closest('[data-campus-del]');
+    if (cdl) {
+      await deleteRankCampus(cdl.getAttribute('data-campus-del'));
+      return;
+    }
+
+    var csa = t.closest('[data-campus-region-save]');
+    if (csa) {
+      await saveCampusAssign();
+      return;
+    }
+
+    var entry = t.closest('[data-entry-save]');
+    if (entry) {
+      await saveTeacherOverride(entry.getAttribute('data-entry-save'));
       return;
     }
   });

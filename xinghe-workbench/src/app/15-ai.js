@@ -20,7 +20,7 @@
     { type: 'function', function: { name: 'diagnoseClass', description: '【分析】对一个班做交叉诊断：作业完成率、风险学生（作业/展示/升学状态/档案）、可执行建议。问「这个班为什么…/怎么提升」时先用它。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' } } } } },
     { type: 'function', function: { name: 'diagnoseStudent', description: '【分析】对一个学生做趋势分析：作业、展示档位序列、升学状态停留、跟进，并给建议。', parameters: { type: 'object', properties: { studentId: { type: 'string' } }, required: ['studentId'] } } },
     { type: 'function', function: { name: 'getSchedule', description: '读取排课：每周几节课、各班周几/几点/时长，以及指定周的课次。问「我每周几节课」用它。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' }, weekStart: { type: 'string' } } } } },
-    { type: 'function', function: { name: 'getLessonRecords', description: '读取上课记录（到课/缺勤/备注）。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' }, limit: { type: 'number' } } } } },
+    { type: 'function', function: { name: 'getLessonRecords', description: '读取上课记录（到课/请假/缺勤/备注）。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' }, limit: { type: 'number' } } } } },
     { type: 'function', function: { name: 'getWeeklyReport', description: '读取教学周报：授课节数、出勤率、作业完成率、展示均档、需跟进/优秀名单。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } } } } },
     { type: 'function', function: { name: 'getTerm', description: '读取学期信息与升学目标：学期名、起止、目标升学率、当前升学率。', parameters: { type: 'object', properties: {} } } },
     { type: 'function', function: { name: 'fillStudentInfo', description: '【写】把学生资料填进档案。已有 studentId 时更新该生；否则按 classId（或 className）新建。fields 的键只能用：' + AI_PROFILE_KEYS.join(',') + '。', parameters: { type: 'object', properties: { classId: { type: 'string' }, className: { type: 'string' }, studentId: { type: 'string' }, overwrite: { type: 'boolean' }, fields: { type: 'object' } }, required: ['fields'] } } },
@@ -366,7 +366,7 @@
       var lcid = await aiResolveClassId(args);
       if (!lcid) return { error: '先指定班级' };
       var lr = await DB.listLessons(lcid, parseInt(args.limit, 10) || 10);
-      return { records: lr.map(function (l) { return { date: l.date, time: l.time, absent: l.absentNames || [], note: l.note || '' }; }) };
+      return { records: lr.map(function (l) { return { date: l.date, time: l.time, absent: l.absentNames || [], leave: l.leaveNames || [], note: l.note || '' }; }) };
     }
     if (name === 'getWeeklyReport') {
       var wcid = await aiResolveClassId(args);
@@ -759,7 +759,7 @@
        * 老师根本不知道该怎么办，直接告诉她去点桌面图标。 */
       var isLocal = (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
       st.views.push({ role: 'error', text: isLocal
-        ? '本地服务没在运行了（窗口被关掉或进程退出）。双击桌面上的「星禾教师工作台」重新启动，然后再发一次。'
+        ? '本地服务没在运行了（窗口被关掉或进程退出）。双击桌面上的「星禾·教师智能工作台」重新启动，然后再发一次。'
         : '连不上 AI 服务：' + String(e && e.message || e) });
       return null;
     }

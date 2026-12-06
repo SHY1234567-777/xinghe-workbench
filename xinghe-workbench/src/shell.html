@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- 手机端：cover 让页面铺到刘海区域，键盘弹出时用 overlay 不挤布局 -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>星禾教师工作台</title>
+<title>星禾·教师智能工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
 <meta name="app-build" content="@@BUILD@@">
@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="星禾工作台">
+<meta name="apple-mobile-web-app-title" content="星禾·教师智能工作台">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <style>
@@ -26,8 +26,7 @@
 
 <div class="app">
 <aside class="sidebar">
-  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span id="brandName">星禾教师工作台</span></div>
-  <div class="side-sub" id="sideSub">升学期工作台</div>
+  <div class="brand" id="brandBtn" title="点一下改老师姓名"><span class="dot"></span><span id="brandName">星禾·教师智能工作台</span></div>
   <nav class="sidenav">
     <a href="#/" id="nav-today" data-nav="#/" title="今天要做什么：课程、待办、需要处理的事">
       <svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.6 7 8 2.6 13.4 7v5.9a.5.5 0 0 1-.5.5H3.1a.5.5 0 0 1-.5-.5V7Z"/><path d="M6.4 13.4V9.6h3.2v3.8"/></svg>今天<b class="navdot" id="navRemindDot" hidden>0</b></a>
@@ -81,12 +80,24 @@
 @@APP@@
 </script>
 <script>
-/* PWA：注册 service worker，让「添加到主屏幕」后能离线打开。
- * 用相对路径，本地 127.0.0.1 和线上 https 都能注册。 */
+/* 2026-12-06 起彻底停用 service worker。
+ * 原因：它拦截顶层导航 /，而服务器对未登录访问是 302 到天关（跨域）。
+ * respondWith 拿到跨域重定向后导航失败，catch 回退 caches.match('./index.html')，
+ * 于是老师永远看到缓存里的旧页面 —— 旧页面的登录入口早已废弃，等于永久锁死，
+ * 连天关登录页都到不了（12-05 15:01 之后服务端一次成功会话都没有）。
+ * 这个应用本来就必须联网用，离线打开只会看到死页面，收益远小于风险。
+ * 这里主动注销 + 清空缓存，把已经装了 SW 的浏览器救回来。 */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () { /* 注册失败不影响使用 */ });
+    navigator.serviceWorker.getRegistrations().then(function (rs) {
+      rs.forEach(function (r) { r.unregister(); });
+    }).catch(function () {});
   });
+}
+if (window.caches && caches.keys) {
+  caches.keys().then(function (ks) {
+    ks.forEach(function (k) { caches.delete(k); });
+  }).catch(function () {});
 }
 </script>
 
