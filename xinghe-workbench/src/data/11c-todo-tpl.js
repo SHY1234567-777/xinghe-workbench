@@ -70,61 +70,88 @@
     periods: [
       {
         id: 'p1', name: '人设树立期', lessonFrom: 1, lessonTo: 6,
+        teacherGroups: [
+          {
+            id: 'tg_trust', name: '老师考核',
+            tasks: [
+              { id: 'tt_photo', name: '考核照片', lessonFrom: 1, lessonTo: 6, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_trust', name: '建立信任',
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_kaiying', name: '开营自我介绍', lessonFrom: 1, lessonTo: 1, evidence: 'either' },
-              { id: 't_rule', name: '作业规则塑造', lessonFrom: 1, lessonTo: 2, evidence: 'photo' },
-              { id: 't_gift', name: '送一份见面礼', lessonFrom: 1, lessonTo: 6, evidence: 'photo' }
+              { id: 't_kaiying', name: '开营自我介绍', lessonFrom: 1, lessonTo: 1, type: 'either', note: 'optional' },
+              { id: 't_rule', name: '作业规则塑造', lessonFrom: 1, lessonTo: 2, type: 'photo', note: 'optional' },
+              { id: 't_gift', name: '送一份见面礼', lessonFrom: 1, lessonTo: 6, type: 'photo', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p2', name: '关系升级期', lessonFrom: 7, lessonTo: 12,
+        teacherGroups: [
+          {
+            id: 'tg_ta', name: '老师考核',
+            tasks: [
+              { id: 'tt_ta', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_ta', name: '考核助教出图', lessonFrom: 7, lessonTo: 8,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_ta_out', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, evidence: 'photo' }
+              { id: 't_ta_out', name: '考核助教出图', lessonFrom: 7, lessonTo: 8, type: 'photo', note: 'optional' }
             ]
           },
           {
             id: 'g_c2', name: '配音 + 二咨', lessonFrom: 8, lessonTo: 12,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_dub', name: '配音', lessonFrom: 8, lessonTo: 12, evidence: 'photo' },
-              { id: 't_c2', name: '二咨', lessonFrom: 8, lessonTo: 12, evidence: 'either' }
+              { id: 't_dub', name: '配音', lessonFrom: 8, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_c2', name: '二咨', lessonFrom: 8, lessonTo: 12, type: 'either', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p3', name: '认知打通期（课上）', lessonFrom: 12, lessonTo: 14,
+        teacherGroups: [
+          {
+            id: 'tg_need', name: '老师考核',
+            tasks: [
+              { id: 'tt_need', name: '考核照片', lessonFrom: 12, lessonTo: 14, type: 'photo', note: 'required' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_need', name: '必要性打通期', lessonFrom: 12, lessonTo: 14,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_oral', name: '口语必要性', lessonFrom: 12, lessonTo: 12, evidence: 'photo' },
-              { id: 't_invest', name: '投资必要性', lessonFrom: 12, lessonTo: 12, evidence: 'photo' },
-              { id: 't_parent', name: '说通父母必要性', lessonFrom: 13, lessonTo: 13, evidence: 'photo' },
-              { id: 't_keep', name: '体系持续必要性', lessonFrom: 14, lessonTo: 14, evidence: 'photo' }
+              { id: 't_oral', name: '口语必要性', lessonFrom: 12, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_invest', name: '投资必要性', lessonFrom: 12, lessonTo: 12, type: 'photo', note: 'optional' },
+              { id: 't_parent', name: '说通父母必要性', lessonFrom: 13, lessonTo: 13, type: 'photo', note: 'optional' },
+              { id: 't_keep', name: '体系持续必要性', lessonFrom: 14, lessonTo: 14, type: 'photo', note: 'optional' }
             ]
           }
         ]
       },
       {
         id: 'p4', name: '产品成交期', lessonFrom: 15, lessonTo: 20,
+        teacherGroups: [
+          {
+            id: 'tg_pitch', name: '老师考核',
+            tasks: [
+              { id: 'tt_deal', name: '是否成交', lessonFrom: 15, lessonTo: 20, type: 'choice', options: ['是', '否'], note: 'optional' }
+            ]
+          }
+        ],
         groups: [
           {
             id: 'g_pitch', name: '宣讲话术', lessonFrom: 15, lessonTo: 15,
-            proof: { type: 'photo', label: '上交跟教总 or 校长考核截图' },
             tasks: [
-              { id: 't_single', name: '单报续班', lessonFrom: 15, lessonTo: 20, evidence: 'either' }
+              { id: 't_single', name: '单报续班', lessonFrom: 15, lessonTo: 20, type: 'either', note: 'optional' }
             ]
           }
         ]
@@ -148,8 +175,9 @@
   }
 
   /* ---------- 拍平：矩阵表要用 ----------
-   * 返回 [{periodId, periodName, groupId, groupName, proof, task}]
-   * 顺序就是渲染顺序（阶段 → 组 → 任务），别再排第二遍。 */
+   * 返回 [{periodId, periodName, periodFrom, periodTo, groupId, groupName, task}]
+   * 顺序就是渲染顺序（阶段 → 组 → 任务），别再排第二遍。
+   * 只拍【学生】任务组；老师任务组单独用 todoTplTeacherFlat 拍。 */
   function todoTplFlat(payload) {
     var out = [];
     var periods = (payload && payload.periods) || [];
@@ -160,7 +188,7 @@
           out.push({
             periodId: p.id, periodName: p.name,
             periodFrom: p.lessonFrom || 1, periodTo: p.lessonTo || 999,
-            groupId: g.id, groupName: g.name, proof: g.proof || null,
+            groupId: g.id, groupName: g.name,
             task: t
           });
         });
@@ -169,16 +197,57 @@
     return out;
   }
 
+  /* 拍平【老师任务组】：上半区老师考核卡片用。
+   * 结构与学生 flat 完全对称，返回 [{periodId, periodName, periodFrom, periodTo, groupId, groupName, task}] */
+  function todoTplTeacherFlat(payload) {
+    var out = [];
+    var periods = (payload && payload.periods) || [];
+    periods.forEach(function (p) {
+      (p.teacherGroups || []).forEach(function (g) {
+        (g.tasks || []).forEach(function (t) {
+          if (t.archived) return;
+          out.push({
+            periodId: p.id, periodName: p.name,
+            periodFrom: p.lessonFrom || 1, periodTo: p.lessonTo || 999,
+            groupId: g.id, groupName: g.name,
+            task: t
+          });
+        });
+      });
+    });
+    return out;
+  }
+
+  /* 拍平到【阶段】粒度：上半区老师考核卡片的分组用。
+   * 返回 [{id, name, lessonFrom, lessonTo, teacherGroups}]，teacherGroups 为空的阶段照样返回，
+   * 由渲染层决定显隐。 */
+  function todoTplPeriods(payload) {
+    var out = [];
+    var periods = (payload && payload.periods) || [];
+    periods.forEach(function (p) {
+      out.push({
+        id: p.id, name: p.name,
+        lessonFrom: p.lessonFrom || 1, lessonTo: p.lessonTo || 999,
+        teacherGroups: p.teacherGroups || []
+      });
+    });
+    return out;
+  }
+
   function todoTplStats(payload) {
     var periods = (payload && payload.periods) || [];
-    var g = 0, t = 0;
+    var g = 0, t = 0, tg = 0, tt = 0;
     periods.forEach(function (p) {
       (p.groups || []).forEach(function (grp) {
         g += 1;
         t += (grp.tasks || []).filter(function (x) { return !x.archived; }).length;
       });
+      (p.teacherGroups || []).forEach(function (grp) {
+        tg += 1;
+        tt += (grp.tasks || []).filter(function (x) { return !x.archived; }).length;
+      });
     });
-    return { periods: periods.length, groups: g, tasks: t };
+    return { periods: periods.length, groups: g, tasks: t, teacherGroups: tg, teacherTasks: tt };
   }
 
   /* ---------- 校验：保存 / 发布前跑一遍 ----------
@@ -195,27 +264,47 @@
       var lf = parseInt(p.lessonFrom, 10), lt = parseInt(p.lessonTo, 10);
       if (!(lf >= 1) || !(lt >= lf)) return { ok: false, error: '「' + p.name + '」的 lesson 区间不对' };
       var groups = p.groups || [];
-      if (!groups.length) return { ok: false, error: '「' + p.name + '」下面一个任务组都没有' };
-      for (var j = 0; j < groups.length; j++) {
-        var g = groups[j];
-        if (!g.id) return { ok: false, error: '「' + p.name + '」有任务组没 id' };
-        if (gid[g.id]) return { ok: false, error: '任务组 id 重复：' + g.id };
-        gid[g.id] = 1;
-        if (!String(g.name || '').trim()) return { ok: false, error: '「' + p.name + '」有任务组没名字' };
-        var tasks = g.tasks || [];
-        if (!tasks.length) return { ok: false, error: '任务组「' + g.name + '」里没有任务' };
-        for (var k = 0; k < tasks.length; k++) {
-          var t = tasks[k];
-          if (!t.id) return { ok: false, error: '「' + g.name + '」有任务没 id' };
-          /* id 重复最要命：老师的留痕挂在 id 上，重复等于两份记录混成一份 */
-          if (tid[t.id]) return { ok: false, error: '任务 id 重复：' + t.id };
-          tid[t.id] = 1;
-          if (!String(t.name || '').trim()) return { ok: false, error: '「' + g.name + '」有任务没名字' };
-          var a = parseInt(t.lessonFrom, 10), b = parseInt(t.lessonTo, 10);
-          if (!(a >= 1) || !(b >= a)) return { ok: false, error: '任务「' + t.name + '」的 lesson 区间不对' };
-          if (['photo', 'text', 'either'].indexOf(t.evidence) < 0) {
-            return { ok: false, error: '任务「' + t.name + '」的证据类型不对' };
-          }
+      var tgroups = p.teacherGroups || [];
+      /* 学生任务组和老师任务组至少要有其一（2026-12-06：阶段可以只有老师任务） */
+      if (!groups.length && !tgroups.length) {
+        return { ok: false, error: '「' + p.name + '」下面一个任务组都没有（学生任务组和老师任务组至少有一个）' };
+      }
+
+      /* 学生任务组 */
+      var vg = validateGroups(groups, p.name, '任务组', gid, tid);
+      if (!vg.ok) return vg;
+
+      /* 老师任务组（可空，有就校验） */
+      var vtg = validateGroups(tgroups, p.name, '老师任务组', gid, tid);
+      if (!vtg.ok) return vtg;
+    }
+    return { ok: true };
+  }
+
+  /* 校验一组任务组（学生/老师共用同一套规则） */
+  function validateGroups(groups, pname, glabel, gid, tid) {
+    for (var j = 0; j < groups.length; j++) {
+      var g = groups[j];
+      if (!g.id) return { ok: false, error: '「' + pname + '」有' + glabel + '没 id' };
+      if (gid[g.id]) return { ok: false, error: glabel + ' id 重复：' + g.id };
+      gid[g.id] = 1;
+      if (!String(g.name || '').trim()) return { ok: false, error: '「' + pname + '」有' + glabel + '没名字' };
+      var tasks = g.tasks || [];
+      if (!tasks.length) return { ok: false, error: glabel + '「' + g.name + '」里没有任务' };
+      for (var k = 0; k < tasks.length; k++) {
+        var t = tasks[k];
+        if (!t.id) return { ok: false, error: '「' + g.name + '」有任务没 id' };
+        if (tid[t.id]) return { ok: false, error: '任务 id 重复：' + t.id };
+        tid[t.id] = 1;
+        if (!String(t.name || '').trim()) return { ok: false, error: '「' + g.name + '」有任务没名字' };
+        var a = parseInt(t.lessonFrom, 10), b = parseInt(t.lessonTo, 10);
+        if (!(a >= 1) || !(b >= a)) return { ok: false, error: '任务「' + t.name + '」的 lesson 区间不对' };
+        var ty = t.type || t.evidence || 'either';
+        if (['photo', 'text', 'either', 'choice'].indexOf(ty) < 0) {
+          return { ok: false, error: '任务「' + t.name + '」的提交类型不对' };
+        }
+        if (t.note && ['none', 'optional', 'required'].indexOf(t.note) < 0) {
+          return { ok: false, error: '任务「' + t.name + '」的备注策略不对' };
         }
       }
     }
@@ -230,34 +319,57 @@
         id: String(p.id || ''), name: String(p.name || '').slice(0, 30),
         lessonFrom: parseInt(p.lessonFrom, 10) || 1,
         lessonTo: parseInt(p.lessonTo, 10) || 1,
-        groups: []
+        groups: [],
+        teacherGroups: []
       };
       (p.groups || []).forEach(function (g) {
-        var go = {
-          id: String(g.id || ''), name: String(g.name || '').slice(0, 30),
-          proof: g.proof && g.proof.type
-            ? { type: g.proof.type, label: String(g.proof.label || '').slice(0, 60) }
-            : null,
-          tasks: []
-        };
-        if (g.lessonFrom) go.lessonFrom = parseInt(g.lessonFrom, 10);
-        if (g.lessonTo) go.lessonTo = parseInt(g.lessonTo, 10);
-        (g.tasks || []).forEach(function (t) {
-          var to = {
-            id: String(t.id || ''), name: String(t.name || '').slice(0, 40),
-            lessonFrom: parseInt(t.lessonFrom, 10) || 1,
-            lessonTo: parseInt(t.lessonTo, 10) || 1,
-            evidence: (['photo', 'text', 'either'].indexOf(t.evidence) >= 0 ? t.evidence : 'either')
-          };
-          if (t.archived) to.archived = true;
-          if (t.hint) to.hint = String(t.hint).slice(0, 80);
-          go.tasks.push(to);
-        });
-        po.groups.push(go);
+        po.groups.push(todoGroupSanitize(g));
+      });
+      (p.teacherGroups || []).forEach(function (g) {
+        po.teacherGroups.push(todoGroupSanitize(g));
       });
       out.periods.push(po);
     });
     return out;
+  }
+
+  /* 单个任务组的字段清洗（学生/老师任务组共用） */
+  function todoGroupSanitize(g) {
+    var go = {
+      id: String(g.id || ''), name: String(g.name || '').slice(0, 30),
+      tasks: []
+    };
+    if (g.lessonFrom) go.lessonFrom = parseInt(g.lessonFrom, 10);
+    if (g.lessonTo) go.lessonTo = parseInt(g.lessonTo, 10);
+    (g.tasks || []).forEach(function (t) {
+      go.tasks.push(todoTaskSanitize(t));
+    });
+    return go;
+  }
+
+  /* 单个任务的字段清洗 + 旧 evidence 字段映射为新 type/note。
+   * 旧数据：evidence = photo/text/either → type 同值，note 默认 optional。 */
+  function todoTaskSanitize(t) {
+    var to = {
+      id: String(t.id || ''), name: String(t.name || '').slice(0, 40),
+      lessonFrom: parseInt(t.lessonFrom, 10) || 1,
+      lessonTo: parseInt(t.lessonTo, 10) || 1
+    };
+    /* type：优先用新字段，没有就回退旧 evidence 映射 */
+    var ty = t.type || t.evidence || 'either';
+    to.type = (['photo', 'text', 'either', 'choice'].indexOf(ty) >= 0 ? ty : 'either');
+    /* note：不显示 / 选填 / 必填，默认选填 */
+    to.note = (['none', 'optional', 'required'].indexOf(t.note) >= 0 ? t.note : 'optional');
+    /* choice 类型的选项，默认是/否 */
+    if (to.type === 'choice') {
+      var opts = Array.isArray(t.options) ? t.options : ['是', '否'];
+      to.options = opts.map(function (o) { return String(o).slice(0, 20); })
+        .filter(function (o) { return o.trim(); });
+      if (to.options.length < 2) to.options = ['是', '否'];
+    }
+    if (t.archived) to.archived = true;
+    if (t.hint) to.hint = String(t.hint).slice(0, 80);
+    return to;
   }
 
   /* 版本历史（2026-11-28）：表里本来就按版本一行行存着，只是一直没给人看。

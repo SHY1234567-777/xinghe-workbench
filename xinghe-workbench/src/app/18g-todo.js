@@ -71,35 +71,66 @@
       var pi = parseInt(t.getAttribute('data-tdp'), 10);
       var gi = t.getAttribute('data-tdg');
       var ti = t.getAttribute('data-tdt');
+      var tgi = t.getAttribute('data-tdtg');
+      var tti = t.getAttribute('data-tdtt');
       var f = t.getAttribute('data-tdfield');
       var P = ed.working.periods[pi];
       if (!P) return;
+
+      /* 老师任务组字段 */
+      if (tgi != null) {
+        if (!P.teacherGroups) P.teacherGroups = [];
+        var TG = P.teacherGroups[parseInt(tgi, 10)];
+        if (!TG) return;
+        if (tti == null) {
+          if (f === 'name') TG.name = t.value;
+        } else {
+          var TT = (TG.tasks || [])[parseInt(tti, 10)];
+          if (!TT) return;
+          applyTaskField(TT, f, t.value);
+        }
+        ed.dirty = true; markDirty();
+        return;
+      }
+
       if (gi == null) {
-        P[f] = (f === 'name') ? t.value : (parseInt(t.value, 10) || 1);
+        /* 阶段级字段：name / lessonFrom / lessonTo */
+        if (f === 'name') P.name = t.value;
+        else P[f] = parseInt(t.value, 10) || 1;
       } else {
         var G = (P.groups || [])[parseInt(gi, 10)];
         if (!G) return;
         if (ti == null) {
           if (f === 'name') G.name = t.value;
-          else if (f === 'proofType') {
-            G.proof = t.value ? { type: t.value, label: (G.proof && G.proof.label) || '' } : null;
-          } else if (f === 'proofLabel') {
-            if (G.proof) G.proof.label = t.value;
-          }
         } else {
           var T = (G.tasks || [])[parseInt(ti, 10)];
           if (!T) return;
-          if (f === 'name') T.name = t.value;
-          else if (f === 'evidence') T.evidence = t.value;
-          else T[f] = parseInt(t.value, 10) || 1;
+          applyTaskField(T, f, t.value);
         }
       }
-      ed.dirty = true;
-      var el = document.getElementById('tdDirty');
-      if (el) { el.className = 'td-warn'; el.textContent = '有改动没保存'; }
+      ed.dirty = true; markDirty();
       return;
     }
   });
+
+  /* 任务字段的统一写入（学生/老师任务共用）：name/type/note/options/lessonFrom/lessonTo */
+  function applyTaskField(T, f, value) {
+    if (f === 'name') T.name = value;
+    else if (f === 'type') {
+      T.type = value;
+      if (value === 'choice' && !T.options) T.options = ['是', '否'];
+    }
+    else if (f === 'note') T.note = value;
+    else if (f === 'options') {
+      T.options = value.split(/[,，]/).map(function (o) { return o.trim(); }).filter(function (o) { return o; });
+    }
+    else T[f] = parseInt(value, 10) || 1;
+  }
+
+  function markDirty() {
+    var el = document.getElementById('tdDirty');
+    if (el) { el.className = 'td-warn'; el.textContent = '有改动没保存'; }
+  }
 
   /* ---------- click ---------- */
   document.addEventListener('click', async function (e) {
@@ -123,6 +154,13 @@
       return;
     }
 
+    /* 打开老师考核任务格子（一个班一份） */
+    if ((hit = t.closest('[data-tdteachercell]'))) {
+      var tk2 = hit.getAttribute('data-task');
+      if (S.todoClass) openTodoCell(S.todoClass, '__teacher__', tk2);
+      return;
+    }
+
     /* 从「我的待办」点进来 */
     if ((hit = t.closest('[data-tdopen]'))) {
       S.todoClass = hit.getAttribute('data-cls');
@@ -133,6 +171,17 @@
     }
 
     if (t.closest('[data-tdclosecell]')) { closeTodoCell(); return; }
+
+    /* 打勾选择：点选项即存，立刻上色 */
+    if ((hit = t.closest('[data-tdchoice]')) && S.todoCell) {
+      var cc0 = S.todoCell;
+      var choiceVal = hit.getAttribute('data-tdchoice');
+      var rr0 = await DB.todoSaveRecord(cc0.classId, cc0.studentId, cc0.taskId, { choice: choiceVal });
+      if (!rr0.ok) { toast(rr0.error || '保存失败'); return; }
+      toast('已选「' + choiceVal + '」');
+      await todoRefreshAll(true);
+      return;
+    }
 
     /* 存备注 / 标记完成 */
     if (t.closest('[data-tdsavecell]') && S.todoCell) {
@@ -170,7 +219,7 @@
       return;
     }
 
-    /* 拍照 / 上传（学生任务） */
+    /* 拍照 / 上传（学生任务 / 老师任务共用，student_id 决定存哪） */
     if (t.closest('[data-tdpickphoto]') && S.todoCell) {
       var c3 = S.todoCell;
       todoPickFile(async function (file) {
@@ -181,49 +230,6 @@
         else toast(up.error || '上传失败');
         await todoRefreshAll(true);
       }, true);
-      return;
-    }
-
-    /* 组级凭证面板 */
-    if ((hit = t.closest('[data-tdproof]'))) {
-      await openTodoProof(S.todoClass, hit.getAttribute('data-tdproof'));
-      return;
-    }
-    if (t.closest('[data-tdcloseproof]')) {
-      var root0 = document.getElementById('modalRoot');
-      if (root0) root0.innerHTML = '';
-      return;
-    }
-    if (t.closest('[data-tdpickproof]')) {
-      todoPickFile(async function (file) {
-        toast('正在压缩上传…');
-        var gid = S.todoProofGid;
-        var up = await DB.todoAddProofPhoto(S.todoClass, gid, file);
-        if (up.ok) toast('凭证已保存');
-        else if (up.queued) toast('先排队，联网后自动补');
-        else toast(up.error || '上传失败');
-        await renderTodoBoard();
-        await openTodoProof(S.todoClass, gid);
-      }, true);
-      /* 当前打开的是哪个组：从标题里反查太脆，存一份 */
-      return;
-    }
-    if (t.closest('[data-tdsaveproof]')) {
-      var gid2 = S.todoProofGid;
-      var pn = document.getElementById('tdProofNote');
-      var pr = await DB.todoSaveProof(S.todoClass, gid2, { note: pn ? pn.value : '' });
-      if (!pr.ok) { toast(pr.error || '保存失败'); return; }
-      toast('已保存');
-      await renderTodoBoard();
-      await openTodoProof(S.todoClass, gid2);
-      return;
-    }
-    if ((hit = t.closest('[data-tdproofdel]'))) {
-      var gid3 = S.todoProofGid;
-      var dr2 = await DB.todoDropProofPhoto(S.todoClass, gid3, hit.getAttribute('data-tdproofdel'));
-      if (!dr2.ok) { toast(dr2.error || '删不掉'); return; }
-      await renderTodoBoard();
-      await openTodoProof(S.todoClass, gid3);
       return;
     }
 
@@ -286,8 +292,8 @@
       var ed1 = S.todoTplEdit; if (!ed1) return;
       var id = 'p' + Date.now().toString(36);
       ed1.working.periods.push({
-        id: id, name: '新阶段', lessonFrom: 1, lessonTo: 6,
-        groups: [{ id: id + 'g1', name: '新任务组', proof: null, tasks: [] }]
+        id: id, name: '新阶段', lessonFrom: 1, lessonTo: 6, proof: null,
+        groups: [{ id: id + 'g1', name: '新任务组', tasks: [] }]
       });
       ed1.dirty = true;
       await renderTodoBoard();
@@ -299,7 +305,7 @@
       var pi2 = parseInt(hit.getAttribute('data-tdaddgroup'), 10);
       var P2 = ed2.working.periods[pi2]; if (!P2) return;
       if (!P2.groups) P2.groups = [];
-      P2.groups.push({ id: 'g' + Date.now().toString(36), name: '新任务组', proof: null, tasks: [] });
+      P2.groups.push({ id: 'g' + Date.now().toString(36), name: '新任务组', tasks: [] });
       ed2.dirty = true;
       await renderTodoBoard();
       return;
@@ -314,9 +320,62 @@
       if (!G3.tasks) G3.tasks = [];
       G3.tasks.push({
         id: 't' + Date.now().toString(36), name: '新任务',
-        lessonFrom: P3.lessonFrom, lessonTo: P3.lessonTo, evidence: 'either'
+        lessonFrom: P3.lessonFrom, lessonTo: P3.lessonTo, type: 'either', note: 'optional'
       });
       ed3.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    /* 老师任务组增删 */
+    if ((hit = t.closest('[data-tdaddteachergroup]'))) {
+      var e1 = S.todoTplEdit; if (!e1) return;
+      var pi1 = parseInt(hit.getAttribute('data-tdaddteachergroup'), 10);
+      var P1 = e1.working.periods[pi1]; if (!P1) return;
+      if (!P1.teacherGroups) P1.teacherGroups = [];
+      P1.teacherGroups.push({ id: 'tg' + Date.now().toString(36), name: '老师考核', tasks: [] });
+      e1.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tdaddteachertask]'))) {
+      var e2 = S.todoTplEdit; if (!e2) return;
+      var pp = hit.getAttribute('data-tdaddteachertask').split(',');
+      var P2t = e2.working.periods[parseInt(pp[0], 10)];
+      var TG = P2t && (P2t.teacherGroups || [])[parseInt(pp[1], 10)];
+      if (!TG) return;
+      if (!TG.tasks) TG.tasks = [];
+      TG.tasks.push({
+        id: 'tt' + Date.now().toString(36), name: '新考核',
+        lessonFrom: P2t.lessonFrom, lessonTo: P2t.lessonTo, type: 'photo', note: 'optional'
+      });
+      e2.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tddelteachergroup]'))) {
+      var e3 = S.todoTplEdit; if (!e3) return;
+      var gg = hit.getAttribute('data-tddelteachergroup').split(',');
+      var P3t = e3.working.periods[parseInt(gg[0], 10)];
+      if (!P3t || !P3t.teacherGroups) return;
+      if (!confirm('删掉这个老师任务组？')) return;
+      P3t.teacherGroups.splice(parseInt(gg[1], 10), 1);
+      e3.dirty = true;
+      await renderTodoBoard();
+      return;
+    }
+
+    if ((hit = t.closest('[data-tddelteachertask]'))) {
+      var e4 = S.todoTplEdit; if (!e4) return;
+      var dd = hit.getAttribute('data-tddelteachertask').split(',');
+      var P4t = e4.working.periods[parseInt(dd[0], 10)];
+      var TG4 = P4t && (P4t.teacherGroups || [])[parseInt(dd[1], 10)];
+      if (!TG4) return;
+      if (!confirm('删掉这个老师任务？')) return;
+      TG4.tasks.splice(parseInt(dd[2], 10), 1);
+      e4.dirty = true;
       await renderTodoBoard();
       return;
     }
@@ -440,9 +499,3 @@
       return;
     }
   });
-
-  /* 打开组级凭证面板时记住是哪个组 —— 按钮上带 groupId 会跟标题对不上 */
-  document.addEventListener('click', function (e) {
-    var hit = e.target && e.target.closest && e.target.closest('[data-tdproof]');
-    if (hit) S.todoProofGid = hit.getAttribute('data-tdproof');
-  }, true);

@@ -24,6 +24,32 @@
 .td-lesson{display:inline-flex;align-items:center;gap:4px}
 .td-lesson input{width:52px;text-align:center;padding:3px 4px;font-size:13px}
 
+/* ---------- 上半区：老师考核（阶段级，一个班一份） ---------- */
+.td-proof-zone{margin-bottom:16px}
+.td-zone-h{font-size:14px;font-weight:500;margin-bottom:8px}
+.td-zone-h .td-zone-sub{font-size:12px;font-weight:400;color:var(--ink-3);margin-left:6px}
+.td-proof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.td-proof-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;
+  padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--card);cursor:pointer;font-family:inherit}
+.td-proof-card:hover{border-color:var(--brand-line)}
+.td-pc-name{font-size:13.5px;font-weight:500}
+.td-pc-lesson{font-size:12px;color:var(--ink-3);margin:2px 0 8px}
+.td-pc-body{display:flex;align-items:center;justify-content:center;height:64px;
+  border-radius:6px;background:var(--bg-c);margin-bottom:8px;overflow:hidden}
+.td-pc-thumb{width:100%;height:100%;object-fit:cover}
+.td-pc-empty{font-size:12px;color:var(--ink-3)}
+.td-proof-card.ok{border-color:#B7CEA6}
+.td-proof-card.missing{border-color:#DFC28A}
+
+/* ---------- 打勾选择控件 ---------- */
+.td-choice-field{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.td-choice-btn{padding:8px 22px;font-size:15px;border-radius:var(--radius-btn);
+  border:1px solid var(--line);background:var(--card);cursor:pointer;font-family:inherit}
+.td-choice-btn:hover{border-color:var(--brand-line)}
+.td-choice-btn.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.td-choice{font-size:13px;font-weight:500}
+
 /* ---------- 矩阵 ---------- */
 /* 容器跟着表格宽：列少时不要被拉到满屏，留一大块空白格子很难看；
  * 列多时撑满 100% 并横向滚动。 */
@@ -79,6 +105,8 @@
 .td-cell.is-dup{box-shadow:inset 0 0 0 1.5px #C98A76}
 /* 只有文字的格子：最多三行，超出省略 */
 .td-cell.has-text{padding:7px 5px}
+/* 打勾选择的格子：居中显示选择结果 */
+.td-cell.has-choice{padding:7px 5px}
 .td-text{font-size:12.5px;line-height:1.4;text-align:center;white-space:normal;max-width:108px;
   display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 /* 语义色改成实色底 + 加深文字，比原来的半透明清楚一档 */

@@ -144,7 +144,7 @@
       return;
     }
 
-    if (!b.students.length) {
+    if (!b.students.length && !(b.teacherFlat && b.teacherFlat.length)) {
       h += emptyState({ icon: '＋', title: '这个班还没有学生', desc: '加了学生，待办格子才会出现。', btns: '' });
       view.innerHTML = h;
       return;
@@ -153,9 +153,54 @@
     /* 手机屏塞 11 列只会横着滑到烦，窄屏改成「一个学生一张卡」 */
     var isMobile = false;
     try { isMobile = window.matchMedia('(max-width: 700px)').matches; } catch (e) { isMobile = false; }
-    h += isMobile ? todoCardsHtml(b) : todoMatrixHtml(b);
+    if (isMobile) {
+      h += todoCardsHtml(b);
+    } else {
+      /* 老师考核上半区 + 学生跟进下半区（学生任务为空时只显示老师考核） */
+      h += todoProofZoneHtml(b);
+      if (b.flat && b.flat.length) h += todoMatrixHtml(b);
+    }
     view.innerHTML = h;    renderAllModals();
     todoHydrateThumbs();
+  }
+
+  /* ---------- 上半区：老师考核（任务组结构，一个班一份） ----------
+   * 渲染老师任务组里的任务，跟学生任务结构对称：组 → 任务。
+   * 每个任务一个格子，点开填写（照片/文字/打勾），状态上色。 */
+  function todoProofZoneHtml(b) {
+    if (!b.teacherFlat || !b.teacherFlat.length) return '';
+    var h = '<div class="td-proof-zone">';
+    h += '<div class="td-zone-h">老师考核 <span class="td-zone-sub">一个班一份 · 交教总或校长</span></div>';
+    h += '<div class="mx-wrap"><table class="td-matrix td-teacher"><thead>';
+
+    /* 阶段行 */
+    var spans = todoSpans(b.teacherFlat);
+    h += '<tr><th class="td-name" rowspan="2">老师考核</th>';
+    spans.forEach(function (p, i) {
+      h += '<th colspan="' + p.span + '" class="td-p' + ((i % 4) + 1) + '">' +
+           esc(p.name) + ' <span style="font-weight:400">L' + p.from + '-' + p.to + '</span></th>';
+    });
+    h += '</tr>';
+
+    /* 任务组行 */
+    h += '<tr>';
+    spans.forEach(function (p) {
+      p.groups.forEach(function (g) {
+        h += '<th colspan="' + g.span + '">' + esc(g.name) + '</th>';
+      });
+    });
+    h += '</tr>';
+
+    /* 任务行：老师任务一行（一个班一份，不是每学生一行） */
+    h += '</thead><tbody><tr><td class="td-name">考核留痕</td>';
+    b.teacherFlat.forEach(function (x) {
+      var cell = (b.teacherCells || {})[x.task.id] || { state: 'todo' };
+      var inner = todoCellInner(cell, x);
+      h += '<td><span class="td-cell s-' + cell.state + inner.cls + '" data-tdteachercell="1" ' +
+           'data-task="' + esc(x.task.id) + '" title="' + esc(inner.title) + '">' + inner.html + '</span></td>';
+    });
+    h += '</tr></tbody></table></div></div>';
+    return h;
   }
 
   /* 把列按阶段/任务组切成 span，表头要合并单元格 */
@@ -170,7 +215,7 @@
       P.span += 1;
       var G = P.groups[P.groups.length - 1];
       if (!G || G.id !== x.groupId) {
-        G = { id: x.groupId, name: x.groupName, proof: x.proof, span: 0 };
+        G = { id: x.groupId, name: x.groupName, span: 0 };
         P.groups.push(G);
       }
       G.span += 1;
@@ -215,28 +260,18 @@
     var h = '<div class="mx-wrap"><table class="td-matrix"><thead>';
 
     /* 第一行：阶段 */
-    h += '<tr><th class="td-name" rowspan="3">学生</th>';
+    h += '<tr><th class="td-name" rowspan="2">学生</th>';
     spans.forEach(function (p, i) {
       h += '<th colspan="' + p.span + '" class="td-p' + ((i % 4) + 1) + '">' +
            esc(p.name) + ' <span style="font-weight:400">L' + p.from + '-' + p.to + '</span></th>';
     });
     h += '</tr>';
 
-    /* 第二行：任务组 + 组级凭证徽标 */
+    /* 第二行：任务组 */
     h += '<tr>';
     spans.forEach(function (p) {
       p.groups.forEach(function (g) {
-        var gs = (b.groups && b.groups[g.id]) || { state: 'none' };
-        var badge = '';
-        if (g.proof && g.proof.type) {
-          var txt = gs.state === 'ok' ? '凭证已交'
-            : gs.state === 'missing' ? '缺考核截图'
-              : '凭证待交';
-          var cls = gs.state === 'ok' ? 'ok' : (gs.state === 'missing' ? 'missing' : 'waiting');
-          badge = '<span class="td-proof ' + cls + '" data-tdproof="' + g.id + '" title="' +
-                  esc(g.proof.label || '') + '　点一下上传">' + txt + '</span>';
-        }
-        h += '<th colspan="' + g.span + '">' + esc(g.name) + badge + '</th>';
+        h += '<th colspan="' + g.span + '">' + esc(g.name) + '</th>';
       });
     });
     h += '</tr>';
@@ -265,6 +300,7 @@
   }
 
   /* 一个格子里面放什么（2026-11-28）：有图就显示缩略图，没图就显示文字摘要。
+   * choice 类型显示选择结果（是/否），不显示图。
    * 老师之前只能看到「1 图」，还得点进去才知道拍的是啥，等于没有留痕。
    * 图片链接是渲染完再批量换上的（签名链接），这里只放占位。 */
   function todoCellInner(cell, col) {
@@ -272,6 +308,20 @@
     var rec = cell.rec;
     var out = { cls: '', html: esc(stateLabel), title: cell.why || '' };
     if (cell.state !== 'done' && cell.state !== 'dup') return out;
+
+    var ty = col.task.type || col.task.evidence || 'either';
+
+    /* choice 类型：直接显示选择结果 */
+    if (ty === 'choice') {
+      var choice = rec && rec.choice;
+      if (choice) {
+        out.cls = ' has-choice';
+        out.html = '<span class="td-choice">' + esc(choice) + '</span>';
+        out.title = '选「' + choice + '」';
+        return out;
+      }
+      return out;
+    }
 
     var photos = rec && Array.isArray(rec.photos) ? rec.photos : [];
     var real = photos.filter(function (p) { return p && p.path; });
@@ -384,10 +434,13 @@
         : { level: level, rows: [], current: 0 };
     }
 
-    var stats = { periods: e.working.periods.length, tasks: 0 };
+    var stats = { periods: e.working.periods.length, tasks: 0, teacherTasks: 0 };
     e.working.periods.forEach(function (p) {
       (p.groups || []).forEach(function (g) {
         stats.tasks += (g.tasks || []).filter(function (t) { return !t.archived; }).length;
+      });
+      (p.teacherGroups || []).forEach(function (g) {
+        stats.teacherTasks += (g.tasks || []).filter(function (t) { return !t.archived; }).length;
       });
     });
 
@@ -405,7 +458,7 @@
 
     h += '<div class="td-bar">' +
          '<span class="td-k">' + (e.version ? ('线上版本 v' + e.version) : '还没发布过') + '</span>' +
-         '<span class="td-k">阶段 ' + stats.periods + ' · 任务 ' + stats.tasks + '</span>' +
+         '<span class="td-k">阶段 ' + stats.periods + ' · 学生任务 ' + stats.tasks + ' · 老师考核 ' + stats.teacherTasks + '</span>' +
          (e.isSeed ? '<span class="td-warn">当前是预置草稿，还没发布</span>' : '') +
          (e.dirty ? '<span class="td-warn" id="tdDirty">有改动没保存</span>' : '<span class="td-ok" id="tdDirty">已保存</span>') +
          '</div>';
@@ -466,38 +519,103 @@
            '<button class="mx-mini danger" data-tddelperiod="' + pi + '">删阶段</button>' +
            '</div>';
 
+      /* 老师考核任务组（2026-12-06：与学生任务组对称，一个班一份） */
+      h += '<div style="padding:8px 0 4px;border-top:1px solid var(--brand-line)">';
+      h += '<div class="td-ed-s" style="color:var(--brand-deep);font-weight:500">老师考核（一个班一份）</div>';
+      (p.teacherGroups || []).forEach(function (tg, tgi) {
+        h += '<div class="td-ed-row" style="border-top:0">' +
+             '<span class="td-ed-s">老师组</span>' +
+             '<input type="text" value="' + esc(tg.name) + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdfield="name" maxlength="30">' +
+             '<button class="mx-mini danger" data-tddelteachergroup="' + pi + ',' + tgi + '">删组</button>' +
+             '</div>';
+
+        (tg.tasks || []).forEach(function (tt, tti) {
+          var tty = tt.type || tt.evidence || 'either';
+          var tnote = tt.note || 'optional';
+          h += '<div class="td-ed-row' + (tt.archived ? ' td-ed-archived' : '') + '">' +
+               '<input type="text" value="' + esc(tt.name) + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="name" maxlength="40">' +
+               '<span class="td-ed-s">L</span>' +
+               '<input type="number" min="1" max="200" value="' + tt.lessonFrom + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="lessonFrom">' +
+               '<span class="td-ed-s">-</span>' +
+               '<input type="number" min="1" max="200" value="' + tt.lessonTo + '" data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="lessonTo">' +
+               '<select data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="type">' +
+               '<option value="photo"' + (tty === 'photo' ? ' selected' : '') + '>必须照片</option>' +
+               '<option value="either"' + (tty === 'either' ? ' selected' : '') + '>图或文字</option>' +
+               '<option value="text"' + (tty === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<option value="choice"' + (tty === 'choice' ? ' selected' : '') + '>打勾选择</option>' +
+               '</select>' +
+               '<select data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="note">' +
+               '<option value="optional"' + (tnote === 'optional' ? ' selected' : '') + '>备注选填</option>' +
+               '<option value="required"' + (tnote === 'required' ? ' selected' : '') + '>备注必填</option>' +
+               '<option value="none"' + (tnote === 'none' ? ' selected' : '') + '>无备注</option>' +
+               '</select>' +
+               '<button class="mx-mini danger" data-tddelteachertask="' + pi + ',' + tgi + ',' + tti + '">删</button>' +
+               '</div>';
+
+          /* choice 类型：选项配置 */
+          if (tty === 'choice') {
+            var toptsStr = (Array.isArray(tt.options) ? tt.options : ['是', '否']).join(',');
+            h += '<div class="td-ed-row" style="padding-left:12px">' +
+                 '<span class="td-ed-s">选项</span>' +
+                 '<input type="text" style="flex:1" value="' + esc(toptsStr) + '" ' +
+                 'data-tdp="' + pi + '" data-tdtg="' + tgi + '" data-tdtt="' + tti + '" data-tdfield="options" maxlength="60">' +
+                 '<span class="td-ed-s">逗号分隔</span>' +
+                 '</div>';
+          }
+        });
+
+        h += '<div class="td-ed-row" style="border-top:0;padding-top:2px">' +
+             '<button class="mx-mini" data-tdaddteachertask="' + pi + ',' + tgi + '">＋ 加老师任务</button>' +
+             '</div>';
+      });
+
+      h += '<div class="td-ed-row" style="border-top:0">' +
+           '<button class="mx-mini" data-tdaddteachergroup="' + pi + '">＋ 加老师任务组</button>' +
+           '</div></div>';
+
       (p.groups || []).forEach(function (g, gi) {
         h += '<div style="padding:8px 0 4px;border-top:1px solid var(--line-soft)">';
         h += '<div class="td-ed-row" style="border-top:0">' +
              '<span class="td-ed-s">任务组</span>' +
              '<input type="text" value="' + esc(g.name) + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="name" maxlength="30">' +
-             '<span class="td-ed-s">凭证</span>' +
-             '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="proofType">' +
-             '<option value=""' + (!g.proof || !g.proof.type ? ' selected' : '') + '>不需要</option>' +
-             '<option value="photo"' + (g.proof && g.proof.type === 'photo' ? ' selected' : '') + '>照片</option>' +
-             '<option value="text"' + (g.proof && g.proof.type === 'text' ? ' selected' : '') + '>文字</option>' +
-             '</select>' +
-             '<input type="text" style="flex:2" placeholder="凭证说明，比如：上交跟教总 or 校长考核截图" ' +
-             'value="' + esc((g.proof && g.proof.label) || '') + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdfield="proofLabel" maxlength="60">' +
              '<button class="mx-mini danger" data-tddelgroup="' + pi + ',' + gi + '">删组</button>' +
              '</div>';
 
         (g.tasks || []).forEach(function (t, ti) {
+          var ty = t.type || t.evidence || 'either';
+          var notePolicy = t.note || 'optional';
           h += '<div class="td-ed-row' + (t.archived ? ' td-ed-archived' : '') + '">' +
                '<input type="text" value="' + esc(t.name) + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="name" maxlength="40">' +
                '<span class="td-ed-s">L</span>' +
                '<input type="number" min="1" max="200" value="' + t.lessonFrom + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="lessonFrom">' +
                '<span class="td-ed-s">-</span>' +
                '<input type="number" min="1" max="200" value="' + t.lessonTo + '" data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="lessonTo">' +
-               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="evidence">' +
-               '<option value="photo"' + (t.evidence === 'photo' ? ' selected' : '') + '>必须照片</option>' +
-               '<option value="either"' + (t.evidence === 'either' ? ' selected' : '') + '>图或文字</option>' +
-               '<option value="text"' + (t.evidence === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="type">' +
+               '<option value="photo"' + (ty === 'photo' ? ' selected' : '') + '>必须照片</option>' +
+               '<option value="either"' + (ty === 'either' ? ' selected' : '') + '>图或文字</option>' +
+               '<option value="text"' + (ty === 'text' ? ' selected' : '') + '>必须文字</option>' +
+               '<option value="choice"' + (ty === 'choice' ? ' selected' : '') + '>打勾选择</option>' +
+               '</select>' +
+               '<select data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="note">' +
+               '<option value="optional"' + (notePolicy === 'optional' ? ' selected' : '') + '>备注选填</option>' +
+               '<option value="required"' + (notePolicy === 'required' ? ' selected' : '') + '>备注必填</option>' +
+               '<option value="none"' + (notePolicy === 'none' ? ' selected' : '') + '>无备注</option>' +
                '</select>' +
                (t.archived
                  ? '<button class="mx-mini" data-tdunarch="' + pi + ',' + gi + ',' + ti + '">恢复</button>'
                  : '<button class="mx-mini danger" data-tdarch="' + pi + ',' + gi + ',' + ti + '">归档</button>') +
                '</div>';
+
+          /* choice 类型：选项配置 */
+          if (ty === 'choice') {
+            var optsStr = (Array.isArray(t.options) ? t.options : ['是', '否']).join(',');
+            h += '<div class="td-ed-row" style="padding-left:12px">' +
+                 '<span class="td-ed-s">选项</span>' +
+                 '<input type="text" style="flex:1" value="' + esc(optsStr) + '" ' +
+                 'data-tdp="' + pi + '" data-tdg="' + gi + '" data-tdt="' + ti + '" data-tdfield="options" maxlength="60">' +
+                 '<span class="td-ed-s">逗号分隔</span>' +
+                 '</div>';
+          }
         });
 
         h += '<div class="td-ed-row" style="border-top:0;padding-top:2px">' +
@@ -541,10 +659,15 @@
 
     var b = await DB.todoBoard(c.classId);
     if (!b) { closeTodoCell(); return; }
-    var col = b.flat.filter(function (x) { return x.task.id === c.taskId; })[0];
+    var isTeacher = c.studentId === '__teacher__';
+    var col = (isTeacher ? b.teacherFlat : b.flat).filter(function (x) { return x.task.id === c.taskId; })[0];
     if (!col) { closeTodoCell(); return; }
-    var stu = b.students.filter(function (s) { return s.id === c.studentId; })[0] || { name: '学生' };
-    var cell = (b.cells[c.studentId] || {})[c.taskId] || { state: 'todo' };
+    var stu = isTeacher
+      ? { name: '老师考核' }
+      : (b.students.filter(function (s) { return s.id === c.studentId; })[0] || { name: '学生' });
+    var cell = isTeacher
+      ? ((b.teacherCells || {})[c.taskId] || { state: 'todo' })
+      : ((b.cells[c.studentId] || {})[c.taskId] || { state: 'todo' });
     var rec = cell.rec;
 
     var h = '';
@@ -553,33 +676,56 @@
          '<span class="sp"></span><button class="x" data-tdclosecell="1">×</button></div>';
     h += '<div class="fb-body">';
 
+    var ty = col.task.type || col.task.evidence || 'either';
+    var notePolicy = col.task.note || 'optional';
+
     h += '<div class="td-cellinfo">' +
          esc(col.periodName) + ' · ' + esc(col.groupName) +
          '　L' + col.task.lessonFrom + '-' + col.task.lessonTo +
          '（现在第 ' + b.lessonNo + ' 课）<br>' +
-         '这一步要：<b>' + (col.task.evidence === 'photo' ? '照片'
-           : col.task.evidence === 'text' ? '文字说明' : '照片或文字都行') + '</b>' +
+         '这一步要：<b>' + (ty === 'photo' ? '照片'
+           : ty === 'text' ? '文字说明'
+             : ty === 'choice' ? '打勾选择'
+               : '照片或文字都行') + '</b>' +
          (cell.why ? '<br><span class="td-why">' + esc(cell.why) + '</span>' : '') +
          '</div>';
 
-    /* 照片墙 */
-    var photos = (rec && rec.photos) ? rec.photos : [];
-    h += '<div class="td-ph" id="tdPhotoWall">';
-    photos.forEach(function (p, i) {
-      if (p.pending) {
-        h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
-             '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
-      } else if (p.path) {
-        h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
-             '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+    /* choice 类型：选项按钮，不显示照片墙 */
+    if (ty === 'choice') {
+      var opts = col.task.options || ['是', '否'];
+      var curChoice = (rec && rec.choice) || '';
+      h += '<div class="td-choice-field">';
+      opts.forEach(function (o) {
+        h += '<button class="td-choice-btn' + (curChoice === o ? ' on' : '') + '" ' +
+             'data-tdchoice="' + esc(o) + '">' + esc(o) + '</button>';
+      });
+      h += '</div>';
+    } else {
+      /* 照片墙（photo / either） */
+      var photos = (rec && rec.photos) ? rec.photos : [];
+      h += '<div class="td-ph" id="tdPhotoWall">';
+      photos.forEach(function (p, i) {
+        if (p.pending) {
+          h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
+               '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+        } else if (p.path) {
+          h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
+               '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
+        }
+      });
+      if (ty !== 'text') {
+        h += '<div class="td-ph-add" data-tdpickphoto="1">＋ 拍照<br>或上传</div>';
       }
-    });
-    h += '<div class="td-ph-add" data-tdpickphoto="1">＋ 拍照<br>或上传</div>';
-    h += '</div>';
+      h += '</div>';
+    }
 
-    h += '<div class="td-fld"><label>说明（选填，检查时会看）</label>' +
-         '<textarea id="tdNote" rows="3" maxlength="300" placeholder="比如：妈妈在场，确认连报，已发资料">' +
-         esc((rec && rec.note) || '') + '</textarea></div>';
+    /* 备注：按策略显隐 */
+    if (notePolicy !== 'none') {
+      var noteLabel = notePolicy === 'required' ? '备注（必填）' : '说明（选填，检查时会看）';
+      h += '<div class="td-fld"><label>' + noteLabel + '</label>' +
+           '<textarea id="tdNote" rows="3" maxlength="300" placeholder="比如：妈妈在场，确认连报，已发资料">' +
+           esc((rec && rec.note) || '') + '</textarea></div>';
+    }
 
     h += '</div><div class="fb-foot">';
     if (rec && !rec.revoked) {
@@ -599,50 +745,6 @@
         DB.todoPhotoUrl(p).then(function (url) {
           if (url && el.parentNode) el.src = url;
         });
-      })(imgs[i]);
-    }
-  }
-
-  /* 组级凭证面板（考核截图，一个班一份） */
-  async function openTodoProof(classId, groupId) {
-    var b = await DB.todoBoard(classId);
-    if (!b) return;
-    var col = b.flat.filter(function (x) { return x.groupId === groupId; })[0];
-    if (!col) return;
-    var g = (b.groups || {})[groupId] || { state: 'waiting' };
-    var proof = g.proof || null;
-    var root = document.getElementById('modalRoot');
-    var h = '';
-    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(480px,100%)">';
-    h += '<div class="pm-head"><b>组级凭证 · ' + esc(col.groupName) + '</b>' +
-         '<span class="sp"></span><button class="x" data-tdcloseproof="1">×</button></div>';
-    h += '<div class="fb-body">';
-    h += '<div class="td-cellinfo">整组做完要交给教总或校长的那份截图，<b>一个班交一份</b>，不是每个学生一份。<br>' +
-         esc((col.proof && col.proof.label) || '') + '</div>';
-    var photos = (proof && proof.photos) ? proof.photos : [];
-    h += '<div class="td-ph" id="tdProofWall">';
-    photos.forEach(function (p, i) {
-      if (p.pending) {
-        h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
-             '<span class="td-ph-x" data-tdproofdel="' + i + '">×</span></div>';
-      } else if (p.path) {
-        h += '<div class="td-ph-item"><img alt="凭证" data-tdimg="' + esc(p.thumb || p.path) + '">' +
-             '<span class="td-ph-x" data-tdproofdel="' + i + '">×</span></div>';
-      }
-    });
-    h += '<div class="td-ph-add" data-tdpickproof="1">＋ 拍照<br>或上传</div></div>';
-    h += '<div class="td-fld"><label>说明（选填）</label>' +
-         '<input type="text" id="tdProofNote" maxlength="120" value="' + esc((proof && proof.note) || '') + '" ' +
-         'placeholder="比如：11-28 已交教总，成绩 92"></div>';
-    h += '</div><div class="fb-foot"><span class="sp"></span>' +
-         '<button class="btn-ghost" data-tdcloseproof="1">关闭</button>' +
-         '<button class="btn-primary" data-tdsaveproof="1">保存</button></div></div></div>';
-    root.innerHTML = h;
-    var imgs = root.querySelectorAll('[data-tdimg]');
-    for (var i = 0; i < imgs.length; i++) {
-      (function (el) {
-        var p = el.getAttribute('data-tdimg');
-        DB.todoPhotoUrl(p).then(function (url) { if (url && el.parentNode) el.src = url; });
       })(imgs[i]);
     }
   }

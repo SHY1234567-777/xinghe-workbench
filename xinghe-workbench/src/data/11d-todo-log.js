@@ -10,7 +10,11 @@
    *   组级 proof    ：整组做完了要交给教总或校长的考核截图，一个班一份
    * ============================================================ */
 
-  var TODO_EV_NAME = { photo: '照片', text: '文字说明', either: '照片或文字' };
+  var TODO_EV_NAME = { photo: '照片', text: '文字说明', either: '照片或文字', choice: '打勾选择' };
+
+  /* 老师任务的固定 student_id：老师任务按班级一份，不按学生，
+   * 但复用 todoLog 表存留痕，所以用一个不可能跟学生 id 撞的固定值。 */
+  var TODO_TEACHER_SID = '__teacher__';
 
   function todoToday() {
     var d = new Date();
@@ -41,11 +45,11 @@
     return hit;
   }
 
-  function todoProofOf(classId, groupId) {
+  function todoProofOf(classId, periodId) {
     var hit = null;
     (db.todoProof || []).forEach(function (r) {
       if (r.revoked) return;
-      if (r.class_id !== classId || r.group_id !== groupId) return;
+      if (r.class_id !== classId || r.period_id !== periodId) return;
       if (!hit || (r.updated_at || 0) > (hit.updated_at || 0)) hit = r;
     });
     return hit;
@@ -83,12 +87,12 @@
     return todoUpsert('todoLog', { class_id: classId, student_id: studentId, task_id: taskId }, p);
   }
 
-  function todoSetProof(classId, groupId, patch) {
+  function todoSetProof(classId, periodId, patch) {
     var p = Object.assign({}, patch || {});
     p.class_id = classId;
-    p.group_id = groupId;
+    p.period_id = periodId;
     if (p.at === undefined) p.at = todoToday();
-    return todoUpsert('todoProof', { class_id: classId, group_id: groupId }, p);
+    return todoUpsert('todoProof', { class_id: classId, period_id: periodId }, p);
   }
 
   /* 撤销：不删记录，只打标记。谁在什么时候撤的都要留得住 ——
@@ -124,15 +128,26 @@
     }
     var photos = todoPhotosOf(rec);
     var hasText = todoTextOk(rec.note);
-    var ev = task.evidence || 'either';
-    var ok = (ev === 'photo') ? photos.length > 0
-      : (ev === 'text') ? hasText
-        : (photos.length > 0 || hasText);
+    /* 提交类型（2026-12-06）：photo/text/either/choice */
+    var ty = task.type || task.evidence || 'either';
+    var ok;
+    if (ty === 'photo') ok = photos.length > 0;
+    else if (ty === 'text') ok = hasText;
+    else if (ty === 'choice') ok = !!rec.choice && todoTextOk(rec.choice);
+    else ok = (photos.length > 0 || hasText);
     if (!ok) {
       return {
         state: 'lack',
-        why: ev === 'photo' ? '这一步要照片' : (ev === 'text' ? '这一步要写说明' : '照片和说明都空着')
+        why: ty === 'photo' ? '这一步要照片'
+          : (ty === 'text' ? '这一步要写说明'
+            : (ty === 'choice' ? '这一步要选一下'
+              : '照片和说明都空着'))
       };
+    }
+    /* 备注策略（2026-12-06）：必填却没写备注，算缺证据 */
+    var notePolicy = task.note || 'optional';
+    if (notePolicy === 'required' && !hasText) {
+      return { state: 'lack', why: '这一步还要写备注' };
     }
     return { state: 'done', why: '', photos: photos.length, text: hasText };
   }
@@ -170,6 +185,7 @@
     var hasTpl = !!(payload && Array.isArray(payload.periods) && payload.periods.length);
 
     var flat = payload ? todoTplFlat(payload) : [];
+    var teacherFlat = payload ? todoTplTeacherFlat(payload) : [];
     /* 按名单原序（= 老师加人的顺序），不按字码排 —— 按 Unicode 排出来
      * 「倪/谭/贾」这种顺序对老师是乱的，找个人要扫一遍整列。 */
     var students = db.students.filter(function (s) { return s.class_id === classId; });
@@ -208,48 +224,29 @@
       });
     });
 
-    /* 组级凭证：按班算（一个班交一份给教总），不是按学生 */
-    var groups = {};
-    flat.forEach(function (x) {
-      if (groups[x.groupId]) return;
-      var g = todoGroupStateForGroup(flat, classId, x.groupId, lessonNo, todoFrom);
-      groups[x.groupId] = g;
+    /* 老师任务：按班级一份，student_id 用固定值 '__teacher__'，跟学生留痕共用 todoLog 表 */
+    var teacherCells = {};
+    var teacherStat = { done: 0, lack: 0, overdue: 0, todo: 0, future: 0 };
+    teacherFlat.forEach(function (x) {
+      var rec = todoRecOf(classId, TODO_TEACHER_SID, x.task.id);
+      var j = todoJudge(rec, x.task, lessonNo, todoFrom);
+      teacherCells[x.task.id] = { state: j.state, why: j.why, rec: rec, task: x.task };
+      if (j.state === 'done') teacherStat.done += 1;
+      else if (j.state === 'lack') teacherStat.lack += 1;
+      else if (j.state === 'overdue') teacherStat.overdue += 1;
+      else if (j.state === 'todo') teacherStat.todo += 1;
+      else if (j.state === 'future') teacherStat.future += 1;
     });
 
     return {
       cls: cls, level: level, levelName: todoLevelName(level),
       version: cached ? cached.version : 0,
       hasTpl: hasTpl, flat: flat, cols: cols,
-      students: students, cells: cells, groups: groups,
+      teacherFlat: teacherFlat, teacherCells: teacherCells, teacherStat: teacherStat,
+      students: students, cells: cells,
       lessonNo: lessonNo, todoFrom: todoFrom, stat: stat, dueTotal: dueTotal,
       doneTotal: stat.done
     };
-  }
-
-  /* 组级凭证的真实判定：整组所有学生的这一组都做完了才算"该交"。
-   * todoGroupState 是单学生的，这里是班级口径，别混用。 */
-  function todoGroupStateForGroup(flat, classId, groupId, lessonNo, todoFrom) {
-    var start = parseInt(todoFrom, 10) || 1;
-    var mine = flat.filter(function (x) { return x.groupId === groupId; });
-    /* 整组都在考核起点之前 → 不要求交凭证 */
-    mine = mine.filter(function (x) { return (parseInt(x.task.lessonTo, 10) || 0) >= start; });
-    if (!mine.length) return { state: 'none' };
-    var needProof = mine[0].proof && mine[0].proof.type;
-    var proof = todoProofOf(classId, groupId);
-    var proofOk = !!(proof && (todoPhotosOf(proof).length || todoTextOk(proof.note)));
-    if (!needProof) return { state: 'none' };
-    if (proofOk) return { state: 'ok', proof: proof };
-    var allEnded = mine.every(function (x) { return lessonNo > (parseInt(x.task.lessonTo, 10) || 0); });
-    if (!allEnded) return { state: 'waiting' };
-    /* 整组应填的格子都完成了才催凭证，否则任务没做完就先催截图没道理 */
-    var full = true;
-    db.students.filter(function (s) { return s.class_id === classId; }).forEach(function (s) {
-      mine.forEach(function (x) {
-        var j = todoJudge(todoRecOf(classId, s.id, x.task.id), x.task, lessonNo, start);
-        if (j.state !== 'done' && j.state !== 'dup') full = false;
-      });
-    });
-    return { state: full ? 'missing' : 'waiting' };
   }
 
   /* ---------- 我的待办：跨班清单 ----------
@@ -305,8 +302,13 @@
         var cell = (b.cells[s.id] || {})[x.task.id] || {};
         var st = cell.state;
         if (st === 'done' || st === 'dup') {
-          var ph = cell.rec ? todoPhotosOf(cell.rec).length : 0;
-          row.push(ph ? (ph + ' 张图') : '文字');
+          var ty = x.task.type || x.task.evidence || 'either';
+          if (ty === 'choice') {
+            row.push(cell.rec && cell.rec.choice ? ('选「' + cell.rec.choice + '」') : '已选');
+          } else {
+            var ph = cell.rec ? todoPhotosOf(cell.rec).length : 0;
+            row.push(ph ? (ph + ' 张图') : '文字');
+          }
           done += 1;
         } else if (st === 'lack') { row.push('缺证据'); bad += 1; }
         else if (st === 'overdue') { row.push('逾期未填'); bad += 1; }
