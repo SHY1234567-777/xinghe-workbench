@@ -1011,7 +1011,7 @@ server.listen(PORT, HOST, function () {
   if (process.env.CICI_KEEPAUTH !== '0' && process.env.PORT) {
     var keepKey = '';
     try {
-      var cloudSrc = fs.readFileSync(path.join(ROOT, 'lib/cici-data/10-cloud.js'), 'utf8');
+      var cloudSrc = fs.readFileSync(path.join(ROOT, 'src/data/10-cloud.js'), 'utf8');
       keepKey = (cloudSrc.match(/wbpk_[A-Za-z0-9_]+/) || [''])[0];
     } catch (e) { keepKey = ''; }
     if (keepKey) {

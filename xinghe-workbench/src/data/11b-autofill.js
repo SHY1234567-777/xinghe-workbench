@@ -79,7 +79,11 @@
    * 判定门槛仍是 2 个固定标签，防止聊天正文里偶然一句「学校：」被当成档案卡。 */
   function afParseCardBody(body) {
     var fields = {}, hit = 0;
-    String(body || '').split(/\r?\n/).forEach(function (ln) {
+    var src = String(body || '');
+    /* 后续跟进卡（第一行以「跟进｜」开头）不是建档卡，里面出现「学校」也只是叙述，
+     * 不能当档案字段抓走。整张跳过，返回 hit=0，调用方按「不是档案卡」处理。 */
+    if (/^\s*跟进\s*[｜|]/.test(src)) return { fields: fields, hit: 0 };
+    src.split(/\r?\n/).forEach(function (ln) {
       var line = String(ln || '').trim();
       if (!line) return;
       if (/^【[^】]{1,12}】$/.test(line)) return;   /* 分组标题 */

@@ -2224,18 +2224,42 @@
     }
 
     /* ---- 录音 / 聊天 ---- */
-    /* ---- 录音转写 → 档案卡（识别规则见 src/data/13-logrec.js） ---- */
+    /* ---- 录音 → 卡片（规则见 src/data/13-logrec.js） ---- */
     if (t.closest('[data-recai]')) {
-      S.recAi = true; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
-      S.recAiDate = DB.today(); S.recAiTitle = '星一方法测试录音信息归纳';
+      /* 有没有卡决定默认走哪条路：没卡=第一次建档，有卡=后续跟进 */
+      var rn0 = await DB.listRecords(sid);
+      var vn0 = rn0.filter(function (x) { return x.type === 'voice'; }).length;
+      S.recAi = true; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false; S.recAiMsg = '';
+      S.recAiMode = vn0 ? 'follow' : 'first';
+      S.recAiRound = vn0 + 1;
+      S.recAiDate = DB.today();
+      S.recAiTitle = recAiTitleFor(S.recAiMode, vn0 + 1);
       S.recForm = false; S.editLogId = null;
       await renderStudent(sid);
       var ra0 = document.getElementById('recAiRaw');
       if (ra0) ra0.focus();
       return;
     }
+    if (t.closest('[data-recaimode]')) {
+      var m0 = t.closest('[data-recaimode]').getAttribute('data-recaimode') === 'follow' ? 'follow' : 'first';
+      if (m0 === S.recAiMode) return;
+      if (S.recAiBody && !confirm('切换模式会清掉已经生成的内容，继续吗？')) return;
+      /* 重绘会从 state 取值，先把老师在框里改过的字收回 state */
+      var raN = document.getElementById('recAiRaw');
+      var tiN = document.getElementById('recAiTitle');
+      var daN = document.getElementById('recAiDate');
+      if (raN) S.recAiRaw = raN.value;
+      if (daN) S.recAiDate = daN.value;
+      S.recAiMode = m0;
+      /* 标题跟着模式换：两种卡的标题含义完全不同，留着旧的更误导 */
+      S.recAiTitle = recAiTitleFor(m0, S.recAiRound || 1);
+      S.recAiBody = ''; S.recAiError = ''; S.recAiMsg = '';
+      await renderStudent(sid);
+      return;
+    }
     if (t.closest('[data-recaicancel]')) {
-      S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false; S.recAiMsg = '';
+      S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
       await renderStudent(sid);
       return;
     }
@@ -2248,10 +2272,19 @@
       var titleEl = document.getElementById('recAiTitle');
       S.recAiRaw = rawTxt;
       S.recAiDate = (dateEl && dateEl.value) || DB.today();
-      S.recAiTitle = (titleEl && titleEl.value) || '星一方法测试录音信息归纳';
+      S.recAiTitle = (titleEl && titleEl.value) || recAiTitleFor(S.recAiMode, S.recAiRound || 1);
       S.recAiBusy = true; S.recAiError = '';
       await renderStudent(sid);
-      var gen = await aiGenLogCard(rawTxt);
+
+      /* 跟进模式要拿上一次的卡做对比，建档模式不需要 */
+      var info1 = S.recAiMode === 'follow' ? await logRoundInfo(sid) : { round: 1, prev: '' };
+      S.recAiRound = info1.round;
+      var gen = await aiGenLogCard(rawTxt, {
+        mode: S.recAiMode,
+        round: S.recAiMode === 'follow' ? Math.max(2, info1.round) : 1,
+        prev: info1.prev,
+        date: S.recAiDate
+      });
       S.recAiBusy = false;
       if (!gen.ok) {
         S.recAiError = gen.message || '识别失败';
@@ -2260,7 +2293,7 @@
       }
       S.recAiBody = gen.body;
       await renderStudent(sid);
-      toast('已生成，检查一遍再保存');
+      toast(S.recAiMode === 'follow' ? '已分析完，检查一遍再保存' : '已生成，检查一遍再保存');
       return;
     }
     if (t.closest('[data-recaisave]')) {
@@ -2270,11 +2303,12 @@
       var aiSave = await DB.addRecord(sid, {
         type: 'voice',
         date: S.recAiDate || DB.today(),
-        title: S.recAiTitle || '星一方法测试录音信息归纳',
+        title: S.recAiTitle || recAiTitleFor(S.recAiMode, S.recAiRound || 1),
         body: bodyTxt
       });
       if (!aiSave.ok) { toast(aiSave.error || '保存失败'); return; }
       S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
       await renderStudent(sid);
       toast('已存进录音信息表');
       return;
@@ -2283,13 +2317,14 @@
     var addLog = t.closest('[data-addlog]');
     if (addLog) {
       S.recForm = true; S.recFormType = addLog.getAttribute('data-addlog'); S.editLogId = null;
+      S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       var lt = document.getElementById('logBody');
       if (lt) lt.focus();
       return;
     }
     if (t.closest('[data-cancellog]')) {
-      S.recForm = false; S.editLogId = null;
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       return;
     }
@@ -2306,7 +2341,7 @@
         ? await DB.updateRecord(S.editLogId, logData)
         : await DB.addRecord(sid, logData);
       if (!lr.ok) { toast(lr.error || '保存失败'); return; }
-      S.recForm = false; S.editLogId = null;
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       toast(wasEd ? '已修改' : '已保存');
       return;

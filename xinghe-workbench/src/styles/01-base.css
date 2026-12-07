@@ -63,6 +63,10 @@
     --side-w:240px;
   }
   *{box-sizing:border-box}
+  /* hidden 属性必须说了算：.sidenav a 等规则写了 display:flex，
+   * 不带 !important 会把浏览器默认的 [hidden]{display:none} 盖掉，
+   * 结果非管理员也看得见「管理后台」入口。 */
+  [hidden]{display:none !important}
   html,body{margin:0;padding:0}
   body{
     background:var(--bg);
@@ -796,6 +800,28 @@
   .rf-ops button{font-size:14.5px;font-weight:600;padding:4px 12px;border-radius:6px}
   .rf-ops .s{background:var(--brand);color:#fff}
   .rf-ops .c{background:#fff;border:1px solid var(--line);color:var(--ink-2)}
+
+  /* 录音卡两种模式：首次建档 / 后续跟进 */
+  .rf-modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .rf-mode{
+    font-family:inherit;font-size:14px;color:var(--ink-2);background:#fff;
+    border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer;
+  }
+  .rf-mode:hover{border-color:var(--brand);color:var(--brand)}
+  .rf-mode.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .rf-modes .tip{font-size:13px;color:var(--ink-3)}
+
+  /* 拖文件提示条；拖到页签上方时整条变高亮 */
+  .logdrop-tip{
+    display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;
+    color:var(--ink-3);border:1px dashed var(--line);border-radius:8px;
+    padding:7px 11px;margin-bottom:10px;
+  }
+  .logdrop-tip b{font-weight:600;color:var(--ink-2)}
+  .logpane.drop-hot .logdrop-tip{
+    border-color:var(--brand);background:var(--brand-soft);color:var(--brand);
+  }
+  .logpane.drop-hot .logdrop-tip b{color:var(--brand)}
   .addrec{
     font-size:14.5px;font-weight:600;color:var(--brand);padding:3px 9px;border-radius:6px;
     border:1px solid #FFD9C7;background:#fff;

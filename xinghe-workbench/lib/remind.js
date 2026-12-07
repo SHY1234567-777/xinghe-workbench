@@ -4,8 +4,9 @@
  * 每天到点由这里算一遍「今天要处理什么」，通过微信 ClawBot 发到老师微信。
  *
  * 四条设计原则：
- *   1) 规则不重写。cici-data/ 是从网页版 src/data/ 原样复制的数据层，
- *      这里用 vm 跑它并调 DB.attention()，和网页/App 完全同一套阈值。
+ *   1) 规则不重写。2026-12-07 起直接用网页版 src/data/ 这一份源，
+ *      不再复制副本 —— 以前 lib/cici-data/ 是快照，源改了副本跟不上，
+ *      微信提醒和网页提醒条数对不上。现在用 vm 跑同一份代码，阈值天然一致。
  *   2) 收件人 = 老师自己的微信 ClawBot。老师扫码一次即绑定，
  *      不用注册第三方服务，也不挂个人微信机器人。
  *   3) 微信限制一条会话最多连发 10 条，老师回一句「1」额度重置。
@@ -202,7 +203,8 @@ function weekStart(dateStr) {
 let dataCode = null;
 function loadDataCode() {
   if (dataCode) return dataCode;
-  const dir = path.join(__dirname, 'cici-data');
+  /* 数据层唯一来源：网页版 src/data/。副本已废弃（2026-12-07）。 */
+  const dir = path.join(__dirname, '..', 'src', 'data');
   dataCode = fs.readdirSync(dir)
     .filter(function (f) { return f.endsWith('.js'); })
     .sort()
@@ -252,7 +254,7 @@ async function withDb(payload, fn) {
     parseFloat: parseFloat
   };
   vm.createContext(sandbox);
-  vm.runInContext(loadDataCode(), sandbox, { filename: 'cici-data.js' });
+  vm.runInContext(loadDataCode(), sandbox, { filename: 'src-data.js' });
 
   const DB = sandbox.window.CiciDB;
   if (!DB) throw new Error('数据层没有挂上 CiciDB');

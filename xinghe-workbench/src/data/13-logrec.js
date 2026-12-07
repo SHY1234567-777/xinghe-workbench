@@ -123,3 +123,87 @@
     '',
     '只输出 JSON 本体，第一个字符是 {，最后一个字符是 }。'
   ].join('\n');
+
+  /* ================= 后续跟进卡（第 2 次及以后的录音） =================
+   * 第一次录音是「建档」：字段固定，目的是把学生信息表填起来。
+   * 后面每次录音的重点不是重复那 21 项，而是：这次聊了什么、画像怎么变、下次盯什么。
+   * 所以不再套 28 行定长模板，只约束骨架，内容由模型按这次录音自己组织。
+   *
+   * 第一行固定以「跟进｜」开头，有两个用处：
+   *   1. 列表里一眼能和老档案卡分开；
+   *   2. 11b-autofill 靠这个前缀整张跳过 —— 否则跟进卡里出现「学校」两个字
+   *      就会被当成档案字段抓去补信息表。
+   * ================================================================ */
+
+  var LOGREC_FOLLOW_HEAD = '跟进｜';
+
+  /* 把模型给的数组洗干净：去掉行首的 · / - / 1. 这类记号，空行丢掉 */
+  function logrecList(v) {
+    if (typeof v === 'string') v = v.split(/\n+/);
+    if (!Array.isArray(v)) return [];
+    return v.map(function (x) {
+      return String(x == null ? '' : x)
+        .replace(/^\s*(?:[·•\-*]|\d+[.、)])\s*/, '')
+        .trim();
+    }).filter(function (x) { return x; });
+  }
+
+  /* 渲染跟进卡纯文本。meta = { round, date } */
+  function logrecRenderFollow(f, meta) {
+    f = f || {}; meta = meta || {};
+    var round = parseInt(meta.round, 10) || 2;
+    var date = String(meta.date || '').replace(/-/g, '/');
+    var head = LOGREC_FOLLOW_HEAD + '第 ' + round + ' 次';
+    if (date) head += ' · ' + date;
+    var topic = String(f.title || '').trim();
+    if (topic) head += ' · ' + topic;
+
+    var lines = [head, '', '【这次的状态】', logrecVal(f.snapshot), ''];
+
+    function block(title, arr, empty) {
+      lines.push(title);
+      var list = logrecList(arr);
+      if (!list.length) lines.push('· ' + empty);
+      else list.forEach(function (x) { lines.push('· ' + x); });
+      lines.push('');
+    }
+    block('【谈到的事】', f.facts, '这次没有谈到新的客观信息');
+    block('【画像变化】', f.changes, '这次没有新的变化');
+    block('【需要留意】', f.needs, '暂时没有');
+
+    lines.push('【下次课盯】');
+    var acts = logrecList(f.actions);
+    for (var i = 0; i < 3; i++) lines.push((i + 1) + '. ' + (acts[i] || '未提及'));
+    return lines.join('\n');
+  }
+
+  /* 后续录音的提示词：不填表，只做「这次发生了什么 + 画像怎么变」 */
+  var LOGREC_FOLLOW_PROMPT = [
+    '你是「学生录音跟进卡」的整理器。这是同一个学生的第 N 次录音，不是第一次建档。',
+    '第一次录音已经把学校、专业、家庭这些客观信息记下来了，这次不要重复抄一遍。',
+    '这次的重点是：这次录到的情况、学生的画像有什么变化、下次课要盯什么。',
+    '',
+    '输出格式（严格遵守，只输出 JSON，不要 Markdown，不要代码块）：',
+    '{"title":"","snapshot":"","facts":["",""],"changes":["",""],"needs":["",""],"actions":["","",""]}',
+    '',
+    '各字段含义：',
+    'title——一句话主题，概括这次录音最关键的一点，不超过 20 字；不要写成「XX 录音」这种废标题',
+    'snapshot——这次录音看下来学生当前的状态，2 到 3 句，要具体，不要「状态良好」这种空话',
+    'facts——这次谈到的客观事实（分数、遍数、时长、金额、考试、计划、家里情况），一条一件事',
+    'changes——画像的变化，每条写成「意愿 中 → 强（理由）」「新增 每天投入 40 分钟」「执行 到位 → 部分到位（没做对比核对）」',
+    'needs——老师要留意的事：风险、异常、需要跟家长沟通的点；没有就给空数组',
+    'actions——下次课盯 3 件，动词开头，每条不超过 40 字，三条之间不重复',
+    '',
+    '规则：',
+    '1 只写这次录音里真实出现的内容，不推断、不脑补。没有的给空数组，不要编。',
+    '2 保留所有数字：分数、遍数、段数、金额、时长、排名、年级。',
+    '3 一条一件事，每条不超过 50 字，不要分行写成长段。',
+    '4 不写老师视角的套话（建议加强 / 该生 / 表现良好），学生原话可以加引号。',
+    '5 隐私只写事实，不加评判、不加同情。',
+    '6 丢掉口语噪声（嗯、那个）、说话人标注、重复卡顿。',
+    '',
+    '如果下面给了「上一次的卡」，changes 必须对照它来写：只写这次和上次不一样的地方；',
+    '和上次一样的别塞进 changes，写进 snapshot 或 facts。没有给上一次的卡，changes 就只写这次新出现的情况。',
+    '',
+    '只输出 JSON 本体，第一个字符是 {，最后一个字符是 }。'
+  ].join('\n');

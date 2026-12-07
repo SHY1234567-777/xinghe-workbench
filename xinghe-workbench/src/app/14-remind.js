@@ -10,17 +10,20 @@
     var res = await DB.attention();
     S.remindData = res;
 
+    /* 2026-12-07 按老师规定重排：周待办 → 上课 → 出勤 → 班级今天的事 →
+     * 咨询阶段 → 学生状态。顺序就是老师一天里的思考顺序。 */
     var groups = [
+      { key: 'routine', name: '今天的例行' },
       { key: 'todo', name: '待办到期' },
       { key: 'class', name: '上课提醒' },
-      { key: 'hw', name: '作业欠交' },
-      { key: 'hwdays', name: '作业天数偏少' },
-      { key: 'showprog', name: '展示档位没提升' },
-      { key: 'status', name: '升学状态停着' },
-      { key: 'profile', name: '信息待更新' },
-      /* 2026-11-28 新增：规划日历 + 升学待办欠账 */
+      { key: 'attend', name: '出勤没记' },
+      { key: 'classplan', name: '班级今天有事' },
       { key: 'consult', name: '咨询窗口到点' },
-      { key: 'todolack', name: '升学待办欠着' }
+      { key: 'consultnext', name: '下一咨没排期' },
+      { key: 'todolack', name: '升学待办欠着' },
+      { key: 'status', name: '状态 2 周没变' },
+      { key: 'profile', name: '信息待更新' },
+      { key: 'hw', name: '作业欠交' }
     ];
 
     var h = '';

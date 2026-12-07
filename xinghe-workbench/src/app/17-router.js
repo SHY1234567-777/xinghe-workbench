@@ -105,6 +105,15 @@
      * 不加这道判断的话，从侧栏点「学生信息 / 作业」就绕过去了，
      * 老师会以为进去了、然后开始建班，其实一条都存不上（写入会被云端拒绝）。 */
     if (!S.cloudSignedIn) { renderSubnav(''); renderLogin(); return; }
+    /* 管理后台只给管理员。非管理员不该看到那个「只有管理员能看」的占位页，
+     * 连地址栏里的 #/admin 也一并抹掉，直接回今天。
+     * 用 replaceState 而不是 location.hash=：不触发第二次路由，避免渲染两遍。 */
+    if (hash.indexOf('#/admin') === 0 && !S.isAdmin) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search + '#/');
+      } catch (e3) { /* file:// 下可能不让改，忽略 */ }
+      raw = '#/'; hash = '#/'; S.currentHash = '#/';
+    }
     /* 登录成功后把整幅登录版式摘掉，侧栏和内容区回到正常布局 */
     document.body.classList.remove('login-mode');
     var view = document.getElementById('view');

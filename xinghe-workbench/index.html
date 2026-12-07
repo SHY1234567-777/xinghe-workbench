@@ -7,7 +7,7 @@
 <title>星禾·教师智能工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261206.2144">
+<meta name="app-build" content="20261207.1141">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -84,6 +84,10 @@
     --side-w:240px;
   }
   *{box-sizing:border-box}
+  /* hidden 属性必须说了算：.sidenav a 等规则写了 display:flex，
+   * 不带 !important 会把浏览器默认的 [hidden]{display:none} 盖掉，
+   * 结果非管理员也看得见「管理后台」入口。 */
+  [hidden]{display:none !important}
   html,body{margin:0;padding:0}
   body{
     background:var(--bg);
@@ -817,6 +821,28 @@
   .rf-ops button{font-size:14.5px;font-weight:600;padding:4px 12px;border-radius:6px}
   .rf-ops .s{background:var(--brand);color:#fff}
   .rf-ops .c{background:#fff;border:1px solid var(--line);color:var(--ink-2)}
+
+  /* 录音卡两种模式：首次建档 / 后续跟进 */
+  .rf-modes{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .rf-mode{
+    font-family:inherit;font-size:14px;color:var(--ink-2);background:#fff;
+    border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer;
+  }
+  .rf-mode:hover{border-color:var(--brand);color:var(--brand)}
+  .rf-mode.on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .rf-modes .tip{font-size:13px;color:var(--ink-3)}
+
+  /* 拖文件提示条；拖到页签上方时整条变高亮 */
+  .logdrop-tip{
+    display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;
+    color:var(--ink-3);border:1px dashed var(--line);border-radius:8px;
+    padding:7px 11px;margin-bottom:10px;
+  }
+  .logdrop-tip b{font-weight:600;color:var(--ink-2)}
+  .logpane.drop-hot .logdrop-tip{
+    border-color:var(--brand);background:var(--brand-soft);color:var(--brand);
+  }
+  .logpane.drop-hot .logdrop-tip b{color:var(--brand)}
   .addrec{
     font-size:14.5px;font-weight:600;color:var(--brand);padding:3px 9px;border-radius:6px;
     border:1px solid #FFD9C7;background:#fff;
@@ -8372,9 +8398,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return {
       hwRateMin: 60,        /* 本周作业完成率低于 60% 算欠交 */
       hwMinDays: 2,         /* 本周已录天数不足 2 天不判定（防止周一误判全员） */
-      statusStaleDays: 30,  /* 升学状态超过 30 天没变 → 停滞 */
+      statusStaleDays: 14,  /* 学生状态时间线超过 2 周没变 → 停滞（2026-12-07 老师规定） */
       profileStaleDays: 14, /* 未报名学生的信息超过 2 周没变更 → 提醒（口径见 infoChangedAt） */
-      classSoonMin: 1440    /* 距上课 24 小时内提醒（提前 1 天） */
+      classSoonMin: 1440,   /* 距上课 24 小时内提醒（提前 1 天） */
+      attendLagMin: 30,     /* 下课 30 分钟后还没记出勤 → 提醒 */
+      consultNextDays: 3    /* 上一咨完成 3 天后，下一咨还没排日期 → 提醒 */
     };
   }
 
@@ -9228,6 +9256,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     /* 学生交接：已接收的交接单 id，重复推送直接跳过 */
     if (!Array.isArray(db.appliedHandoffs)) { db.appliedHandoffs = []; save(); }
     if (!db.meta) db.meta = { lastBackupAt: null, backupCount: 0 };
+    /* 第一次见到这份数据的时间：备份提醒的基准。
+     * 没有这个字段，「从没备份过」会被判成永久需要提醒，老师每天开首页都弹同一条。 */
+    if (!db.meta.firstSeenAt) { db.meta.firstSeenAt = Date.now(); save(); }
     if (!db.weeklies) { db.weeklies = buildWeeklies(db.students, db.classes); save(); }
     if (!db.homework) { db.homework = buildHomework(db.students, db.classes); save(); }
     if (!db.hwAliases) { db.hwAliases = {}; save(); }
@@ -9408,6 +9439,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
        * （页面没有任何地方能改），见到旧值就换新值 —— 不会覆盖任何人的偏好。 */
       if (at0.classSoonMin === 30) { at0.classSoonMin = at1.classSoonMin; fixed = true; }
       if (at0.profileStaleDays === 15) { at0.profileStaleDays = at1.profileStaleDays; fixed = true; }
+      /* 2026-12-07：状态停滞从 30 天改成 2 周。同样是"页面没有入口能改"的旧默认值，
+       * 见到 30 就换新值，不会覆盖任何人的偏好。 */
+      if (at0.statusStaleDays === 30) { at0.statusStaleDays = at1.statusStaleDays; fixed = true; }
       if (fixed) touched = true;
     }
     /* 档案更新时间：老数据没有这个 map。
@@ -9679,7 +9713,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
    * 判定门槛仍是 2 个固定标签，防止聊天正文里偶然一句「学校：」被当成档案卡。 */
   function afParseCardBody(body) {
     var fields = {}, hit = 0;
-    String(body || '').split(/\r?\n/).forEach(function (ln) {
+    var src = String(body || '');
+    /* 后续跟进卡（第一行以「跟进｜」开头）不是建档卡，里面出现「学校」也只是叙述，
+     * 不能当档案字段抓走。整张跳过，返回 hit=0，调用方按「不是档案卡」处理。 */
+    if (/^\s*跟进\s*[｜|]/.test(src)) return { fields: fields, hit: 0 };
+    src.split(/\r?\n/).forEach(function (ln) {
       var line = String(ln || '').trim();
       if (!line) return;
       if (/^【[^】]{1,12}】$/.test(line)) return;   /* 分组标题 */
@@ -13833,7 +13871,32 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         });
       });
 
-      /* 3. 作业欠交：本周完成率低于阈值。
+      /* 3. 下课了还没记出勤（2026-12-07 新增）
+       *    过了下课时间 + 缓冲（默认 30 分钟）今天这节课还没录，就提醒。
+       *    只提今天的 —— 昨天漏记由「今日课程」的历史入口补，不在提醒里堆。 */
+      db.classes.forEach(function (cls) {
+        var sc = cls.schedule;
+        if (!sc || !sc.days || !sc.time) return;
+        if (sc.days.indexOf(weekday(t0) || 7) < 0) return;
+        if (cls.open_date && t0 < cls.open_date) return;
+        var hm3 = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
+        if (!hm3) return;
+        var dur3 = parseInt(sc.duration, 10) || 120;
+        var endMin = (+hm3[1]) * 60 + (+hm3[2]) + dur3;
+        if (nowMin < endMin + (th.attendLagMin || 30)) return;
+        var hasRec = (db.lessons || []).some(function (l) {
+          return l.class_id === cls.id && l.date === t0;
+        });
+        if (hasRec) return;
+        push({
+          id: 'attend:' + cls.id + ':' + t0, kind: 'attend', level: 'high',
+          title: cls.name + ' 下课了还没记出勤',
+          detail: sc.time + ' 开始 · ' + dur3 + ' 分钟，点一下补上',
+          route: '#/schedule', classId: cls.id, date: t0
+        });
+      });
+
+      /* 4. 作业欠交：本周完成率低于阈值。
        * 必须先满足「本周已录天数 >= hwMinDays」，否则周一打开会全员告警。 */
       var ws = weekStart(t0);
       var hw = hwStatsByStudent(ws, t0);
@@ -13865,35 +13928,20 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         });
       });
 
-      /* ---- 一次性取数：展示记录按学生分组 + 近 7 天作业统计 ----
-       * 放在循环外面只算一次，避免「每个学生再查一遍库」的二次方开销。 */
-      var TIER_ORDER = { A: 3, B: 2, C: 1, F: 0 };
-      var showByStu = {};
-      try {
-        var allShow = await DB.listShowRecords({});   /* 已按日期降序 */
-        allShow.forEach(function (r) {
-          (r.members || []).forEach(function (m) {
-            var mid = (m && m.id) ? m.id : m;
-            var ov = ((r.scores || {})[mid] || {}).overall || '';
-            if (!(ov in TIER_ORDER)) return;        /* 没打分 / 显示「待补」的跳过 */
-            (showByStu[mid] || (showByStu[mid] = [])).push({ date: r.date, v: TIER_ORDER[ov], tier: ov });
-          });
-        });
-      } catch (e) { showByStu = {}; }
-      var hwFrom = addDays(t0, -6);                  /* 滚动 7 天，不是自然周 */
-      var hw7 = hwStatsByStudent(hwFrom, t0);
+      /* ---- 学生维度 ----
+       * 2026-12-07 老师定规则：只留「状态两周没变」，
+       * 「作业天数偏少」「展示档位没提升」两条学生级提醒撤掉 ——
+       * 一报就是十几条，老师不会每天处理，纯噪音。 */
 
-      /* 4 / 5 / 6 / 7. 学生维度：状态停滞 + 未报名信息没变更 + 近 7 天作业偏少 + 展示档位没提升
-       * 已结课班的学生一律跳过：课都上完了，老师不用再跟进。
-       * 作业和展示这两条也算跟进噪音——结课班没有新数据可看，
-       * 硬留着只会在周报「需要跟进」名单里冒出来。 */
+      /* 4 / 5. 学生维度：状态停滞 + 未报名信息没变更
+       * 已结课班的学生一律跳过：课都上完了，老师不用再跟进。 */
       var closedSet = closedClassSet();
       db.students.forEach(function (s) {
         if (closedSet[s.class_id]) return;
         var stage = stageOf(s.current_status);
         var enrolled = !!stage.enrolled;             /* 只有「三咨·单报」和「三咨·连报」算已报名 */
 
-        /* 4. 已报名学生的升学状态停滞（>statusStaleDays 天没动）。
+        /* 4. 已报名学生的升学状态停滞（>statusStaleDays 天没动，默认 14 天）。
          *    只对已报名生效：未报名的由第 5 条按「信息没变更」管，
          *    两条都命中会变成同一个人两条提醒，纯噪音。 */
         var sd = daysBetween(s.status_updated_at, t0);
@@ -13922,41 +13970,43 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             });
           }
         }
-
-        /* 6. 近 7 天作业完成天数少于 3 天（只看已报名的在读学生） */
-        if (enrolled) {
-          var hx = hw7.byStudent[s.id];
-          if (hx && hx.expected > 0 && hx.done < 3) {
-            push({
-              id: 'hwdays:' + s.id + ':' + hwFrom, kind: 'hwdays', level: 'mid',
-              title: s.name + ' 近 7 天作业只完成 ' + hx.done + ' 天',
-              detail: '这 7 天共录了 ' + hx.expected + ' 天，缺 ' + hx.absentDays.length + ' 天',
-              route: '#/homework', studentId: s.id, classId: s.class_id, date: t0
-            });
-          }
-        }
-
-        /* 7. 课堂展示：最近 3 次考核的综合档位一次都没提升。
-         *      序列里 seq[0] 是最近一次；持平或退步都算「没提升」。 */
-        var seq = showByStu[s.id] || [];
-        if (seq.length >= 3 && seq[0].v <= seq[1].v && seq[1].v <= seq[2].v) {
-          push({
-            id: 'showprog:' + s.id + ':' + seq[0].date, kind: 'showprog', level: 'mid',
-            title: s.name + ' 展示档位连续 3 次没提升',
-            detail: seq[2].tier + ' → ' + seq[1].tier + ' → ' + seq[0].tier,
-            route: '#/show', studentId: s.id, classId: s.class_id, date: t0
-          });
-        }
       });
 
-      /* 8. 升学待办 + 班级规划（2026-11-28）
-       * 两条互不依赖的提醒，不做模糊映射：
-       *   consult  —— 规划里的咨询窗口到点了还没勾完成（这是日程问题）
-       *   todolack —— 该班升学待办有格子过了课次还没填（这是留痕问题）
-       * 之前想把「一咨窗口」和「某一步待办」硬绑在一起，判不准还不如分开提。 */
+      /* 8. 升学待办 + 班级规划 + 班级当前咨询阶段（2026-12-07 重写）
+       * 老师规定「需要处理」里要能看到：这个班现在走到哪一咨、今天有什么班级事项、
+       * 该推进的阶段有没有卡住。三条各管一件事，不做模糊映射：
+       *   consult     —— 咨询窗口到点了还没排日期（日程问题）
+       *   consultnext —— 上一咨做完了，下一咨迟迟没排（转化卡住）
+       *   classplan   —— 班级规划里今天这件事还没勾完成（当天要做的）
+       *   todolack    —— 该班升学待办有格子过了课次还没填（留痕问题） */
       (db.classes || []).forEach(function (c) {
         if (c.closed) return;
-        (c.plan || []).forEach(function (it) {
+        var plan = c.plan || [];
+
+        /* 当前咨询阶段：按 一咨 → 二咨 → 三咨 顺序，第一个没勾完成的就是现在所处的阶段。
+         * 这个值只作提醒文案的上下文（「现在停在二咨」），不单独成一条提醒 ——
+         * 班级阶段是状态，不是待办，天天报一遍没人看。
+         * 排序不能用字符串比较：「一 U+4E00 < 三 U+4E09 < 二 U+4E8C」，
+         * 中文按码位排会得到 一→三→二，一咨做完直接跳到三咨。 */
+        function consultRank(name) {
+          var s = String(name || '');
+          if (s.indexOf('一咨') >= 0) return 1;
+          if (s.indexOf('二咨') >= 0) return 2;
+          if (s.indexOf('三咨') >= 0) return 3;
+          return 9;
+        }
+        var consults = plan.filter(function (it) {
+          return it.kind === 'consult' && /[一二三]咨/.test(String(it.name || ''));
+        }).sort(function (a, b) {
+          return consultRank(a.name) - consultRank(b.name);
+        });
+        var curStage = '';
+        consults.forEach(function (it) {
+          if (!curStage && !it.done) curStage = it.name;
+        });
+
+        /* 8.1 到点还没排日期的咨询窗口 */
+        plan.forEach(function (it) {
           if (it.done || it.kind !== 'consult' || !it.start) return;
           if (String(it.start) > t0) return;
           var late = daysBetween(it.start, t0);
@@ -13968,6 +14018,44 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             route: '#/class/' + c.id, classId: c.id, date: it.start
           });
         });
+
+        /* 8.2 上一咨完成很久，下一咨还没排日期 —— 转化卡住的信号。
+         *      只在「下一咨确实还没排（start 为空）」时提，
+         *      已经排了日期的由 8.1 按到点提，不重复。 */
+        var lastDone = consults.filter(function (it) {
+          return it.done && (it.end || it.start);
+        }).sort(function (a, b) {
+          return String(b.end || b.start) < String(a.end || a.start) ? -1 : 1;
+        })[0];
+        var nextOpen = consults.filter(function (it) { return !it.done && !it.start; })[0];
+        if (lastDone && nextOpen) {
+          var gapDays = daysBetween(lastDone.end || lastDone.start, t0);
+          if (gapDays != null && gapDays >= (th.consultNextDays || 3)) {
+            push({
+              id: 'consultnext:' + c.id + ':' + nextOpen.name + ':' + (lastDone.end || lastDone.start),
+              kind: 'consultnext', level: (gapDays >= 7 ? 'high' : 'mid'),
+              title: c.name + ' · ' + nextOpen.name + ' 还没排日期',
+              detail: lastDone.name + ' 做完 ' + gapDays + ' 天了，现在停在「' + (curStage || nextOpen.name) + '」',
+              route: '#/class/' + c.id, classId: c.id, date: t0
+            });
+          }
+        }
+
+        /* 8.3 今天班级有事：规划里今天的单日事项还没勾完成。
+         *      consult 由 8.1 管，这里只取非 consult，避免同一件事报两遍。 */
+        plan.forEach(function (it) {
+          if (it.done || it.kind === 'consult') return;
+          if (it.start !== t0) return;
+          push({
+            id: 'classplan:' + c.id + ':' + (it.id || it.name) + ':' + it.start,
+            kind: 'classplan', level: 'mid',
+            title: c.name + ' 今天 · ' + it.name,
+            detail: '班级规划里今天这件事还没勾完成',
+            route: '#/class/' + c.id, classId: c.id, date: t0
+          });
+        });
+
+        /* 8.4 升学待办欠账 */
         /* 没选级别或模板还没拉下来的班不参与，避免每班都白算一遍 */
         if (!c.level) return;
         var b = null;
@@ -13983,6 +14071,25 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           route: '#/promo/todo/' + c.id, classId: c.id, date: t0
         });
       });
+
+      /* 9. 本周例行（老师自己写的周待办）：今天该做还没做的，汇总成一条。
+       *    不逐条刷屏 —— 逐条在首页左栏「今日待办」已经完整列了，
+       *    右栏只负责告诉老师「今天还有几件例行事没动」。 */
+      var routineLeft = (db.tasks || []).filter(function (t) {
+        if (t.done || t.status === 'skipped' || t.unconfirmed) return false;
+        if (t.source !== 'fixed') return false;      /* fixed = 每周/每天例行 */
+        return t.date === t0;
+      });
+      if (routineLeft.length) {
+        push({
+          id: 'routine:' + t0, kind: 'routine',
+          level: routineLeft.some(function (t) { return t.time; }) ? 'mid' : 'low',
+          title: '今天还有 ' + routineLeft.length + ' 项例行没做',
+          detail: routineLeft.slice(0, 3).map(function (t) { return t.text; }).join(' · ') +
+                  (routineLeft.length > 3 ? ' 等' : ''),
+          route: '#/todo', date: t0
+        });
+      }
 
       var rank = { high: 0, mid: 1, low: 2 };
       items.sort(function (a, b) {
@@ -15600,15 +15707,22 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     async backupStatus() {
       ensure();
       var hasData = (db.classes && db.classes.length) || (db.students && db.students.length);
-      var remindDays = (db.meta && db.meta.remindDays) || 7;
+      /* 2026-12-07：从 7 天改成 30 天。数据主存在云端，导出只是异地副本，
+       * 每天催老师点一次备份没有意义 —— 那是服务器的活，不是老师的活。 */
+      var remindDays = (db.meta && db.meta.remindDays) || 30;
       var lastAt = db.meta ? (db.meta.lastBackupAt || null) : null;
       var days = null;
       if (lastAt) days = Math.floor((Date.now() - lastAt) / 86400000);
-      /* 从没备份过：等有数据满 3 天再催，别第一天就弹 */
+      /* 从没备份过：用「第一次见到这份数据」的时间当基准，
+       * 而不是一上来就 need=true —— 否则老师每天开首页都会看到同一条提醒。 */
       var need = false;
       if (hasData) {
-        if (!lastAt) need = true;
-        else need = days >= remindDays;
+        if (!lastAt) {
+          var firstSeen = (db.meta && db.meta.firstSeenAt) || null;
+          if (firstSeen) need = Math.floor((Date.now() - firstSeen) / 86400000) >= remindDays;
+        } else {
+          need = days >= remindDays;
+        }
       }
       return {
         hasData: !!hasData,
@@ -17479,6 +17593,90 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     '只输出 JSON 本体，第一个字符是 {，最后一个字符是 }。'
   ].join('\n');
 
+  /* ================= 后续跟进卡（第 2 次及以后的录音） =================
+   * 第一次录音是「建档」：字段固定，目的是把学生信息表填起来。
+   * 后面每次录音的重点不是重复那 21 项，而是：这次聊了什么、画像怎么变、下次盯什么。
+   * 所以不再套 28 行定长模板，只约束骨架，内容由模型按这次录音自己组织。
+   *
+   * 第一行固定以「跟进｜」开头，有两个用处：
+   *   1. 列表里一眼能和老档案卡分开；
+   *   2. 11b-autofill 靠这个前缀整张跳过 —— 否则跟进卡里出现「学校」两个字
+   *      就会被当成档案字段抓去补信息表。
+   * ================================================================ */
+
+  var LOGREC_FOLLOW_HEAD = '跟进｜';
+
+  /* 把模型给的数组洗干净：去掉行首的 · / - / 1. 这类记号，空行丢掉 */
+  function logrecList(v) {
+    if (typeof v === 'string') v = v.split(/\n+/);
+    if (!Array.isArray(v)) return [];
+    return v.map(function (x) {
+      return String(x == null ? '' : x)
+        .replace(/^\s*(?:[·•\-*]|\d+[.、)])\s*/, '')
+        .trim();
+    }).filter(function (x) { return x; });
+  }
+
+  /* 渲染跟进卡纯文本。meta = { round, date } */
+  function logrecRenderFollow(f, meta) {
+    f = f || {}; meta = meta || {};
+    var round = parseInt(meta.round, 10) || 2;
+    var date = String(meta.date || '').replace(/-/g, '/');
+    var head = LOGREC_FOLLOW_HEAD + '第 ' + round + ' 次';
+    if (date) head += ' · ' + date;
+    var topic = String(f.title || '').trim();
+    if (topic) head += ' · ' + topic;
+
+    var lines = [head, '', '【这次的状态】', logrecVal(f.snapshot), ''];
+
+    function block(title, arr, empty) {
+      lines.push(title);
+      var list = logrecList(arr);
+      if (!list.length) lines.push('· ' + empty);
+      else list.forEach(function (x) { lines.push('· ' + x); });
+      lines.push('');
+    }
+    block('【谈到的事】', f.facts, '这次没有谈到新的客观信息');
+    block('【画像变化】', f.changes, '这次没有新的变化');
+    block('【需要留意】', f.needs, '暂时没有');
+
+    lines.push('【下次课盯】');
+    var acts = logrecList(f.actions);
+    for (var i = 0; i < 3; i++) lines.push((i + 1) + '. ' + (acts[i] || '未提及'));
+    return lines.join('\n');
+  }
+
+  /* 后续录音的提示词：不填表，只做「这次发生了什么 + 画像怎么变」 */
+  var LOGREC_FOLLOW_PROMPT = [
+    '你是「学生录音跟进卡」的整理器。这是同一个学生的第 N 次录音，不是第一次建档。',
+    '第一次录音已经把学校、专业、家庭这些客观信息记下来了，这次不要重复抄一遍。',
+    '这次的重点是：这次录到的情况、学生的画像有什么变化、下次课要盯什么。',
+    '',
+    '输出格式（严格遵守，只输出 JSON，不要 Markdown，不要代码块）：',
+    '{"title":"","snapshot":"","facts":["",""],"changes":["",""],"needs":["",""],"actions":["","",""]}',
+    '',
+    '各字段含义：',
+    'title——一句话主题，概括这次录音最关键的一点，不超过 20 字；不要写成「XX 录音」这种废标题',
+    'snapshot——这次录音看下来学生当前的状态，2 到 3 句，要具体，不要「状态良好」这种空话',
+    'facts——这次谈到的客观事实（分数、遍数、时长、金额、考试、计划、家里情况），一条一件事',
+    'changes——画像的变化，每条写成「意愿 中 → 强（理由）」「新增 每天投入 40 分钟」「执行 到位 → 部分到位（没做对比核对）」',
+    'needs——老师要留意的事：风险、异常、需要跟家长沟通的点；没有就给空数组',
+    'actions——下次课盯 3 件，动词开头，每条不超过 40 字，三条之间不重复',
+    '',
+    '规则：',
+    '1 只写这次录音里真实出现的内容，不推断、不脑补。没有的给空数组，不要编。',
+    '2 保留所有数字：分数、遍数、段数、金额、时长、排名、年级。',
+    '3 一条一件事，每条不超过 50 字，不要分行写成长段。',
+    '4 不写老师视角的套话（建议加强 / 该生 / 表现良好），学生原话可以加引号。',
+    '5 隐私只写事实，不加评判、不加同情。',
+    '6 丢掉口语噪声（嗯、那个）、说话人标注、重复卡顿。',
+    '',
+    '如果下面给了「上一次的卡」，changes 必须对照它来写：只写这次和上次不一样的地方；',
+    '和上次一样的别塞进 changes，写进 snapshot 或 facts。没有给上一次的卡，changes 就只写这次新出现的情况。',
+    '',
+    '只输出 JSON 本体，第一个字符是 {，最后一个字符是 }。'
+  ].join('\n');
+
 </script>
 <script>
 (function () {
@@ -18232,13 +18430,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     /* 同类合并：一个班五个人都卡在同一个环节，列五条会把真正不同的事挤没。
      * 待办和上课不合并（每条都是具体的一件事 / 一节课）。 */
     var KIND_SUM = {
-      status: '人升学状态停滞',
+      status: '人升学状态 2 周没变',
       hw: '人作业欠交',
-      hwdays: '人作业天数偏少',
       profile: '人信息 2 周没变更',
-      showprog: '人展示档位没提升',
-      /* 2026-11-28：规划到点 / 待办欠账，两个班以上就合并成一条 */
+      /* 2026-12-07 老师定规则：班级维度，两个班以上就合并成一条 */
       consult: '个咨询窗口到点没安排',
+      consultnext: '个班下一咨没排日期',
+      classplan: '个班今天有事项',
       todolack: '个班升学待办欠着'
     };
     var byKind = {};
@@ -18267,10 +18465,12 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       }
     });
 
-    /* 排序：逾期/高优先在前，上课排最后 —— 它不是「要去处理的事」，
-     * 而是「待会儿要做的事」。但它仍留在列表里，14:30 提醒 16:00 有课不能省。 */
+    /* 排序：老师自己写的周待办排最前，逾期/高优先其次，上课排最后 ——
+     * 上课不是「要去处理的事」，而是「待会儿要做的事」。
+     * 但它仍留在列表里，14:30 提醒 16:00 有课不能省。 */
     merged.sort(function (a, b) {
       var w = function (x) {
+        if (x.kind === 'routine') return -1;
         if (x.kind === 'class') return 3;
         return x.hot ? 0 : 1;
       };
@@ -22479,34 +22679,59 @@ async function tdNavWeek(delta) {
 
   function renderLogPane(recs, type) {
     var label = type === 'voice' ? '录音' : '聊天';
-    var h = '';
+    var h = '<div class="logpane" data-droptab="' + type + '">';
     h += '<div class="addbar">';
     h += '<button class="btn-ghost" data-addlog="' + type + '">+ 新增一条' + label + '</button>';
-    if (type === 'voice') h += '<button class="btn-ghost" data-recai="1">粘贴转写 · 自动生成档案卡</button>';
-    h += '<span class="sp"></span><span class="tip">共 ' + recs.length + ' 条 · 累积不覆盖</span>';
+    if (type === 'voice') h += '<button class="btn-ghost" data-recai="1">粘贴转写 / 拖文件 · 生成卡</button>';
+    h += '<span class="sp"></span>';
+    h += '<span class="tip" id="logMsg">' + esc(S.logMsg || '') + '</span>';
+    h += '<span class="tip">共 ' + recs.length + ' 条 · 累积不覆盖</span>';
     h += '</div>';
+    /* 拖拽提示常驻一条细线：这个能力不写出来没人会试。
+     * 真正的接收区域是整个 .logpane，不只是这条提示。 */
+    h += '<div class="logdrop-tip">' +
+         '<b>把文件拖到这一页的任何位置</b>' +
+         '<span>' + (type === 'voice'
+           ? '音频自动转写并生成卡片，.txt / .md 转写稿直接读文字'
+           : '音频自动转写成一条聊天记录，.txt / .md 直接读文字') +
+         ' · mp3 / m4a / wav / aac，单次 40 分钟内</span></div>';
 
     if (S.recForm && S.recFormType === type) {
       var ed = S.editLogId ? recs.filter(function (x) { return x.id === S.editLogId; })[0] : null;
+      /* 拖文件进来时正文已经读好了，放 S.logDraft 里带给新表单，
+       * 否则重绘会把刚读到的文字冲掉（新建记录没有 ed 可读）。 */
+      var draft = (!ed && S.logDraft) ? S.logDraft : null;
       h += '<div class="recform">' +
            '<div class="rf-row">' +
-           '<input type="date" id="logDate" value="' + (ed ? ed.date : DB.today()) + '">' +
-           '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + (ed ? esc(ed.title) : '') + '">' +
+           '<input type="date" id="logDate" value="' + (ed ? ed.date : (draft && draft.date ? draft.date : DB.today())) + '">' +
+           '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + esc(ed ? ed.title : (draft ? draft.title : '')) + '">' +
            '</div>' +
-           '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + (ed ? esc(ed.body) : '') + '</textarea>' +
+           '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + esc(ed ? ed.body : (draft ? draft.body : '')) + '</textarea>' +
            '<div class="rf-ops"><button class="c" data-cancellog="1">取消</button>' +
            '<button class="s" data-savelog="' + type + '">保存</button></div></div>';
     }
 
-    /* 录音转写 → 档案卡：贴一段转写，按《录音信息表_识别与生成规则》抽字段并排版。
+    /* 录音 → 卡片。两种模式：
+     *   首次建档：按《录音信息表_识别与生成规则》抽 21 个固定字段，排成 28 行；
+     *   后续跟进：第 2 次起不再重复填表，AI 自己判断这次该写什么，并和上一次的卡对比。
      * 生成结果落在可编辑文本框里，老师确认/改完再保存，AI 不直接写库。 */
     if (type === 'voice' && S.recAi) {
+      var mode = S.recAiMode === 'follow' ? 'follow' : 'first';
+      var round = 1;
+      recs.forEach(function (r) { if (r.type === 'voice') round += 1; });
       h += '<div class="recform">' +
+           '<div class="rf-modes">' +
+           '<button type="button" class="rf-mode' + (mode === 'first' ? ' on' : '') + '" data-recaimode="first">首次建档</button>' +
+           '<button type="button" class="rf-mode' + (mode === 'follow' ? ' on' : '') + '" data-recaimode="follow">后续跟进</button>' +
+           '<span class="tip">' + (mode === 'follow'
+             ? '第 ' + round + ' 次 · AI 自己决定这次写什么，并和上一次的卡对比'
+             : '按 21 个固定字段抽，第一次录音用这个') + '</span>' +
+           '</div>' +
            '<div class="rf-row">' +
            '<input type="date" id="recAiDate" value="' + esc(S.recAiDate || DB.today()) + '">' +
-           '<input class="title" id="recAiTitle" placeholder="标题" value="' + esc(S.recAiTitle || '星一方法测试录音信息归纳') + '">' +
+           '<input class="title" id="recAiTitle" placeholder="标题" value="' + esc(S.recAiTitle || '') + '">' +
            '</div>' +
-           '<textarea class="rf-body" id="recAiRaw" placeholder="把这段录音的转写整段粘进来（师生问答、学生自述都行），点下面「识别并生成」" style="min-height:120px">' + esc(S.recAiRaw || '') + '</textarea>' +
+           '<textarea class="rf-body" id="recAiRaw" placeholder="把这段录音的转写整段粘进来（师生问答、学生自述都行），也可以直接把音频文件拖到这个页签" style="min-height:120px">' + esc(S.recAiRaw || '') + '</textarea>' +
            '<div class="rf-row" style="gap:10px;align-items:center;flex-wrap:wrap">' +
            '<label class="btn-ghost" style="cursor:pointer;margin:0" title="手机录的、腾讯会议录的都能传：mp3 / m4a / wav / aac（40 分钟内）">' +
            (S.recAiBusy ? '处理中…' : '上传录音') +
@@ -22516,7 +22741,7 @@ async function tdNavWeek(delta) {
            '</div>' +
            '<div class="rf-ops"><button class="c" data-recaicancel="1">取消</button>' +
            '<button class="s" data-recaigen="1"' + (S.recAiBusy ? ' disabled style="opacity:.6"' : '') + '>' +
-           (S.recAiBusy ? '识别中…' : '识别并生成') + '</button></div>' +
+           (S.recAiBusy ? '识别中…' : (mode === 'follow' ? '分析并生成' : '识别并生成')) + '</button></div>' +
            (S.recAiError ? '<div class="tip" style="color:#c0392b;padding:6px 2px">' + esc(S.recAiError) + '</div>' : '') +
            (S.recAiBody
              ? '<div class="rf-row" style="margin-top:6px"><span class="tip">生成结果可直接修改，保存的就是下面这段</span></div>' +
@@ -22539,17 +22764,40 @@ async function tdNavWeek(delta) {
            (r.body ? '<div class="log-body">' + esc(r.body) + '</div>' : '') +
            '</div>';
     });
+    h += '</div>';
     return h;
   }
 
   /* 上传录音 → 转写 → 直接生成档案卡。
    * 转写复用课堂展示那套（decodeToPcm + transcribePcm），不动展示页状态；
    * 转写完自动接着识别，老师不用再点一次按钮。失败就停在原地面板里给提示。 */
+  /* 这个学生现在算第几次录音 = 已有 voice 卡数 + 1。
+   * prev 是最近一条录音/咨询卡，用来让 AI 写出「从什么变成什么」；
+   * 没有它就只是重新描述一遍现状，不算跟进。 */
+  async function logRoundInfo(sid) {
+    var recs = await DB.listRecords(sid);
+    var vn = 0;
+    recs.forEach(function (r) { if (r.type === 'voice') vn += 1; });
+    var latest = recs.filter(function (r) { return r.type === 'voice' || r.type === 'consult'; })[0];
+    return { round: vn + 1, prev: latest ? String(latest.body || '') : '' };
+  }
+
+  function recAiTitleFor(mode, round) {
+    return mode === 'follow' ? ('第 ' + round + ' 次录音跟进') : '星一方法测试录音信息归纳';
+  }
+
+  /* 上传/拖入录音 → 转写 → 按当前模式生成。
+   * 转写复用课堂展示那套（decodeToPcm + transcribePcm），不动展示页状态；
+   * 转写完自动接着识别，老师不用再点一次按钮。失败就停在原地面板里给提示。 */
   async function recAiFromAudio(file, sid) {
     if (!sid) { toast('没认出是哪位学生，刷新页面再试'); return; }
+    var info = await logRoundInfo(sid);
     S.recAi = true; S.recAiBusy = true; S.recAiError = ''; S.recAiBody = '';
     S.recAiDate = S.recAiDate || DB.today();
-    S.recAiTitle = S.recAiTitle || '星一方法测试录音信息归纳';
+    S.recAiRound = info.round;
+    /* 第一次录音默认建档，第 2 次起默认跟进。老师点过模式就以老师选的为准。 */
+    if (!S.recAiMode) S.recAiMode = info.round > 1 ? 'follow' : 'first';
+    if (!S.recAiTitle) S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
     S.recAiMsg = '正在读音频…';
     await renderStudent(sid);
 
@@ -22567,10 +22815,15 @@ async function tdNavWeek(delta) {
     }
 
     S.recAiRaw = tr.text;
-    S.recAiMsg = tr.msg + '，正在生成档案卡…';
+    S.recAiMsg = tr.msg + '，正在' + (S.recAiMode === 'follow' ? '分析这次录音' : '生成卡片') + '…';
     await renderStudent(sid);
 
-    var gen = await aiGenLogCard(tr.text);
+    var gen = await aiGenLogCard(tr.text, {
+      mode: S.recAiMode,
+      round: S.recAiMode === 'follow' ? Math.max(2, info.round) : 1,
+      prev: info.prev,
+      date: S.recAiDate
+    });
     S.recAiBusy = false;
     if (!gen.ok) {
       S.recAiError = gen.message || '识别失败';
@@ -22580,7 +22833,167 @@ async function tdNavWeek(delta) {
     S.recAiBody = gen.body;
     S.recAiMsg = '';
     await renderStudent(sid);
-    toast('转写完成，档案卡已生成，检查一遍再保存');
+    toast('转写完成，卡片已生成，检查一遍再保存');
+  }
+
+  /* ================= 拖文件进来 =================
+   * 录音信息表和聊天记录两个页签都接，行为按页签分：
+   *   录音页签：音频 → 转写 → 按当前模式生成卡；.txt/.md → 直接填进转写框
+   *   聊天页签：音频 → 只转写，开一条聊天记录；.txt/.md → 直接开一条聊天记录
+   * 用 document 委托，页面重绘不用重新绑定；只接管 .logpane 内的拖拽，
+   * 其它区域（比如右侧 AI 侧栏）保持原样。 */
+  var LOG_AUDIO_RE = /\.(mp3|m4a|wav|aac|ogg|amr|flac|webm|mp4|m4r|3gp)$/i;
+
+  function logFileIsAudio(f) {
+    var n = String((f && f.name) || '');
+    if (/^audio\//.test(String((f && f.type) || ''))) return true;
+    return LOG_AUDIO_RE.test(n);
+  }
+
+  /* 记事本存的文件常是 GBK，按 UTF-8 严格解会抛错，正好用来判断 */
+  async function logReadTextFile(f) {
+    var ab = await f.arrayBuffer();
+    var txt = '';
+    try { txt = new TextDecoder('utf-8', { fatal: true }).decode(ab); }
+    catch (e1) {
+      try { txt = new TextDecoder('gbk').decode(ab); }
+      catch (e2) { txt = new TextDecoder('utf-8').decode(ab); }
+    }
+    return String(txt || '').replace(/\r/g, '').trim();
+  }
+
+  /* 聊天页签拖音频：只转写，不抽字段，转完开一条聊天记录让老师确认 */
+  async function chatFromAudio(file, sid) {
+    S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+    S.logMsg = '正在读音频…';
+    S.logDraft = { date: DB.today(), title: '聊天录音转写', body: '' };
+    await renderStudent(sid);
+
+    var tr = await transcribeFileToText(file, function (d, n) {
+      S.logMsg = '转写中 ' + d + '/' + n + ' 段…';
+      var el = document.getElementById('logMsg');
+      if (el) el.textContent = S.logMsg;
+    });
+    if (!tr.ok) {
+      S.logMsg = '';
+      S.logDraft = null; S.recForm = false;
+      await renderStudent(sid);
+      toast(tr.msg || '转写失败');
+      return;
+    }
+    S.logDraft = { date: DB.today(), title: '聊天录音转写', body: tr.text };
+    S.logMsg = tr.msg + '，检查一下再保存';
+    await renderStudent(sid);
+    toast('转写完成，检查一遍再保存');
+  }
+
+  async function logDropFiles(files, tab, sid) {
+    var audio = [], texts = [];
+    Array.prototype.forEach.call(files, function (f) {
+      if (logFileIsAudio(f)) audio.push(f);
+      else texts.push(f);
+    });
+
+    /* 面板里已经有老师写了一半的东西，拖进来的会冲掉，先问一句 */
+    var hasDraft = false;
+    if (tab === 'voice') {
+      var raEl = document.getElementById('recAiRaw');
+      var rawNow = raEl ? String(raEl.value || '').trim() : String(S.recAiRaw || '').trim();
+      hasDraft = !!(rawNow || String(S.recAiBody || '').trim());
+    } else {
+      var lbEl = document.getElementById('logBody');
+      hasDraft = !!((lbEl && S.recForm && S.recFormType === 'chat' && String(lbEl.value || '').trim()) ||
+                    (S.logDraft && String(S.logDraft.body || '').trim()));
+    }
+    if (hasDraft && !confirm('面板里已经有内容，用拖进来的文件替换掉？')) return;
+
+    if (audio.length) {
+      if (tab === 'voice') {
+        if (audio.length > 1) toast('一次处理一段录音，先转第一段，剩下的转完再拖');
+        await recAiFromAudio(audio[0], sid);
+      } else {
+        await chatFromAudio(audio[0], sid);
+      }
+      return;
+    }
+
+    if (!texts.length) { toast('只认音频和 .txt / .md 文本，其它格式先转一下'); return; }
+
+    var txt = '';
+    for (var i = 0; i < texts.length; i++) {
+      var t = await logReadTextFile(texts[i]);
+      if (t) txt += (txt ? '\n\n' : '') + t;
+    }
+    if (!txt) { toast('这个文件里没有文字'); return; }
+    if (txt.length > 20000) txt = txt.slice(0, 20000);
+
+    if (tab === 'voice') {
+      var info = await logRoundInfo(sid);
+      S.recAi = true;
+      S.recAiMode = S.recAiMode || (info.round > 1 ? 'follow' : 'first');
+      S.recAiRound = info.round;
+      S.recAiDate = S.recAiDate || DB.today();
+      S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
+      S.recAiRaw = txt;
+      S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = '已读入 ' + txt.length + ' 字，点「' + (S.recAiMode === 'follow' ? '分析并生成' : '识别并生成') + '」';
+      await renderStudent(sid);
+      toast('转写稿已读进来');
+      return;
+    }
+
+    S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+    S.logDraft = {
+      date: DB.today(),
+      title: String(texts[0].name || '').replace(/\.[^.]+$/, ''),
+      body: txt
+    };
+    S.logMsg = '已读入 ' + txt.length + ' 字，检查一下再保存';
+    await renderStudent(sid);
+    toast('已读入 ' + txt.length + ' 字');
+  }
+
+  function bindLogDrop() {
+    if (window.__logDropBound) return;
+    window.__logDropBound = 1;
+
+    function paneOf(ev) {
+      var t = ev.target;
+      return (t && t.closest) ? t.closest('.logpane') : null;
+    }
+
+    document.addEventListener('dragover', function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      var types = (e.dataTransfer && e.dataTransfer.types) || [];
+      if (Array.prototype.indexOf.call(types, 'Files') < 0) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+      pane.classList.add('drop-hot');
+    });
+
+    document.addEventListener('dragleave', function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      if (!pane.contains(e.relatedTarget)) pane.classList.remove('drop-hot');
+    });
+
+    document.addEventListener('drop', async function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      e.preventDefault();
+      pane.classList.remove('drop-hot');
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) {
+        /* 微信里直接拖消息气泡拿不到文件，只能拖「文件」图标或文件传输助手里的文件 */
+        toast('没拿到文件。微信里请从聊天窗口的「文件」图标或「文件传输助手」拖，别拖消息气泡本身。');
+        return;
+      }
+      var mh = /^#\/student\/([^\/?]+)/.exec(location.hash || '');
+      var sid = mh ? decodeURIComponent(mh[1]) : '';
+      if (!sid) { toast('没认出是哪位学生，刷新页面再试'); return; }
+      await logDropFiles(files, pane.getAttribute('data-droptab') || 'voice', sid);
+    });
   }
 
   function renderTimelinePane(logs) {
@@ -22791,6 +23204,8 @@ async function tdNavWeek(delta) {
 
     document.getElementById('view').innerHTML = h;
 
+    /* 拖拽是 document 级委托，只需绑一次；重绘不影响 */
+    bindLogDrop();
     renderPasteModal(d);
     var pi = document.getElementById('pasteInput');
     if (pi) {
@@ -22805,10 +23220,20 @@ async function tdNavWeek(delta) {
   }
 
 
+  /* 弹层容器 modalRoot 是 15 个弹层共用的。以前这里写的是无条件
+   * root.innerHTML = ''，只要「粘贴识别 / 晨讲表」没开着，就会把同一帧里
+   * 其它弹层刚画进去的内容全抹掉 —— 表现就是老师点「设置与数据」「交接学生」
+   * 「新建班级」这类按钮，弹层一闪都没有，控制台还没报错（2026-12-07 事故）。
+   * 统一改成：只有在所有弹层都关着的时候才清空。 */
+  function clearModalIfAllClosed() {
+    var root = document.getElementById('modalRoot');
+    if (root && typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
+  }
+
   /* ==================== 粘贴识别弹层 ==================== */
   function renderPasteModal(d) {
     var root = document.getElementById('modalRoot');
-    if (!S.pasteOpen) { root.innerHTML = ''; return; }
+    if (!S.pasteOpen) { clearModalIfAllClosed(); return; }
     var r = S.pasteResult;
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="pmodal">';
@@ -22877,7 +23302,7 @@ async function tdNavWeek(delta) {
    * 预览里绿色=匹配、黄色=仅姓名对、灰色=对不上，确认后批量写「晨讲」字段。 */
   function renderChengjiangModal() {
     var root = document.getElementById('modalRoot');
-    if (!S.cjOpen) { root.innerHTML = ''; return; }
+    if (!S.cjOpen) { clearModalIfAllClosed(); return; }
     var r = S.cjResult;
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="pmodal">';
@@ -24300,17 +24725,20 @@ async function tdNavWeek(delta) {
     var res = await DB.attention();
     S.remindData = res;
 
+    /* 2026-12-07 按老师规定重排：周待办 → 上课 → 出勤 → 班级今天的事 →
+     * 咨询阶段 → 学生状态。顺序就是老师一天里的思考顺序。 */
     var groups = [
+      { key: 'routine', name: '今天的例行' },
       { key: 'todo', name: '待办到期' },
       { key: 'class', name: '上课提醒' },
-      { key: 'hw', name: '作业欠交' },
-      { key: 'hwdays', name: '作业天数偏少' },
-      { key: 'showprog', name: '展示档位没提升' },
-      { key: 'status', name: '升学状态停着' },
-      { key: 'profile', name: '信息待更新' },
-      /* 2026-11-28 新增：规划日历 + 升学待办欠账 */
+      { key: 'attend', name: '出勤没记' },
+      { key: 'classplan', name: '班级今天有事' },
       { key: 'consult', name: '咨询窗口到点' },
-      { key: 'todolack', name: '升学待办欠着' }
+      { key: 'consultnext', name: '下一咨没排期' },
+      { key: 'todolack', name: '升学待办欠着' },
+      { key: 'status', name: '状态 2 周没变' },
+      { key: 'profile', name: '信息待更新' },
+      { key: 'hw', name: '作业欠交' }
     ];
 
     var h = '';
@@ -25546,10 +25974,25 @@ async function tdNavWeek(delta) {
     renderAi();
   }
 
-  /* 录音转写 → 档案卡：走同一条 /ai 通道，但不带工具，只要一段 JSON。
+  /* 录音转写 → 卡片：走同一条 /ai 通道，但不带工具，只要一段 JSON。
+   * 两种模式共用这条通道，只是提示词和渲染不同：
+   *   mode='first'（默认）第一次建档，21 个固定字段 → 28 行定长模板；
+   *   mode='follow'        第 2 次起，AI 自由分析 → 跟进卡骨架。
    * 规则与模板全部在 src/data/13-logrec.js，这里只负责网络和解析。
    * 解析失败绝不写库，交回界面让老师重试。 */
-  async function aiGenLogCard(rawText) {
+  async function aiGenLogCard(rawText, opts) {
+    opts = opts || {};
+    var follow = opts.mode === 'follow';
+    var round = parseInt(opts.round, 10) || 2;
+    var parts = [follow ? LOGREC_FOLLOW_PROMPT : LOGREC_PROMPT];
+    if (follow) {
+      parts.push('', '这是这个学生的第 ' + round + ' 次录音。');
+      /* 上一次的卡是「画像变化」唯一的对照物。没有它，AI 只能写这次看到什么，
+       * 写不出「从什么变成什么」。截断到 3000 字，一张卡正常 600-900 字。 */
+      if (opts.prev) parts.push('', '【上一次的卡】', String(opts.prev).slice(0, 3000));
+    }
+    parts.push('', '【录音转写原文】', String(rawText || '').slice(0, 12000));
+
     var base = AI_CHAT_ENDPOINT;
     var url = base + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
     var res = null, txt = '';
@@ -25558,10 +26001,7 @@ async function tdNavWeek(delta) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
         body: JSON.stringify({
-          messages: [{
-            role: 'user',
-            content: LOGREC_PROMPT + '\n\n【录音转写原文】\n' + String(rawText || '').slice(0, 12000)
-          }],
+          messages: [{ role: 'user', content: parts.join('\n') }],
           tools: []
         })
       });
@@ -25576,6 +26016,7 @@ async function tdNavWeek(delta) {
     var content = String((j.message && j.message.content) || '');
     var data = logrecParseJSON(content);
     if (!data) return { ok: false, message: 'AI 没按格式返回，再点一次「识别并生成」' };
+    if (follow) return { ok: true, fields: data, body: logrecRenderFollow(data, { round: round, date: opts.date }) };
     return { ok: true, fields: data, body: logrecRender(data) };
   }
 
@@ -26078,6 +26519,15 @@ async function tdNavWeek(delta) {
      * 不加这道判断的话，从侧栏点「学生信息 / 作业」就绕过去了，
      * 老师会以为进去了、然后开始建班，其实一条都存不上（写入会被云端拒绝）。 */
     if (!S.cloudSignedIn) { renderSubnav(''); renderLogin(); return; }
+    /* 管理后台只给管理员。非管理员不该看到那个「只有管理员能看」的占位页，
+     * 连地址栏里的 #/admin 也一并抹掉，直接回今天。
+     * 用 replaceState 而不是 location.hash=：不触发第二次路由，避免渲染两遍。 */
+    if (hash.indexOf('#/admin') === 0 && !S.isAdmin) {
+      try {
+        history.replaceState(null, '', location.pathname + location.search + '#/');
+      } catch (e3) { /* file:// 下可能不让改，忽略 */ }
+      raw = '#/'; hash = '#/'; S.currentHash = '#/';
+    }
     /* 登录成功后把整幅登录版式摘掉，侧栏和内容区回到正常布局 */
     document.body.classList.remove('login-mode');
     var view = document.getElementById('view');
@@ -28400,18 +28850,42 @@ async function tdNavWeek(delta) {
     }
 
     /* ---- 录音 / 聊天 ---- */
-    /* ---- 录音转写 → 档案卡（识别规则见 src/data/13-logrec.js） ---- */
+    /* ---- 录音 → 卡片（规则见 src/data/13-logrec.js） ---- */
     if (t.closest('[data-recai]')) {
-      S.recAi = true; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
-      S.recAiDate = DB.today(); S.recAiTitle = '星一方法测试录音信息归纳';
+      /* 有没有卡决定默认走哪条路：没卡=第一次建档，有卡=后续跟进 */
+      var rn0 = await DB.listRecords(sid);
+      var vn0 = rn0.filter(function (x) { return x.type === 'voice'; }).length;
+      S.recAi = true; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false; S.recAiMsg = '';
+      S.recAiMode = vn0 ? 'follow' : 'first';
+      S.recAiRound = vn0 + 1;
+      S.recAiDate = DB.today();
+      S.recAiTitle = recAiTitleFor(S.recAiMode, vn0 + 1);
       S.recForm = false; S.editLogId = null;
       await renderStudent(sid);
       var ra0 = document.getElementById('recAiRaw');
       if (ra0) ra0.focus();
       return;
     }
+    if (t.closest('[data-recaimode]')) {
+      var m0 = t.closest('[data-recaimode]').getAttribute('data-recaimode') === 'follow' ? 'follow' : 'first';
+      if (m0 === S.recAiMode) return;
+      if (S.recAiBody && !confirm('切换模式会清掉已经生成的内容，继续吗？')) return;
+      /* 重绘会从 state 取值，先把老师在框里改过的字收回 state */
+      var raN = document.getElementById('recAiRaw');
+      var tiN = document.getElementById('recAiTitle');
+      var daN = document.getElementById('recAiDate');
+      if (raN) S.recAiRaw = raN.value;
+      if (daN) S.recAiDate = daN.value;
+      S.recAiMode = m0;
+      /* 标题跟着模式换：两种卡的标题含义完全不同，留着旧的更误导 */
+      S.recAiTitle = recAiTitleFor(m0, S.recAiRound || 1);
+      S.recAiBody = ''; S.recAiError = ''; S.recAiMsg = '';
+      await renderStudent(sid);
+      return;
+    }
     if (t.closest('[data-recaicancel]')) {
-      S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false; S.recAiMsg = '';
+      S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
       await renderStudent(sid);
       return;
     }
@@ -28424,10 +28898,19 @@ async function tdNavWeek(delta) {
       var titleEl = document.getElementById('recAiTitle');
       S.recAiRaw = rawTxt;
       S.recAiDate = (dateEl && dateEl.value) || DB.today();
-      S.recAiTitle = (titleEl && titleEl.value) || '星一方法测试录音信息归纳';
+      S.recAiTitle = (titleEl && titleEl.value) || recAiTitleFor(S.recAiMode, S.recAiRound || 1);
       S.recAiBusy = true; S.recAiError = '';
       await renderStudent(sid);
-      var gen = await aiGenLogCard(rawTxt);
+
+      /* 跟进模式要拿上一次的卡做对比，建档模式不需要 */
+      var info1 = S.recAiMode === 'follow' ? await logRoundInfo(sid) : { round: 1, prev: '' };
+      S.recAiRound = info1.round;
+      var gen = await aiGenLogCard(rawTxt, {
+        mode: S.recAiMode,
+        round: S.recAiMode === 'follow' ? Math.max(2, info1.round) : 1,
+        prev: info1.prev,
+        date: S.recAiDate
+      });
       S.recAiBusy = false;
       if (!gen.ok) {
         S.recAiError = gen.message || '识别失败';
@@ -28436,7 +28919,7 @@ async function tdNavWeek(delta) {
       }
       S.recAiBody = gen.body;
       await renderStudent(sid);
-      toast('已生成，检查一遍再保存');
+      toast(S.recAiMode === 'follow' ? '已分析完，检查一遍再保存' : '已生成，检查一遍再保存');
       return;
     }
     if (t.closest('[data-recaisave]')) {
@@ -28446,11 +28929,12 @@ async function tdNavWeek(delta) {
       var aiSave = await DB.addRecord(sid, {
         type: 'voice',
         date: S.recAiDate || DB.today(),
-        title: S.recAiTitle || '星一方法测试录音信息归纳',
+        title: S.recAiTitle || recAiTitleFor(S.recAiMode, S.recAiRound || 1),
         body: bodyTxt
       });
       if (!aiSave.ok) { toast(aiSave.error || '保存失败'); return; }
       S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
       await renderStudent(sid);
       toast('已存进录音信息表');
       return;
@@ -28459,13 +28943,14 @@ async function tdNavWeek(delta) {
     var addLog = t.closest('[data-addlog]');
     if (addLog) {
       S.recForm = true; S.recFormType = addLog.getAttribute('data-addlog'); S.editLogId = null;
+      S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       var lt = document.getElementById('logBody');
       if (lt) lt.focus();
       return;
     }
     if (t.closest('[data-cancellog]')) {
-      S.recForm = false; S.editLogId = null;
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       return;
     }
@@ -28482,7 +28967,7 @@ async function tdNavWeek(delta) {
         ? await DB.updateRecord(S.editLogId, logData)
         : await DB.addRecord(sid, logData);
       if (!lr.ok) { toast(lr.error || '保存失败'); return; }
-      S.recForm = false; S.editLogId = null;
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
       await renderStudent(sid);
       toast(wasEd ? '已修改' : '已保存');
       return;
@@ -34526,15 +35011,19 @@ var qrcode = function() {
 
   function closeTodoCell() {
     S.todoCell = null;
+    /* 同样只在「所有弹层都关了」时才清空，避免把同帧其它弹层误清 */
     var root = document.getElementById('modalRoot');
-    if (root) root.innerHTML = '';
+    if (root && typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
   }
 
   async function renderTodoCellModal() {
     var root = document.getElementById('modalRoot');
     if (!root) return;
     var c = S.todoCell;
-    if (!c) { root.innerHTML = ''; return; }
+    if (!c) {
+      if (typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
+      return;
+    }
 
     var b = await DB.todoBoard(c.classId);
     if (!b) { closeTodoCell(); return; }

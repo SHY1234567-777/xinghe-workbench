@@ -647,15 +647,19 @@
 
   function closeTodoCell() {
     S.todoCell = null;
+    /* 同样只在「所有弹层都关了」时才清空，避免把同帧其它弹层误清 */
     var root = document.getElementById('modalRoot');
-    if (root) root.innerHTML = '';
+    if (root && typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
   }
 
   async function renderTodoCellModal() {
     var root = document.getElementById('modalRoot');
     if (!root) return;
     var c = S.todoCell;
-    if (!c) { root.innerHTML = ''; return; }
+    if (!c) {
+      if (typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
+      return;
+    }
 
     var b = await DB.todoBoard(c.classId);
     if (!b) { closeTodoCell(); return; }

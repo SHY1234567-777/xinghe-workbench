@@ -1188,10 +1188,25 @@
     renderAi();
   }
 
-  /* 录音转写 → 档案卡：走同一条 /ai 通道，但不带工具，只要一段 JSON。
+  /* 录音转写 → 卡片：走同一条 /ai 通道，但不带工具，只要一段 JSON。
+   * 两种模式共用这条通道，只是提示词和渲染不同：
+   *   mode='first'（默认）第一次建档，21 个固定字段 → 28 行定长模板；
+   *   mode='follow'        第 2 次起，AI 自由分析 → 跟进卡骨架。
    * 规则与模板全部在 src/data/13-logrec.js，这里只负责网络和解析。
    * 解析失败绝不写库，交回界面让老师重试。 */
-  async function aiGenLogCard(rawText) {
+  async function aiGenLogCard(rawText, opts) {
+    opts = opts || {};
+    var follow = opts.mode === 'follow';
+    var round = parseInt(opts.round, 10) || 2;
+    var parts = [follow ? LOGREC_FOLLOW_PROMPT : LOGREC_PROMPT];
+    if (follow) {
+      parts.push('', '这是这个学生的第 ' + round + ' 次录音。');
+      /* 上一次的卡是「画像变化」唯一的对照物。没有它，AI 只能写这次看到什么，
+       * 写不出「从什么变成什么」。截断到 3000 字，一张卡正常 600-900 字。 */
+      if (opts.prev) parts.push('', '【上一次的卡】', String(opts.prev).slice(0, 3000));
+    }
+    parts.push('', '【录音转写原文】', String(rawText || '').slice(0, 12000));
+
     var base = AI_CHAT_ENDPOINT;
     var url = base + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
     var res = null, txt = '';
@@ -1200,10 +1215,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
         body: JSON.stringify({
-          messages: [{
-            role: 'user',
-            content: LOGREC_PROMPT + '\n\n【录音转写原文】\n' + String(rawText || '').slice(0, 12000)
-          }],
+          messages: [{ role: 'user', content: parts.join('\n') }],
           tools: []
         })
       });
@@ -1218,6 +1230,7 @@
     var content = String((j.message && j.message.content) || '');
     var data = logrecParseJSON(content);
     if (!data) return { ok: false, message: 'AI 没按格式返回，再点一次「识别并生成」' };
+    if (follow) return { ok: true, fields: data, body: logrecRenderFollow(data, { round: round, date: opts.date }) };
     return { ok: true, fields: data, body: logrecRender(data) };
   }
 

@@ -2425,7 +2425,32 @@
         });
       });
 
-      /* 3. 作业欠交：本周完成率低于阈值。
+      /* 3. 下课了还没记出勤（2026-12-07 新增）
+       *    过了下课时间 + 缓冲（默认 30 分钟）今天这节课还没录，就提醒。
+       *    只提今天的 —— 昨天漏记由「今日课程」的历史入口补，不在提醒里堆。 */
+      db.classes.forEach(function (cls) {
+        var sc = cls.schedule;
+        if (!sc || !sc.days || !sc.time) return;
+        if (sc.days.indexOf(weekday(t0) || 7) < 0) return;
+        if (cls.open_date && t0 < cls.open_date) return;
+        var hm3 = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
+        if (!hm3) return;
+        var dur3 = parseInt(sc.duration, 10) || 120;
+        var endMin = (+hm3[1]) * 60 + (+hm3[2]) + dur3;
+        if (nowMin < endMin + (th.attendLagMin || 30)) return;
+        var hasRec = (db.lessons || []).some(function (l) {
+          return l.class_id === cls.id && l.date === t0;
+        });
+        if (hasRec) return;
+        push({
+          id: 'attend:' + cls.id + ':' + t0, kind: 'attend', level: 'high',
+          title: cls.name + ' 下课了还没记出勤',
+          detail: sc.time + ' 开始 · ' + dur3 + ' 分钟，点一下补上',
+          route: '#/schedule', classId: cls.id, date: t0
+        });
+      });
+
+      /* 4. 作业欠交：本周完成率低于阈值。
        * 必须先满足「本周已录天数 >= hwMinDays」，否则周一打开会全员告警。 */
       var ws = weekStart(t0);
       var hw = hwStatsByStudent(ws, t0);
@@ -2457,35 +2482,20 @@
         });
       });
 
-      /* ---- 一次性取数：展示记录按学生分组 + 近 7 天作业统计 ----
-       * 放在循环外面只算一次，避免「每个学生再查一遍库」的二次方开销。 */
-      var TIER_ORDER = { A: 3, B: 2, C: 1, F: 0 };
-      var showByStu = {};
-      try {
-        var allShow = await DB.listShowRecords({});   /* 已按日期降序 */
-        allShow.forEach(function (r) {
-          (r.members || []).forEach(function (m) {
-            var mid = (m && m.id) ? m.id : m;
-            var ov = ((r.scores || {})[mid] || {}).overall || '';
-            if (!(ov in TIER_ORDER)) return;        /* 没打分 / 显示「待补」的跳过 */
-            (showByStu[mid] || (showByStu[mid] = [])).push({ date: r.date, v: TIER_ORDER[ov], tier: ov });
-          });
-        });
-      } catch (e) { showByStu = {}; }
-      var hwFrom = addDays(t0, -6);                  /* 滚动 7 天，不是自然周 */
-      var hw7 = hwStatsByStudent(hwFrom, t0);
+      /* ---- 学生维度 ----
+       * 2026-12-07 老师定规则：只留「状态两周没变」，
+       * 「作业天数偏少」「展示档位没提升」两条学生级提醒撤掉 ——
+       * 一报就是十几条，老师不会每天处理，纯噪音。 */
 
-      /* 4 / 5 / 6 / 7. 学生维度：状态停滞 + 未报名信息没变更 + 近 7 天作业偏少 + 展示档位没提升
-       * 已结课班的学生一律跳过：课都上完了，老师不用再跟进。
-       * 作业和展示这两条也算跟进噪音——结课班没有新数据可看，
-       * 硬留着只会在周报「需要跟进」名单里冒出来。 */
+      /* 4 / 5. 学生维度：状态停滞 + 未报名信息没变更
+       * 已结课班的学生一律跳过：课都上完了，老师不用再跟进。 */
       var closedSet = closedClassSet();
       db.students.forEach(function (s) {
         if (closedSet[s.class_id]) return;
         var stage = stageOf(s.current_status);
         var enrolled = !!stage.enrolled;             /* 只有「三咨·单报」和「三咨·连报」算已报名 */
 
-        /* 4. 已报名学生的升学状态停滞（>statusStaleDays 天没动）。
+        /* 4. 已报名学生的升学状态停滞（>statusStaleDays 天没动，默认 14 天）。
          *    只对已报名生效：未报名的由第 5 条按「信息没变更」管，
          *    两条都命中会变成同一个人两条提醒，纯噪音。 */
         var sd = daysBetween(s.status_updated_at, t0);
@@ -2514,41 +2524,43 @@
             });
           }
         }
-
-        /* 6. 近 7 天作业完成天数少于 3 天（只看已报名的在读学生） */
-        if (enrolled) {
-          var hx = hw7.byStudent[s.id];
-          if (hx && hx.expected > 0 && hx.done < 3) {
-            push({
-              id: 'hwdays:' + s.id + ':' + hwFrom, kind: 'hwdays', level: 'mid',
-              title: s.name + ' 近 7 天作业只完成 ' + hx.done + ' 天',
-              detail: '这 7 天共录了 ' + hx.expected + ' 天，缺 ' + hx.absentDays.length + ' 天',
-              route: '#/homework', studentId: s.id, classId: s.class_id, date: t0
-            });
-          }
-        }
-
-        /* 7. 课堂展示：最近 3 次考核的综合档位一次都没提升。
-         *      序列里 seq[0] 是最近一次；持平或退步都算「没提升」。 */
-        var seq = showByStu[s.id] || [];
-        if (seq.length >= 3 && seq[0].v <= seq[1].v && seq[1].v <= seq[2].v) {
-          push({
-            id: 'showprog:' + s.id + ':' + seq[0].date, kind: 'showprog', level: 'mid',
-            title: s.name + ' 展示档位连续 3 次没提升',
-            detail: seq[2].tier + ' → ' + seq[1].tier + ' → ' + seq[0].tier,
-            route: '#/show', studentId: s.id, classId: s.class_id, date: t0
-          });
-        }
       });
 
-      /* 8. 升学待办 + 班级规划（2026-11-28）
-       * 两条互不依赖的提醒，不做模糊映射：
-       *   consult  —— 规划里的咨询窗口到点了还没勾完成（这是日程问题）
-       *   todolack —— 该班升学待办有格子过了课次还没填（这是留痕问题）
-       * 之前想把「一咨窗口」和「某一步待办」硬绑在一起，判不准还不如分开提。 */
+      /* 8. 升学待办 + 班级规划 + 班级当前咨询阶段（2026-12-07 重写）
+       * 老师规定「需要处理」里要能看到：这个班现在走到哪一咨、今天有什么班级事项、
+       * 该推进的阶段有没有卡住。三条各管一件事，不做模糊映射：
+       *   consult     —— 咨询窗口到点了还没排日期（日程问题）
+       *   consultnext —— 上一咨做完了，下一咨迟迟没排（转化卡住）
+       *   classplan   —— 班级规划里今天这件事还没勾完成（当天要做的）
+       *   todolack    —— 该班升学待办有格子过了课次还没填（留痕问题） */
       (db.classes || []).forEach(function (c) {
         if (c.closed) return;
-        (c.plan || []).forEach(function (it) {
+        var plan = c.plan || [];
+
+        /* 当前咨询阶段：按 一咨 → 二咨 → 三咨 顺序，第一个没勾完成的就是现在所处的阶段。
+         * 这个值只作提醒文案的上下文（「现在停在二咨」），不单独成一条提醒 ——
+         * 班级阶段是状态，不是待办，天天报一遍没人看。
+         * 排序不能用字符串比较：「一 U+4E00 < 三 U+4E09 < 二 U+4E8C」，
+         * 中文按码位排会得到 一→三→二，一咨做完直接跳到三咨。 */
+        function consultRank(name) {
+          var s = String(name || '');
+          if (s.indexOf('一咨') >= 0) return 1;
+          if (s.indexOf('二咨') >= 0) return 2;
+          if (s.indexOf('三咨') >= 0) return 3;
+          return 9;
+        }
+        var consults = plan.filter(function (it) {
+          return it.kind === 'consult' && /[一二三]咨/.test(String(it.name || ''));
+        }).sort(function (a, b) {
+          return consultRank(a.name) - consultRank(b.name);
+        });
+        var curStage = '';
+        consults.forEach(function (it) {
+          if (!curStage && !it.done) curStage = it.name;
+        });
+
+        /* 8.1 到点还没排日期的咨询窗口 */
+        plan.forEach(function (it) {
           if (it.done || it.kind !== 'consult' || !it.start) return;
           if (String(it.start) > t0) return;
           var late = daysBetween(it.start, t0);
@@ -2560,6 +2572,44 @@
             route: '#/class/' + c.id, classId: c.id, date: it.start
           });
         });
+
+        /* 8.2 上一咨完成很久，下一咨还没排日期 —— 转化卡住的信号。
+         *      只在「下一咨确实还没排（start 为空）」时提，
+         *      已经排了日期的由 8.1 按到点提，不重复。 */
+        var lastDone = consults.filter(function (it) {
+          return it.done && (it.end || it.start);
+        }).sort(function (a, b) {
+          return String(b.end || b.start) < String(a.end || a.start) ? -1 : 1;
+        })[0];
+        var nextOpen = consults.filter(function (it) { return !it.done && !it.start; })[0];
+        if (lastDone && nextOpen) {
+          var gapDays = daysBetween(lastDone.end || lastDone.start, t0);
+          if (gapDays != null && gapDays >= (th.consultNextDays || 3)) {
+            push({
+              id: 'consultnext:' + c.id + ':' + nextOpen.name + ':' + (lastDone.end || lastDone.start),
+              kind: 'consultnext', level: (gapDays >= 7 ? 'high' : 'mid'),
+              title: c.name + ' · ' + nextOpen.name + ' 还没排日期',
+              detail: lastDone.name + ' 做完 ' + gapDays + ' 天了，现在停在「' + (curStage || nextOpen.name) + '」',
+              route: '#/class/' + c.id, classId: c.id, date: t0
+            });
+          }
+        }
+
+        /* 8.3 今天班级有事：规划里今天的单日事项还没勾完成。
+         *      consult 由 8.1 管，这里只取非 consult，避免同一件事报两遍。 */
+        plan.forEach(function (it) {
+          if (it.done || it.kind === 'consult') return;
+          if (it.start !== t0) return;
+          push({
+            id: 'classplan:' + c.id + ':' + (it.id || it.name) + ':' + it.start,
+            kind: 'classplan', level: 'mid',
+            title: c.name + ' 今天 · ' + it.name,
+            detail: '班级规划里今天这件事还没勾完成',
+            route: '#/class/' + c.id, classId: c.id, date: t0
+          });
+        });
+
+        /* 8.4 升学待办欠账 */
         /* 没选级别或模板还没拉下来的班不参与，避免每班都白算一遍 */
         if (!c.level) return;
         var b = null;
@@ -2575,6 +2625,25 @@
           route: '#/promo/todo/' + c.id, classId: c.id, date: t0
         });
       });
+
+      /* 9. 本周例行（老师自己写的周待办）：今天该做还没做的，汇总成一条。
+       *    不逐条刷屏 —— 逐条在首页左栏「今日待办」已经完整列了，
+       *    右栏只负责告诉老师「今天还有几件例行事没动」。 */
+      var routineLeft = (db.tasks || []).filter(function (t) {
+        if (t.done || t.status === 'skipped' || t.unconfirmed) return false;
+        if (t.source !== 'fixed') return false;      /* fixed = 每周/每天例行 */
+        return t.date === t0;
+      });
+      if (routineLeft.length) {
+        push({
+          id: 'routine:' + t0, kind: 'routine',
+          level: routineLeft.some(function (t) { return t.time; }) ? 'mid' : 'low',
+          title: '今天还有 ' + routineLeft.length + ' 项例行没做',
+          detail: routineLeft.slice(0, 3).map(function (t) { return t.text; }).join(' · ') +
+                  (routineLeft.length > 3 ? ' 等' : ''),
+          route: '#/todo', date: t0
+        });
+      }
 
       var rank = { high: 0, mid: 1, low: 2 };
       items.sort(function (a, b) {
@@ -4192,15 +4261,22 @@
     async backupStatus() {
       ensure();
       var hasData = (db.classes && db.classes.length) || (db.students && db.students.length);
-      var remindDays = (db.meta && db.meta.remindDays) || 7;
+      /* 2026-12-07：从 7 天改成 30 天。数据主存在云端，导出只是异地副本，
+       * 每天催老师点一次备份没有意义 —— 那是服务器的活，不是老师的活。 */
+      var remindDays = (db.meta && db.meta.remindDays) || 30;
       var lastAt = db.meta ? (db.meta.lastBackupAt || null) : null;
       var days = null;
       if (lastAt) days = Math.floor((Date.now() - lastAt) / 86400000);
-      /* 从没备份过：等有数据满 3 天再催，别第一天就弹 */
+      /* 从没备份过：用「第一次见到这份数据」的时间当基准，
+       * 而不是一上来就 need=true —— 否则老师每天开首页都会看到同一条提醒。 */
       var need = false;
       if (hasData) {
-        if (!lastAt) need = true;
-        else need = days >= remindDays;
+        if (!lastAt) {
+          var firstSeen = (db.meta && db.meta.firstSeenAt) || null;
+          if (firstSeen) need = Math.floor((Date.now() - firstSeen) / 86400000) >= remindDays;
+        } else {
+          need = days >= remindDays;
+        }
       }
       return {
         hasData: !!hasData,

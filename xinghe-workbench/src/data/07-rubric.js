@@ -36,9 +36,11 @@
     return {
       hwRateMin: 60,        /* 本周作业完成率低于 60% 算欠交 */
       hwMinDays: 2,         /* 本周已录天数不足 2 天不判定（防止周一误判全员） */
-      statusStaleDays: 30,  /* 升学状态超过 30 天没变 → 停滞 */
+      statusStaleDays: 14,  /* 学生状态时间线超过 2 周没变 → 停滞（2026-12-07 老师规定） */
       profileStaleDays: 14, /* 未报名学生的信息超过 2 周没变更 → 提醒（口径见 infoChangedAt） */
-      classSoonMin: 1440    /* 距上课 24 小时内提醒（提前 1 天） */
+      classSoonMin: 1440,   /* 距上课 24 小时内提醒（提前 1 天） */
+      attendLagMin: 30,     /* 下课 30 分钟后还没记出勤 → 提醒 */
+      consultNextDays: 3    /* 上一咨完成 3 天后，下一咨还没排日期 → 提醒 */
     };
   }
 

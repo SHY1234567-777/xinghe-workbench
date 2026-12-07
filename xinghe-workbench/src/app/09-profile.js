@@ -206,34 +206,59 @@
 
   function renderLogPane(recs, type) {
     var label = type === 'voice' ? '录音' : '聊天';
-    var h = '';
+    var h = '<div class="logpane" data-droptab="' + type + '">';
     h += '<div class="addbar">';
     h += '<button class="btn-ghost" data-addlog="' + type + '">+ 新增一条' + label + '</button>';
-    if (type === 'voice') h += '<button class="btn-ghost" data-recai="1">粘贴转写 · 自动生成档案卡</button>';
-    h += '<span class="sp"></span><span class="tip">共 ' + recs.length + ' 条 · 累积不覆盖</span>';
+    if (type === 'voice') h += '<button class="btn-ghost" data-recai="1">粘贴转写 / 拖文件 · 生成卡</button>';
+    h += '<span class="sp"></span>';
+    h += '<span class="tip" id="logMsg">' + esc(S.logMsg || '') + '</span>';
+    h += '<span class="tip">共 ' + recs.length + ' 条 · 累积不覆盖</span>';
     h += '</div>';
+    /* 拖拽提示常驻一条细线：这个能力不写出来没人会试。
+     * 真正的接收区域是整个 .logpane，不只是这条提示。 */
+    h += '<div class="logdrop-tip">' +
+         '<b>把文件拖到这一页的任何位置</b>' +
+         '<span>' + (type === 'voice'
+           ? '音频自动转写并生成卡片，.txt / .md 转写稿直接读文字'
+           : '音频自动转写成一条聊天记录，.txt / .md 直接读文字') +
+         ' · mp3 / m4a / wav / aac，单次 40 分钟内</span></div>';
 
     if (S.recForm && S.recFormType === type) {
       var ed = S.editLogId ? recs.filter(function (x) { return x.id === S.editLogId; })[0] : null;
+      /* 拖文件进来时正文已经读好了，放 S.logDraft 里带给新表单，
+       * 否则重绘会把刚读到的文字冲掉（新建记录没有 ed 可读）。 */
+      var draft = (!ed && S.logDraft) ? S.logDraft : null;
       h += '<div class="recform">' +
            '<div class="rf-row">' +
-           '<input type="date" id="logDate" value="' + (ed ? ed.date : DB.today()) + '">' +
-           '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + (ed ? esc(ed.title) : '') + '">' +
+           '<input type="date" id="logDate" value="' + (ed ? ed.date : (draft && draft.date ? draft.date : DB.today())) + '">' +
+           '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + esc(ed ? ed.title : (draft ? draft.title : '')) + '">' +
            '</div>' +
-           '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + (ed ? esc(ed.body) : '') + '</textarea>' +
+           '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + esc(ed ? ed.body : (draft ? draft.body : '')) + '</textarea>' +
            '<div class="rf-ops"><button class="c" data-cancellog="1">取消</button>' +
            '<button class="s" data-savelog="' + type + '">保存</button></div></div>';
     }
 
-    /* 录音转写 → 档案卡：贴一段转写，按《录音信息表_识别与生成规则》抽字段并排版。
+    /* 录音 → 卡片。两种模式：
+     *   首次建档：按《录音信息表_识别与生成规则》抽 21 个固定字段，排成 28 行；
+     *   后续跟进：第 2 次起不再重复填表，AI 自己判断这次该写什么，并和上一次的卡对比。
      * 生成结果落在可编辑文本框里，老师确认/改完再保存，AI 不直接写库。 */
     if (type === 'voice' && S.recAi) {
+      var mode = S.recAiMode === 'follow' ? 'follow' : 'first';
+      var round = 1;
+      recs.forEach(function (r) { if (r.type === 'voice') round += 1; });
       h += '<div class="recform">' +
+           '<div class="rf-modes">' +
+           '<button type="button" class="rf-mode' + (mode === 'first' ? ' on' : '') + '" data-recaimode="first">首次建档</button>' +
+           '<button type="button" class="rf-mode' + (mode === 'follow' ? ' on' : '') + '" data-recaimode="follow">后续跟进</button>' +
+           '<span class="tip">' + (mode === 'follow'
+             ? '第 ' + round + ' 次 · AI 自己决定这次写什么，并和上一次的卡对比'
+             : '按 21 个固定字段抽，第一次录音用这个') + '</span>' +
+           '</div>' +
            '<div class="rf-row">' +
            '<input type="date" id="recAiDate" value="' + esc(S.recAiDate || DB.today()) + '">' +
-           '<input class="title" id="recAiTitle" placeholder="标题" value="' + esc(S.recAiTitle || '星一方法测试录音信息归纳') + '">' +
+           '<input class="title" id="recAiTitle" placeholder="标题" value="' + esc(S.recAiTitle || '') + '">' +
            '</div>' +
-           '<textarea class="rf-body" id="recAiRaw" placeholder="把这段录音的转写整段粘进来（师生问答、学生自述都行），点下面「识别并生成」" style="min-height:120px">' + esc(S.recAiRaw || '') + '</textarea>' +
+           '<textarea class="rf-body" id="recAiRaw" placeholder="把这段录音的转写整段粘进来（师生问答、学生自述都行），也可以直接把音频文件拖到这个页签" style="min-height:120px">' + esc(S.recAiRaw || '') + '</textarea>' +
            '<div class="rf-row" style="gap:10px;align-items:center;flex-wrap:wrap">' +
            '<label class="btn-ghost" style="cursor:pointer;margin:0" title="手机录的、腾讯会议录的都能传：mp3 / m4a / wav / aac（40 分钟内）">' +
            (S.recAiBusy ? '处理中…' : '上传录音') +
@@ -243,7 +268,7 @@
            '</div>' +
            '<div class="rf-ops"><button class="c" data-recaicancel="1">取消</button>' +
            '<button class="s" data-recaigen="1"' + (S.recAiBusy ? ' disabled style="opacity:.6"' : '') + '>' +
-           (S.recAiBusy ? '识别中…' : '识别并生成') + '</button></div>' +
+           (S.recAiBusy ? '识别中…' : (mode === 'follow' ? '分析并生成' : '识别并生成')) + '</button></div>' +
            (S.recAiError ? '<div class="tip" style="color:#c0392b;padding:6px 2px">' + esc(S.recAiError) + '</div>' : '') +
            (S.recAiBody
              ? '<div class="rf-row" style="margin-top:6px"><span class="tip">生成结果可直接修改，保存的就是下面这段</span></div>' +
@@ -266,17 +291,40 @@
            (r.body ? '<div class="log-body">' + esc(r.body) + '</div>' : '') +
            '</div>';
     });
+    h += '</div>';
     return h;
   }
 
   /* 上传录音 → 转写 → 直接生成档案卡。
    * 转写复用课堂展示那套（decodeToPcm + transcribePcm），不动展示页状态；
    * 转写完自动接着识别，老师不用再点一次按钮。失败就停在原地面板里给提示。 */
+  /* 这个学生现在算第几次录音 = 已有 voice 卡数 + 1。
+   * prev 是最近一条录音/咨询卡，用来让 AI 写出「从什么变成什么」；
+   * 没有它就只是重新描述一遍现状，不算跟进。 */
+  async function logRoundInfo(sid) {
+    var recs = await DB.listRecords(sid);
+    var vn = 0;
+    recs.forEach(function (r) { if (r.type === 'voice') vn += 1; });
+    var latest = recs.filter(function (r) { return r.type === 'voice' || r.type === 'consult'; })[0];
+    return { round: vn + 1, prev: latest ? String(latest.body || '') : '' };
+  }
+
+  function recAiTitleFor(mode, round) {
+    return mode === 'follow' ? ('第 ' + round + ' 次录音跟进') : '星一方法测试录音信息归纳';
+  }
+
+  /* 上传/拖入录音 → 转写 → 按当前模式生成。
+   * 转写复用课堂展示那套（decodeToPcm + transcribePcm），不动展示页状态；
+   * 转写完自动接着识别，老师不用再点一次按钮。失败就停在原地面板里给提示。 */
   async function recAiFromAudio(file, sid) {
     if (!sid) { toast('没认出是哪位学生，刷新页面再试'); return; }
+    var info = await logRoundInfo(sid);
     S.recAi = true; S.recAiBusy = true; S.recAiError = ''; S.recAiBody = '';
     S.recAiDate = S.recAiDate || DB.today();
-    S.recAiTitle = S.recAiTitle || '星一方法测试录音信息归纳';
+    S.recAiRound = info.round;
+    /* 第一次录音默认建档，第 2 次起默认跟进。老师点过模式就以老师选的为准。 */
+    if (!S.recAiMode) S.recAiMode = info.round > 1 ? 'follow' : 'first';
+    if (!S.recAiTitle) S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
     S.recAiMsg = '正在读音频…';
     await renderStudent(sid);
 
@@ -294,10 +342,15 @@
     }
 
     S.recAiRaw = tr.text;
-    S.recAiMsg = tr.msg + '，正在生成档案卡…';
+    S.recAiMsg = tr.msg + '，正在' + (S.recAiMode === 'follow' ? '分析这次录音' : '生成卡片') + '…';
     await renderStudent(sid);
 
-    var gen = await aiGenLogCard(tr.text);
+    var gen = await aiGenLogCard(tr.text, {
+      mode: S.recAiMode,
+      round: S.recAiMode === 'follow' ? Math.max(2, info.round) : 1,
+      prev: info.prev,
+      date: S.recAiDate
+    });
     S.recAiBusy = false;
     if (!gen.ok) {
       S.recAiError = gen.message || '识别失败';
@@ -307,7 +360,167 @@
     S.recAiBody = gen.body;
     S.recAiMsg = '';
     await renderStudent(sid);
-    toast('转写完成，档案卡已生成，检查一遍再保存');
+    toast('转写完成，卡片已生成，检查一遍再保存');
+  }
+
+  /* ================= 拖文件进来 =================
+   * 录音信息表和聊天记录两个页签都接，行为按页签分：
+   *   录音页签：音频 → 转写 → 按当前模式生成卡；.txt/.md → 直接填进转写框
+   *   聊天页签：音频 → 只转写，开一条聊天记录；.txt/.md → 直接开一条聊天记录
+   * 用 document 委托，页面重绘不用重新绑定；只接管 .logpane 内的拖拽，
+   * 其它区域（比如右侧 AI 侧栏）保持原样。 */
+  var LOG_AUDIO_RE = /\.(mp3|m4a|wav|aac|ogg|amr|flac|webm|mp4|m4r|3gp)$/i;
+
+  function logFileIsAudio(f) {
+    var n = String((f && f.name) || '');
+    if (/^audio\//.test(String((f && f.type) || ''))) return true;
+    return LOG_AUDIO_RE.test(n);
+  }
+
+  /* 记事本存的文件常是 GBK，按 UTF-8 严格解会抛错，正好用来判断 */
+  async function logReadTextFile(f) {
+    var ab = await f.arrayBuffer();
+    var txt = '';
+    try { txt = new TextDecoder('utf-8', { fatal: true }).decode(ab); }
+    catch (e1) {
+      try { txt = new TextDecoder('gbk').decode(ab); }
+      catch (e2) { txt = new TextDecoder('utf-8').decode(ab); }
+    }
+    return String(txt || '').replace(/\r/g, '').trim();
+  }
+
+  /* 聊天页签拖音频：只转写，不抽字段，转完开一条聊天记录让老师确认 */
+  async function chatFromAudio(file, sid) {
+    S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+    S.logMsg = '正在读音频…';
+    S.logDraft = { date: DB.today(), title: '聊天录音转写', body: '' };
+    await renderStudent(sid);
+
+    var tr = await transcribeFileToText(file, function (d, n) {
+      S.logMsg = '转写中 ' + d + '/' + n + ' 段…';
+      var el = document.getElementById('logMsg');
+      if (el) el.textContent = S.logMsg;
+    });
+    if (!tr.ok) {
+      S.logMsg = '';
+      S.logDraft = null; S.recForm = false;
+      await renderStudent(sid);
+      toast(tr.msg || '转写失败');
+      return;
+    }
+    S.logDraft = { date: DB.today(), title: '聊天录音转写', body: tr.text };
+    S.logMsg = tr.msg + '，检查一下再保存';
+    await renderStudent(sid);
+    toast('转写完成，检查一遍再保存');
+  }
+
+  async function logDropFiles(files, tab, sid) {
+    var audio = [], texts = [];
+    Array.prototype.forEach.call(files, function (f) {
+      if (logFileIsAudio(f)) audio.push(f);
+      else texts.push(f);
+    });
+
+    /* 面板里已经有老师写了一半的东西，拖进来的会冲掉，先问一句 */
+    var hasDraft = false;
+    if (tab === 'voice') {
+      var raEl = document.getElementById('recAiRaw');
+      var rawNow = raEl ? String(raEl.value || '').trim() : String(S.recAiRaw || '').trim();
+      hasDraft = !!(rawNow || String(S.recAiBody || '').trim());
+    } else {
+      var lbEl = document.getElementById('logBody');
+      hasDraft = !!((lbEl && S.recForm && S.recFormType === 'chat' && String(lbEl.value || '').trim()) ||
+                    (S.logDraft && String(S.logDraft.body || '').trim()));
+    }
+    if (hasDraft && !confirm('面板里已经有内容，用拖进来的文件替换掉？')) return;
+
+    if (audio.length) {
+      if (tab === 'voice') {
+        if (audio.length > 1) toast('一次处理一段录音，先转第一段，剩下的转完再拖');
+        await recAiFromAudio(audio[0], sid);
+      } else {
+        await chatFromAudio(audio[0], sid);
+      }
+      return;
+    }
+
+    if (!texts.length) { toast('只认音频和 .txt / .md 文本，其它格式先转一下'); return; }
+
+    var txt = '';
+    for (var i = 0; i < texts.length; i++) {
+      var t = await logReadTextFile(texts[i]);
+      if (t) txt += (txt ? '\n\n' : '') + t;
+    }
+    if (!txt) { toast('这个文件里没有文字'); return; }
+    if (txt.length > 20000) txt = txt.slice(0, 20000);
+
+    if (tab === 'voice') {
+      var info = await logRoundInfo(sid);
+      S.recAi = true;
+      S.recAiMode = S.recAiMode || (info.round > 1 ? 'follow' : 'first');
+      S.recAiRound = info.round;
+      S.recAiDate = S.recAiDate || DB.today();
+      S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
+      S.recAiRaw = txt;
+      S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
+      S.recAiMsg = '已读入 ' + txt.length + ' 字，点「' + (S.recAiMode === 'follow' ? '分析并生成' : '识别并生成') + '」';
+      await renderStudent(sid);
+      toast('转写稿已读进来');
+      return;
+    }
+
+    S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+    S.logDraft = {
+      date: DB.today(),
+      title: String(texts[0].name || '').replace(/\.[^.]+$/, ''),
+      body: txt
+    };
+    S.logMsg = '已读入 ' + txt.length + ' 字，检查一下再保存';
+    await renderStudent(sid);
+    toast('已读入 ' + txt.length + ' 字');
+  }
+
+  function bindLogDrop() {
+    if (window.__logDropBound) return;
+    window.__logDropBound = 1;
+
+    function paneOf(ev) {
+      var t = ev.target;
+      return (t && t.closest) ? t.closest('.logpane') : null;
+    }
+
+    document.addEventListener('dragover', function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      var types = (e.dataTransfer && e.dataTransfer.types) || [];
+      if (Array.prototype.indexOf.call(types, 'Files') < 0) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+      pane.classList.add('drop-hot');
+    });
+
+    document.addEventListener('dragleave', function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      if (!pane.contains(e.relatedTarget)) pane.classList.remove('drop-hot');
+    });
+
+    document.addEventListener('drop', async function (e) {
+      var pane = paneOf(e);
+      if (!pane) return;
+      e.preventDefault();
+      pane.classList.remove('drop-hot');
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) {
+        /* 微信里直接拖消息气泡拿不到文件，只能拖「文件」图标或文件传输助手里的文件 */
+        toast('没拿到文件。微信里请从聊天窗口的「文件」图标或「文件传输助手」拖，别拖消息气泡本身。');
+        return;
+      }
+      var mh = /^#\/student\/([^\/?]+)/.exec(location.hash || '');
+      var sid = mh ? decodeURIComponent(mh[1]) : '';
+      if (!sid) { toast('没认出是哪位学生，刷新页面再试'); return; }
+      await logDropFiles(files, pane.getAttribute('data-droptab') || 'voice', sid);
+    });
   }
 
   function renderTimelinePane(logs) {
@@ -518,6 +731,8 @@
 
     document.getElementById('view').innerHTML = h;
 
+    /* 拖拽是 document 级委托，只需绑一次；重绘不影响 */
+    bindLogDrop();
     renderPasteModal(d);
     var pi = document.getElementById('pasteInput');
     if (pi) {

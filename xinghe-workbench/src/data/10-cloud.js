@@ -336,6 +336,9 @@
     /* 学生交接：已接收的交接单 id，重复推送直接跳过 */
     if (!Array.isArray(db.appliedHandoffs)) { db.appliedHandoffs = []; save(); }
     if (!db.meta) db.meta = { lastBackupAt: null, backupCount: 0 };
+    /* 第一次见到这份数据的时间：备份提醒的基准。
+     * 没有这个字段，「从没备份过」会被判成永久需要提醒，老师每天开首页都弹同一条。 */
+    if (!db.meta.firstSeenAt) { db.meta.firstSeenAt = Date.now(); save(); }
     if (!db.weeklies) { db.weeklies = buildWeeklies(db.students, db.classes); save(); }
     if (!db.homework) { db.homework = buildHomework(db.students, db.classes); save(); }
     if (!db.hwAliases) { db.hwAliases = {}; save(); }
@@ -516,6 +519,9 @@
        * （页面没有任何地方能改），见到旧值就换新值 —— 不会覆盖任何人的偏好。 */
       if (at0.classSoonMin === 30) { at0.classSoonMin = at1.classSoonMin; fixed = true; }
       if (at0.profileStaleDays === 15) { at0.profileStaleDays = at1.profileStaleDays; fixed = true; }
+      /* 2026-12-07：状态停滞从 30 天改成 2 周。同样是"页面没有入口能改"的旧默认值，
+       * 见到 30 就换新值，不会覆盖任何人的偏好。 */
+      if (at0.statusStaleDays === 30) { at0.statusStaleDays = at1.statusStaleDays; fixed = true; }
       if (fixed) touched = true;
     }
     /* 档案更新时间：老数据没有这个 map。

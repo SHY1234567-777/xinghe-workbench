@@ -1,7 +1,17 @@
+  /* 弹层容器 modalRoot 是 15 个弹层共用的。以前这里写的是无条件
+   * root.innerHTML = ''，只要「粘贴识别 / 晨讲表」没开着，就会把同一帧里
+   * 其它弹层刚画进去的内容全抹掉 —— 表现就是老师点「设置与数据」「交接学生」
+   * 「新建班级」这类按钮，弹层一闪都没有，控制台还没报错（2026-12-07 事故）。
+   * 统一改成：只有在所有弹层都关着的时候才清空。 */
+  function clearModalIfAllClosed() {
+    var root = document.getElementById('modalRoot');
+    if (root && typeof anyModalOpen === 'function' && !anyModalOpen()) root.innerHTML = '';
+  }
+
   /* ==================== 粘贴识别弹层 ==================== */
   function renderPasteModal(d) {
     var root = document.getElementById('modalRoot');
-    if (!S.pasteOpen) { root.innerHTML = ''; return; }
+    if (!S.pasteOpen) { clearModalIfAllClosed(); return; }
     var r = S.pasteResult;
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="pmodal">';
@@ -70,7 +80,7 @@
    * 预览里绿色=匹配、黄色=仅姓名对、灰色=对不上，确认后批量写「晨讲」字段。 */
   function renderChengjiangModal() {
     var root = document.getElementById('modalRoot');
-    if (!S.cjOpen) { root.innerHTML = ''; return; }
+    if (!S.cjOpen) { clearModalIfAllClosed(); return; }
     var r = S.cjResult;
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="pmodal">';
