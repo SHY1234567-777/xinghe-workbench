@@ -107,102 +107,83 @@
     });
   }
 
-  /* ---------- 上传 ---------- */
-  async function todoUploadBlob(blob, path) {
-    var bucket = todoStorage();
-    if (!bucket) return { ok: false, error: '云存储没接上，检查网络' };
+  /* ---------- 上传 ----------
+   * 2026-12-07：改走自建照片仓库（/api/photo/*），不再依赖停服的旧云存储。
+   * 后端按登录身份分目录、自己生成文件名并返回 path；前端不再自己拼路径。
+   * 传 base64 JSON 而不是 multipart：网关没装 python-multipart，JSON 通道现成、上线零新增依赖。 */
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(String(fr.result || '').split(',').pop()); };
+        fr.onerror = function () { reject(new Error('读图片失败')); };
+        fr.readAsDataURL(blob);
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function apiPhotoUpload(blob, scope) {
     try {
-      var res = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
-      if (res && res.error) return { ok: false, error: res.error.message || '上传失败' };
-      return { ok: true, path: path };
+      var b64 = await blobToBase64(blob);
+      var res = await fetch('/api/photo/upload', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: scope || 'todo', mime: 'image/jpeg', data: b64 })
+      });
+      var j = await res.json().catch(function () { return {}; });
+      if (!res.ok || !j.ok) return { ok: false, error: (j && j.error) || ('上传失败 ' + res.status) };
+      return { ok: true, path: j.path, bytes: j.bytes };
     } catch (e) {
       return { ok: false, error: (e && e.message) || '上传出错' };
     }
   }
 
-  /* 上传一张原图 + 一张缩略图，返回可存进主库的引用 */
+  /* 兼容旧签名：path 参数保留给补传队列，scope 由调用方显式传。 */
+  async function todoUploadBlob(blob, path, scope) {
+    return await apiPhotoUpload(blob, scope || 'todo');
+  }
+
+  /* 上传一张原图 + 一张缩略图，返回可存进主库的引用。
+   * scope 决定照片归属相册：todo（升学待办）/ chat（聊天记录）/ proof（阶段凭证）。 */
   async function todoUploadPhoto(file, ctx) {
     var c = ctx || {};
-    var uid = c.uid || '';
-    if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
+    var scope = c.scope || 'todo';
     var zip = await todoCompress(file, TODO_PHOTO_MAX);
     if (!zip.ok) return zip;
     var thumb = await todoThumbOf(zip.blob);
-    var stamp = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-    var base = 'users/' + uid + '/todo/' + (c.classId || 'c') + '/' + (c.studentId || 's') + '/' + stamp;
-    var mainPath = base + '.jpg';
-    var thumbPath = base + '_t.jpg';
 
-    var r1 = await todoUploadBlob(zip.blob, mainPath);
-    if (!r1.ok) return { ok: false, error: r1.error, zip: zip, mainPath: mainPath, thumb: thumb, thumbPath: thumbPath };
+    var r1 = await apiPhotoUpload(zip.blob, scope);
+    if (!r1.ok) return { ok: false, error: r1.error, zip: zip, thumb: thumb, scope: scope };
     /* 缩略图传不上不影响主图，列表回退到主图即可 */
-    var r2 = await todoUploadBlob(thumb, thumbPath);
+    var r2 = await apiPhotoUpload(thumb, scope);
 
     return {
       ok: true,
       photo: {
-        path: mainPath,
-        thumb: r2.ok ? thumbPath : '',
+        path: r1.path,
+        thumb: r2.ok ? r2.path : '',
         w: zip.w, h: zip.h, sha: zip.sha,
         size: zip.size || 0, at: Date.now()
       }
     };
   }
 
-  /* ---------- 读图：时效链接 ---------- */
-  var todoUrlCache = {};
-  async function todoPhotoUrl(path, thumb) {
+  /* ---------- 读图：自建仓库 /api/photo/<path> ----------
+   * 同源 URL，浏览器自动带天关 Cookie，不用签名链接。缓存交给 HTTP（后端发 max-age）。 */
+  function apiPhotoUrl(path) {
     var p = String(path || '');
-    if (!p) return '';
-    var key = p;
-    var hit = todoUrlCache[key];
-    if (hit && hit.exp > Date.now() + 60000) return hit.url;
-    var bucket = todoStorage();
-    if (!bucket) return '';
-    try {
-      var res = await bucket.createSignedUrl(p, 600);
-      var url = (res && (res.signedUrl || (res.data && res.data.signedUrl))) || '';
-      if (url) todoUrlCache[key] = { url: url, exp: Date.now() + 540000 };
-      return url;
-    } catch (e) {
-      return '';
-    }
+    return p ? '/api/photo/' + p.split('/').map(encodeURIComponent).join('/') : '';
   }
-
-  /* 批量取签名链接：矩阵里几十张缩略图，一个格子发一次请求会卡死。
-   * 走 createSignedUrls 一次拿一批（每批 40 个），带本地缓存。 */
+  async function todoPhotoUrl(path, thumb) {
+    return apiPhotoUrl(path);
+  }
+  /* 批量接口保留形状：新方案不需要批量换签名，直接拼 URL 返回。 */
   async function todoPhotoUrls(paths) {
     var out = {};
-    var need = [];
-    var now = Date.now();
     (paths || []).forEach(function (p) {
       var k = String(p || '');
-      if (!k) return;
-      var c = todoUrlCache[k];
-      if (c && c.exp > now + 60000) out[k] = c.url;
-      else need.push(k);
+      if (k) out[k] = apiPhotoUrl(k);
     });
-    if (!need.length) return out;
-    var bucket = todoStorage();
-    if (!bucket) return out;
-    for (var i = 0; i < need.length; i += 40) {
-      var chunk = need.slice(i, i + 40);
-      try {
-        var res = await bucket.createSignedUrls(chunk, 600);
-        var arr = res && (res.data || res);
-        if (Array.isArray(arr)) {
-          arr.forEach(function (x) {
-            if (!x) return;
-            var k = x.path || x.Path;
-            var u = x.signedUrl || x.signedURL || x.url;
-            if (k && u) {
-              out[k] = u;
-              todoUrlCache[k] = { url: u, exp: Date.now() + 540000 };
-            }
-          });
-        }
-      } catch (e) { /* 一批失败不影响别的 */ }
-    }
     return out;
   }
 
@@ -276,21 +257,24 @@
     var sent = 0;
     for (var i = 0; i < all.length; i++) {
       var it = all[i];
-      var r1 = await todoUploadBlob(it.blob, it.mainPath);
+      var sc = it.scope || 'todo';
+      var r1 = await todoUploadBlob(it.blob, null, sc);
       if (!r1.ok) continue;
-      var thumbOk = false;
+      var thumbOk = false, thumbPath = '';
       if (it.thumb) {
-        thumbOk = (await todoUploadBlob(it.thumb, it.thumbPath)).ok;
+        var rt = await todoUploadBlob(it.thumb, null, sc);
+        thumbOk = !!rt.ok;
+        thumbPath = rt.ok ? rt.path : '';
       }
-      /* 找到那条挂着的记录，把 pending 项换成真路径 */
+      /* 找到那条挂着的记录，把 pending 项换成真路径（用后端返回的 path） */
       var rec = (db.todoLog || []).filter(function (x) { return x.id === it.recordId; })[0];
       if (rec && Array.isArray(rec.photos)) {
         rec.photos.forEach(function (p) {
           if (p && p.qkey === it.key) {
             delete p.pending;
             delete p.qkey;
-            p.path = it.mainPath;
-            p.thumb = thumbOk ? it.thumbPath : '';
+            p.path = r1.path;
+            p.thumb = thumbPath;
           }
         });
         rec.updated_at = Date.now();

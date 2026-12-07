@@ -244,10 +244,27 @@ def query(table: str, filters: list[list], limit: int = 0) -> list[dict]:
     return out[:limit] if limit and limit > 0 else out
 
 
+def _directory_row_id(table: str, values: dict) -> str:
+    """共享目录表的稳定 id。
+
+    目录表以前不带 id 直接 upsert，后端每次都当新行插入：老师每登录一次、
+    每同步一次班级，teacher_directory / class_directory 就多一整份副本，
+    交接弹层的「选老师」才会冒出一堆 1 和时浩云（2026-12-07）。
+    这里按业务主键算 id，让老前端不再继续制造重复行。
+    """
+    if table == "teacher_directory" and values.get("uid"):
+        return "teacher:" + str(values["uid"])
+    if table == "class_directory" and values.get("teacher_uid") and values.get("class_id"):
+        return "class:" + str(values["teacher_uid"]) + ":" + str(values["class_id"])
+    if table == "campus_options" and values.get("name"):
+        return "campus:" + str(values.get("org_id") or "xinghe") + ":" + str(values["name"])
+    return ""
+
+
 def upsert(table: str, values: dict, owner_sub: str | None) -> dict:
     if table not in WRITABLE_TABLES:
         raise ValueError(f"不允许写入的表：{table}")
-    rid = str(values.get("id") or db.uuid7())
+    rid = str(values.get("id") or _directory_row_id(table, values) or db.uuid7())
     data = dict(values)
     data["id"] = rid
     at = now_iso()

@@ -20,6 +20,48 @@
     inp.click();
   }
 
+  /* 升学待办照片墙拖放（2026-12-07）：把图片拖到弹层照片墙即可逐张录入。
+   * document 级委托，弹层重绘不用重新绑；只接管 #tdPhotoWall 内部，不影响别处拖拽。 */
+  function bindTodoPhotoDrop() {
+    if (window.__todoPhotoDropBound) return;
+    window.__todoPhotoDropBound = 1;
+    function wallOf(ev) {
+      var t = ev.target;
+      return (t && t.closest) ? t.closest('#tdPhotoWall') : null;
+    }
+    document.addEventListener('dragover', function (e) {
+      var wall = wallOf(e);
+      if (!wall) return;
+      var types = (e.dataTransfer && e.dataTransfer.types) || [];
+      if (Array.prototype.indexOf.call(types, 'Files') < 0) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+      wall.classList.add('drop-hot');
+    });
+    document.addEventListener('dragleave', function (e) {
+      var wall = wallOf(e);
+      if (wall && !wall.contains(e.relatedTarget)) wall.classList.remove('drop-hot');
+    });
+    document.addEventListener('drop', async function (e) {
+      var wall = wallOf(e);
+      if (!wall) return;
+      e.preventDefault();
+      wall.classList.remove('drop-hot');
+      if (!S.todoCell) { toast('先选中一个格子再拖照片'); return; }
+      var files = e.dataTransfer && e.dataTransfer.files;
+      var imgs = [];
+      Array.prototype.forEach.call(files || [], function (f) { if (logFileIsImage(f)) imgs.push(f); });
+      if (!imgs.length) { toast('只认图片（jpg / png / webp）'); return; }
+      var c = S.todoCell;
+      for (var i = 0; i < imgs.length; i++) {
+        var up = await DB.todoAddPhoto(c.classId, c.studentId, c.taskId, imgs[i]);
+        if (!up.ok && !up.queued) { toast(up.error || '有一张没传上去'); }
+      }
+      await todoRefreshAll(true);
+      toast('已录入 ' + imgs.length + ' 张');
+    });
+  }
+
   async function todoRefreshAll(keepCell) {
     await renderTodoBoard();
     if (keepCell && S.todoCell) await renderTodoCellModal();
@@ -216,6 +258,14 @@
       var dr = await DB.todoDropPhoto(c2.classId, c2.studentId, c2.taskId, idx);
       if (!dr.ok) { toast(dr.error || '删不掉'); return; }
       await todoRefreshAll(true);
+      return;
+    }
+
+    /* 点缩略图看原图（× 已被上面的删除分支拦截）
+     * 注意用 data-tdphoto 而不是 data-tdview：后者已被「视图切换」占用，会拦截点击。 */
+    var tdPhoto = t.closest('[data-tdphoto]');
+    if (tdPhoto) {
+      openPhotoViewer(tdPhoto.getAttribute('data-tdphoto'));
       return;
     }
 

@@ -27,7 +27,7 @@ const BASE = '_baseline_index.html';
  * 用 process.execPath 调脚本，不依赖 PATH 里有没有 node。
  * 测试脚本自己会打印通过/失败；这里只看退出码，失败就阻断构建。 */
 const SKIP_TESTS = process.argv.includes('--skip-tests');
-const TESTS = ['tools/test-db.js', 'tools/test-todo-20261114.js', 'tools/test-local-cloud-order.js'];
+const TESTS = ['tools/test-db.js', 'tools/test-todo-20261114.js', 'tools/test-local-cloud-order.js', 'tools/test-handoff-directory.js', 'tools/test-lesson-autoadvance.js'];
 
 function runPreflight() {
   if (SKIP_TESTS) {
@@ -142,6 +142,10 @@ html = html.replace('@@BUILD@@', () => BUILD_STAMP);
 
 const left = (html.match(/<script[^>]+src=/g) || []).length;
 if (left) console.warn('警告：还有 ' + left + ' 个外链 script，发布后可能加载不到');
+
+/* src/ 分片有的是 CRLF、有的是 LF，直接拼会产出混合换行，
+ * 下次构建 diff 整片飘红，看不出真实改了什么。统一成 LF。 */
+html = html.replace(/\r\n/g, '\n');
 
 const outPath = path.join(dir, OUT);
 fs.writeFileSync(outPath, html, 'utf8');

@@ -28,7 +28,7 @@ from .config import SETTINGS, match_biz_path
 from .proxy import BusinessProxy
 from .routes import LocalPermissionDenied, build_router
 from .users import LocalUsers
-from . import delegated, xingshi
+from . import delegated, xingshi, photo_api
 
 
 class JsonFormatter(logging.Formatter):
@@ -93,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(data_api.build_router(require_user))
     app.include_router(data_api.build_public_router())
     app.include_router(data_api.build_internal_router())  # 业务服务内部取数，外网到不了  # 学生填问卷：匿名，只读开放中的问卷
+    app.include_router(photo_api.build_router(require_user))  # 照片仓库：/api/photo/*，存 VPS 本地卷
     app.include_router(delegated.build_router(auth, require_user))  # 教务委派查询：/api/edu/*
     xingshi.install(app, auth)  # 星使只读连接器：/agent/v1/manifest、/agent/v1/releases/<版本>/invoke
 

@@ -7,7 +7,7 @@
 <title>星禾·教师智能工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261207.1141">
+<meta name="app-build" content="20261207.1239">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -1004,6 +1004,32 @@
   .log-body{font-size:15px;color:var(--ink-2);line-height:1.75;margin-top:5px;white-space:pre-wrap;word-break:break-word}
   .log-body.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
   .log-more{font-size:14.5px;color:var(--brand);margin-top:4px}
+  /* 聊天记录照片墙（2026-12-07）：按比例缩小显示，点开看原图 */
+  .log-ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;border-radius:var(--radius-sm);transition:box-shadow .12s}
+  .log-ph.drop-hot{box-shadow:0 0 0 2px var(--brand-line) inset}
+  .log-ph-item{position:relative;width:96px;height:96px;border-radius:var(--radius-sm);overflow:hidden;
+    background:var(--line-soft);border:1px solid var(--line);cursor:zoom-in}
+  .log-ph-item img{width:100%;height:100%;object-fit:contain;display:block}
+  .log-ph-item .log-ph-x{position:absolute;top:2px;right:2px;width:20px;height:20px;line-height:18px;
+    text-align:center;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:14px;cursor:pointer}
+  .log-ph-item .log-ph-pending{font-size:11px;color:var(--warn-deep);text-align:center;padding:0 4px;
+    display:flex;align-items:center;justify-content:center;height:100%}
+  .log-ph-item .log-ph-retry{position:absolute;left:2px;bottom:2px;font-size:11px;line-height:1.4;
+    padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.62);color:#fff;cursor:pointer}
+  .log-ph-add{width:96px;height:96px;border-radius:var(--radius-sm);border:1px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:13px;
+    cursor:pointer;background:transparent}
+  .log-ph-add:hover{border-color:var(--brand-line);color:var(--brand-deep)}
+
+  /* 原图查看器（独立容器，不用 #modalRoot） */
+  #photoViewerRoot{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.86);padding:32px}
+  #photoViewerRoot.on{display:flex}
+  #photoViewerRoot img{max-width:100%;max-height:calc(100vh - 64px);object-fit:contain;border-radius:4px}
+  #photoViewerRoot .pv-close{position:absolute;top:16px;right:24px;color:#fff;font-size:34px;
+    line-height:1;cursor:pointer;background:none;border:none;padding:4px 10px}
+  #photoViewerRoot .pv-tip{position:absolute;bottom:18px;left:0;right:0;text-align:center;
+    color:rgba(255,255,255,.7);font-size:13px}
 
   .addbar{
     display:flex;align-items:center;gap:8px;margin-bottom:12px;
@@ -5663,10 +5689,11 @@ body.login-mode .ai-fab { display: none; }
 .td-tag.s-lack{background:var(--warn-soft);color:var(--warn-deep)}
 
 /* ---------- 填写面板 ---------- */
-.td-ph{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.td-ph{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;border-radius:var(--radius-sm);transition:box-shadow .12s}
+.td-ph.drop-hot{box-shadow:0 0 0 2px var(--brand-line) inset;background:var(--brand-soft)}
 .td-ph-item{position:relative;width:88px;height:88px;border-radius:var(--radius-sm);overflow:hidden;
-  border:1px solid var(--line);background:var(--bg-c);display:flex;align-items:center;justify-content:center}
-.td-ph-item img{width:100%;height:100%;object-fit:cover}
+  border:1px solid var(--line);background:var(--bg-c);display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.td-ph-item img{width:100%;height:100%;object-fit:contain}
 .td-ph-item .td-ph-x{position:absolute;top:2px;right:2px;width:20px;height:20px;line-height:18px;
   text-align:center;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:13px;cursor:pointer}
 .td-ph-item .td-ph-pending{font-size:11px;color:var(--warn-deep);text-align:center;padding:0 4px}
@@ -6736,6 +6763,7 @@ body.login-mode #pageMotif{display:none}
 
 <div class="toasts" id="toasts"></div>
 <div id="modalRoot"></div>
+<div id="photoViewerRoot"></div>
 <div id="planEditLayer"></div>
 
 <button class="ai-fab" id="aiFab" data-nav="#/ai" title="问问小星：查学生、做诊断、出方案">
@@ -7109,6 +7137,48 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   function weekStart(s) {
     var w = weekday(s);
     return addDays(s, -(w === 0 ? 6 : w - 1));
+  }
+
+  /* 升学待办课次按现实自然周自动推进（2026-12-07）。
+   * 规则：老师手设一个课次当基准后，每跨一个自然周（周一 00:00 为界）自动 +2 课。
+   * 基准存在班级的 lesson_anchor_week（基准周周一）+ lesson_base_no（那周设的课次）。
+   * 注意 anchor 固定在基准周不动，靠周差一次算到位 —— 每周挪 anchor 会把
+   * 「基准+2」反复算成同一个数，课次就再也涨不上去。
+   *   当前课次 = lesson_base_no + (本周一 - 基准周一) / 7 * 2
+   * 关键点：
+   *   - 按现实周算，不从老师填写那天算 7 天 —— 周三填的，到下周也算跨了一周。
+   *   - 老班没基准：以本周一为基准、课次不动，不补历史（否则一打开就跳几十课）。
+   *   - 结课班不推进；基准跟到本周，复课后从当前课次续，不补欠的周。
+   *   - 老师手改课次时把基准重置为本周一（见 12-api.js updateClass）。
+   * 返回是否发生了改动（供 normalize 决定是否 save）。 */
+  function lessonAdvanceByWeek(cls, today) {
+    if (!cls || typeof cls !== 'object') return false;
+    var thisMon = weekStart(today);
+    var anchor = cls.lesson_anchor_week;
+    var cur = parseInt(cls.lesson_no, 10) || 1;
+    /* 老班/新建但没写入基准：立基准、课次不动 */
+    if (typeof anchor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) {
+      cls.lesson_anchor_week = thisMon;
+      cls.lesson_base_no = cur;
+      return true;
+    }
+    /* 结课班：只把基准跟到本周，推进暂停 */
+    if (cls.closed) {
+      if (anchor !== thisMon) {
+        cls.lesson_anchor_week = thisMon;
+        cls.lesson_base_no = cur;
+        return true;
+      }
+      return false;
+    }
+    var base = parseInt(cls.lesson_base_no, 10);
+    if (!(base >= 1)) { cls.lesson_base_no = cur; base = cur; }
+    var weeks = Math.floor(diffDays(anchor, thisMon) / 7);
+    if (weeks < 0) weeks = 0;   /* 系统时钟回拨，别把课次往回推 */
+    var next = Math.min(200, base + weeks * 2);
+    if (next === cur) return false;
+    cls.lesson_no = next;
+    return true;
   }
 
   /* 从班名猜开班日期：「1011」「1011 班」「10.11」「10月11」都算 10 月 11 日。
@@ -9286,6 +9356,16 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       db.settings.targetRate = (den > 0 && oldCount > 0 && oldCount <= den) ? oldCount / den : 0;
       save();
     }
+    /* 升学待办课次按现实自然周自动推进（2026-12-07）。
+     * 每次打开工作台（ensure / pull 云端后）跑一遍：基准周没到本周就 +2 课/周。
+     * 落库到 lesson_no，判定 / 提醒 / 管理后台读的都是推进后的值，不用各改一遍。
+     * 幂等：同一周内反复跑不会重复推进。 */
+    var lessonMoved = false;
+    (db.classes || []).forEach(function (c) {
+      if (lessonAdvanceByWeek(c, todayStr())) lessonMoved = true;
+    });
+    /* 注意 touched 在下方才用 var 初始化，这里不能并进去，末尾统一判断 lessonMoved。 */
+
     /* 老数据没有「结课」字段，补默认值；班和学生一条都不删，只是默认在课中。 */
     (db.classes || []).forEach(function (c) {
       if (typeof c.closed !== 'boolean') c.closed = false;
@@ -9475,7 +9555,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     if (!db.eduLocks.classes) db.eduLocks.classes = {};
     if (!db.eduLocks.students) db.eduLocks.students = {};
     if (!db.eduSync) db.eduSync = { at: '', classes: [] };
-    if (touched) save();
+    if (touched || lessonMoved) save();
     return db;
   }
 
@@ -10954,102 +11034,83 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     });
   }
 
-  /* ---------- 上传 ---------- */
-  async function todoUploadBlob(blob, path) {
-    var bucket = todoStorage();
-    if (!bucket) return { ok: false, error: '云存储没接上，检查网络' };
+  /* ---------- 上传 ----------
+   * 2026-12-07：改走自建照片仓库（/api/photo/*），不再依赖停服的旧云存储。
+   * 后端按登录身份分目录、自己生成文件名并返回 path；前端不再自己拼路径。
+   * 传 base64 JSON 而不是 multipart：网关没装 python-multipart，JSON 通道现成、上线零新增依赖。 */
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(String(fr.result || '').split(',').pop()); };
+        fr.onerror = function () { reject(new Error('读图片失败')); };
+        fr.readAsDataURL(blob);
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function apiPhotoUpload(blob, scope) {
     try {
-      var res = await bucket.upload(path, blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
-      if (res && res.error) return { ok: false, error: res.error.message || '上传失败' };
-      return { ok: true, path: path };
+      var b64 = await blobToBase64(blob);
+      var res = await fetch('/api/photo/upload', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: scope || 'todo', mime: 'image/jpeg', data: b64 })
+      });
+      var j = await res.json().catch(function () { return {}; });
+      if (!res.ok || !j.ok) return { ok: false, error: (j && j.error) || ('上传失败 ' + res.status) };
+      return { ok: true, path: j.path, bytes: j.bytes };
     } catch (e) {
       return { ok: false, error: (e && e.message) || '上传出错' };
     }
   }
 
-  /* 上传一张原图 + 一张缩略图，返回可存进主库的引用 */
+  /* 兼容旧签名：path 参数保留给补传队列，scope 由调用方显式传。 */
+  async function todoUploadBlob(blob, path, scope) {
+    return await apiPhotoUpload(blob, scope || 'todo');
+  }
+
+  /* 上传一张原图 + 一张缩略图，返回可存进主库的引用。
+   * scope 决定照片归属相册：todo（升学待办）/ chat（聊天记录）/ proof（阶段凭证）。 */
   async function todoUploadPhoto(file, ctx) {
     var c = ctx || {};
-    var uid = c.uid || '';
-    if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
+    var scope = c.scope || 'todo';
     var zip = await todoCompress(file, TODO_PHOTO_MAX);
     if (!zip.ok) return zip;
     var thumb = await todoThumbOf(zip.blob);
-    var stamp = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-    var base = 'users/' + uid + '/todo/' + (c.classId || 'c') + '/' + (c.studentId || 's') + '/' + stamp;
-    var mainPath = base + '.jpg';
-    var thumbPath = base + '_t.jpg';
 
-    var r1 = await todoUploadBlob(zip.blob, mainPath);
-    if (!r1.ok) return { ok: false, error: r1.error, zip: zip, mainPath: mainPath, thumb: thumb, thumbPath: thumbPath };
+    var r1 = await apiPhotoUpload(zip.blob, scope);
+    if (!r1.ok) return { ok: false, error: r1.error, zip: zip, thumb: thumb, scope: scope };
     /* 缩略图传不上不影响主图，列表回退到主图即可 */
-    var r2 = await todoUploadBlob(thumb, thumbPath);
+    var r2 = await apiPhotoUpload(thumb, scope);
 
     return {
       ok: true,
       photo: {
-        path: mainPath,
-        thumb: r2.ok ? thumbPath : '',
+        path: r1.path,
+        thumb: r2.ok ? r2.path : '',
         w: zip.w, h: zip.h, sha: zip.sha,
         size: zip.size || 0, at: Date.now()
       }
     };
   }
 
-  /* ---------- 读图：时效链接 ---------- */
-  var todoUrlCache = {};
-  async function todoPhotoUrl(path, thumb) {
+  /* ---------- 读图：自建仓库 /api/photo/<path> ----------
+   * 同源 URL，浏览器自动带天关 Cookie，不用签名链接。缓存交给 HTTP（后端发 max-age）。 */
+  function apiPhotoUrl(path) {
     var p = String(path || '');
-    if (!p) return '';
-    var key = p;
-    var hit = todoUrlCache[key];
-    if (hit && hit.exp > Date.now() + 60000) return hit.url;
-    var bucket = todoStorage();
-    if (!bucket) return '';
-    try {
-      var res = await bucket.createSignedUrl(p, 600);
-      var url = (res && (res.signedUrl || (res.data && res.data.signedUrl))) || '';
-      if (url) todoUrlCache[key] = { url: url, exp: Date.now() + 540000 };
-      return url;
-    } catch (e) {
-      return '';
-    }
+    return p ? '/api/photo/' + p.split('/').map(encodeURIComponent).join('/') : '';
   }
-
-  /* 批量取签名链接：矩阵里几十张缩略图，一个格子发一次请求会卡死。
-   * 走 createSignedUrls 一次拿一批（每批 40 个），带本地缓存。 */
+  async function todoPhotoUrl(path, thumb) {
+    return apiPhotoUrl(path);
+  }
+  /* 批量接口保留形状：新方案不需要批量换签名，直接拼 URL 返回。 */
   async function todoPhotoUrls(paths) {
     var out = {};
-    var need = [];
-    var now = Date.now();
     (paths || []).forEach(function (p) {
       var k = String(p || '');
-      if (!k) return;
-      var c = todoUrlCache[k];
-      if (c && c.exp > now + 60000) out[k] = c.url;
-      else need.push(k);
+      if (k) out[k] = apiPhotoUrl(k);
     });
-    if (!need.length) return out;
-    var bucket = todoStorage();
-    if (!bucket) return out;
-    for (var i = 0; i < need.length; i += 40) {
-      var chunk = need.slice(i, i + 40);
-      try {
-        var res = await bucket.createSignedUrls(chunk, 600);
-        var arr = res && (res.data || res);
-        if (Array.isArray(arr)) {
-          arr.forEach(function (x) {
-            if (!x) return;
-            var k = x.path || x.Path;
-            var u = x.signedUrl || x.signedURL || x.url;
-            if (k && u) {
-              out[k] = u;
-              todoUrlCache[k] = { url: u, exp: Date.now() + 540000 };
-            }
-          });
-        }
-      } catch (e) { /* 一批失败不影响别的 */ }
-    }
     return out;
   }
 
@@ -11123,21 +11184,24 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var sent = 0;
     for (var i = 0; i < all.length; i++) {
       var it = all[i];
-      var r1 = await todoUploadBlob(it.blob, it.mainPath);
+      var sc = it.scope || 'todo';
+      var r1 = await todoUploadBlob(it.blob, null, sc);
       if (!r1.ok) continue;
-      var thumbOk = false;
+      var thumbOk = false, thumbPath = '';
       if (it.thumb) {
-        thumbOk = (await todoUploadBlob(it.thumb, it.thumbPath)).ok;
+        var rt = await todoUploadBlob(it.thumb, null, sc);
+        thumbOk = !!rt.ok;
+        thumbPath = rt.ok ? rt.path : '';
       }
-      /* 找到那条挂着的记录，把 pending 项换成真路径 */
+      /* 找到那条挂着的记录，把 pending 项换成真路径（用后端返回的 path） */
       var rec = (db.todoLog || []).filter(function (x) { return x.id === it.recordId; })[0];
       if (rec && Array.isArray(rec.photos)) {
         rec.photos.forEach(function (p) {
           if (p && p.qkey === it.key) {
             delete p.pending;
             delete p.qkey;
-            p.path = it.mainPath;
-            p.thumb = thumbOk ? it.thumbPath : '';
+            p.path = r1.path;
+            p.thumb = thumbPath;
           }
         });
         rec.updated_at = Date.now();
@@ -11195,6 +11259,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var at = new Date().toISOString();
 
     var r = await cloud.database.from(HO_T_TEACHER).upsert({
+      /* id 必须稳定：没有它，后端每次 upsert 都会新建一行，
+       * 老师目录越攒越多，交接弹层里一个人会重复几十次。 */
+      id: 'teacher:' + uid,
       uid: uid, org_id: HO_ORG, teacher_name: name,
       campus: campus, active: true, updated_at: at
     });
@@ -11205,6 +11272,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var c = db.classes[ci];
       ids.push(String(c.id || ''));
       var cr = await cloud.database.from(HO_T_CLASS).upsert({
+        id: 'class:' + uid + ':' + String(c.id || ''),
         org_id: HO_ORG,
         teacher_uid: uid,
         class_id: String(c.id || ''),
@@ -11231,15 +11299,38 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return { ok: true, uid: uid, name: name, classes: ids.length, failed: failed };
   }
 
+  /* 目录表在 2026-12-07 之前没写稳定 id，同一个 uid / class_id 被同步了几十次。
+   * 后端已改成稳定 id，但旧脏行还在；这里按业务主键去重、保留最新一条，
+   * 免得交接弹层里一个老师出现十几遍。 */
+  function hoDedupeBy(rows, keyOf) {
+    var byKey = {};
+    (rows || []).forEach(function (x) {
+      var k = keyOf(x);
+      if (!k) return;
+      var at = String(x.updated_at || '');
+      var old = byKey[k];
+      if (!old || at >= String(old.updated_at || '')) byKey[k] = x;
+    });
+    return Object.keys(byKey).map(function (k) { return byKey[k]; });
+  }
+
   async function hoListTeachers(campus) {
     if (!initCloud()) return { ok: false, error: '云服务没连上' };
     var r = await cloud.database.from(HO_T_TEACHER)
-      .select('uid, teacher_name, campus, active')
+      .select('id, uid, teacher_name, campus, active, updated_at')
       .eq('active', true).order('teacher_name');
     if (r.error) return { ok: false, error: r.error.message || '老师目录读不到' };
-    var list = (r.data || []).filter(function (x) { return !!x.uid; });
+    var list = hoDedupeBy(r.data || [], function (x) { return String(x.uid || ''); })
+      .filter(function (x) {
+        var n = String(x.teacher_name || '').trim();
+        /* 名字是空的、或者只有数字（测试账号留下的 "1"）都不给选 */
+        return !!String(x.uid || '').trim() && !!n && !/^\d+$/.test(n);
+      });
     var c = String(campus || '').trim();
     if (c) list = list.filter(function (x) { return String(x.campus || '') === c; });
+    list.sort(function (a, b) {
+      return String(a.teacher_name || '').localeCompare(String(b.teacher_name || ''));
+    });
     return { ok: true, items: list.map(function (x) {
       return { uid: x.uid, name: String(x.teacher_name || ''), campus: String(x.campus || '') };
     }) };
@@ -11249,10 +11340,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     if (!teacherUid) return { ok: false, error: '请先选老师' };
     if (!initCloud()) return { ok: false, error: '云服务没连上' };
     var r = await cloud.database.from(HO_T_CLASS)
-      .select('teacher_uid, class_id, class_name, campus, level, closed, active')
+      .select('id, teacher_uid, class_id, class_name, campus, level, closed, active, updated_at')
       .eq('teacher_uid', teacherUid).eq('active', true).order('class_name');
     if (r.error) return { ok: false, error: r.error.message || '班级目录读不到' };
-    return { ok: true, items: (r.data || []).map(function (x) {
+    var list = hoDedupeBy(r.data || [], function (x) { return String(x.class_id || ''); });
+    list.sort(function (a, b) {
+      return String(a.class_name || '').localeCompare(String(b.class_name || ''));
+    });
+    return { ok: true, items: list.map(function (x) {
       return {
         teacherUid: x.teacher_uid, id: x.class_id, name: String(x.class_name || ''),
         campus: String(x.campus || ''), level: String(x.level || ''), closed: !!x.closed
@@ -11422,6 +11517,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return { ok: true, name: n };
     }
     var r = await cloud.database.from(HO_T_CAMPUS).upsert({
+      id: 'campus:' + HO_ORG + ':' + n,
       org_id: HO_ORG, name: n, sort_order: Date.now() % 1000000,
       active: true, updated_at: at
     });
@@ -12004,6 +12100,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     addDays: addDays,
     weekday: weekday,
     weekStart: weekStart,
+    lessonAdvanceByWeek: lessonAdvanceByWeek,
     guessOpenDate: guessOpenDate,
     parseHomeworkText: parseHomeworkText,
     parseStudentBatch: parseStudentBatch,
@@ -12340,9 +12437,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       if (one) {
         one.absent = absent; one.leave = leave; one.note = note; one.time = time;
       } else {
-        /* 课次自动推进（2026-11-28）：记一节课 = 这节上完了，进度自动 +1。
-         * 之前全靠老师在待办页手动改数字，漏一次后面全错。
-         * 只在「记的是最新一节」时推进，补录以前的课不能把进度顶飞。 */
+        /* 课次推进已改按现实自然周自动 +2（2026-12-07，见 01-base.js
+         * lessonAdvanceByWeek）。这里不再「记一节课 +1」——否则记一次课
+         * 加一次、周推进再加一次，课次会被顶飞，跟老师说的「下周到第 6 课」对不上。
+         * lesson_no 仍作为当时的快照存进记录，只用于回看，不再反过来改班级进度。 */
         var latest = '';
         db.lessons.forEach(function (x) {
           if (x.class_id === classId && String(x.date) > latest) latest = String(x.date);
@@ -12355,7 +12453,6 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           absent: absent, leave: leave, note: note, created_at: todayStr()
         };
         db.lessons.push(one);
-        if (advanced && one.lesson_no < 200) cls.lesson_no = one.lesson_no + 1;
       }
       save();
       return { ok: true, id: one.id, updated: wasExisting, advanced: advanced, lessonNo: cls.lesson_no };
@@ -14947,16 +15044,19 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           var t = RECORD_TYPES.filter(function (x) { return x.key === r.type; })[0];
           return {
             id: r.id, type: r.type, typeName: t ? t.name : r.type,
-            date: r.date, title: r.title, body: r.body, stageScore: r.stage_score
+            date: r.date, title: r.title, body: r.body, stageScore: r.stage_score,
+            photos: Array.isArray(r.photos) ? r.photos : []
           };
         });
     },
 
-    /* 跟进记录累积不覆盖（FR-S-4） */
+    /* 跟进记录累积不覆盖（FR-S-4）
+     * 2026-12-07：允许只传照片不写文字（照片也算内容）。photos 只存路径，不存字节。 */
     async addRecord(studentId, data) {
       ensure();
-      if (!data || (!String(data.title || '').trim() && !String(data.body || '').trim())) {
-        return { ok: false, error: '标题和正文至少填一项' };
+      var photos = Array.isArray(data && data.photos) ? data.photos : [];
+      if (!data || (!String(data.title || '').trim() && !String(data.body || '').trim() && !photos.length)) {
+        return { ok: false, error: '标题、正文、照片至少填一项' };
       }
       var rec = {
         id: 'r' + Date.now() + Math.floor(Math.random() * 1000),
@@ -14965,6 +15065,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         date: data.date || todayStr(),
         title: String(data.title).trim(),
         body: String(data.body || ''),
+        photos: photos,
         stage_score: '',
         created_at: todayStr()
       };
@@ -14981,6 +15082,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       if ('body' in patch) r.body = String(patch.body || '');
       if ('type' in patch) r.type = patch.type;
       if ('date' in patch) r.date = patch.date;
+      if ('photos' in patch) r.photos = Array.isArray(patch.photos) ? patch.photos : [];
       save();
       return { ok: true };
     },
@@ -15317,6 +15419,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
          * 两个都必填，不填就不知道该给这个班看什么清单。 */
         level: todoLevelOr(lvl),
         lesson_no: 1,
+        /* 课次自动推进基准（2026-12-07）：从建班这周起，每周一 +2 课。
+         * 老师改课次时会重置这两个字段，详见 updateClass 的 lessonNo 分支。 */
+        lesson_anchor_week: weekStart(todayStr()),
+        lesson_base_no: 1,
         /* 考核起点：这个班从第几课开始纳入升学待办。
          * 中途开始用的班设成当前课次，之前的不会被判逾期 ——
          * 否则一打开满屏红，老师直接不看这个页面了。 */
@@ -15377,6 +15483,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         if (isNaN(ln) || ln < 1) return { ok: false, error: '课次要从 1 开始' };
         if (ln > 200) return { ok: false, error: '课次超过 200 了，检查一下是不是填错' };
         c.lesson_no = ln;
+        /* 手改课次 = 重设自动推进的基准：从本周一算起，往后每周 +2。
+         * 不重置的话，老师今天改完下周又会被旧基准顶上去。 */
+        c.lesson_anchor_week = weekStart(todayStr());
+        c.lesson_base_no = ln;
       }
       if ('todoFrom' in patch) {
         var tf = parseInt(patch.todoFrom, 10);
@@ -17329,7 +17439,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
       /* 传不上去：记录里挂一个 pending 占位（不带字节），
        * 页面据此显示「待上传」，判定时不算证据 —— 不能假装成功。 */
-      var qkey = up.mainPath || ('q' + Date.now());
+      var qkey = 'q' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       rec.photos = (rec.photos || []).concat([{
         pending: true, qkey: qkey, w: up.zip ? up.zip.w : 0, h: up.zip ? up.zip.h : 0,
         sha: up.zip ? up.zip.sha : '', at: Date.now()
@@ -17339,7 +17449,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       await todoQueuePut({
         key: qkey, recordId: rec.id,
         classId: classId, studentId: studentId, taskId: taskId,
-        mainPath: up.mainPath, thumbPath: up.thumbPath,
+        scope: 'todo',
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null,
         at: Date.now()
       });
@@ -17350,7 +17460,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     async todoAddProofPhoto(classId, periodId, file) {
       var uid = await this.myUid();
       if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
-      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'p_' + periodId });
+      var up = await todoUploadPhoto(file, { uid: uid, scope: 'proof', classId: classId, studentId: 'p_' + periodId });
       var rec = todoProofOf(classId, periodId) || todoSetProof(classId, periodId, {});
       if (up.ok) {
         rec.photos = (rec.photos || []).concat([up.photo]);
@@ -17358,15 +17468,16 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         save();
         return { ok: true, queued: false };
       }
+      var qkey2 = 'q' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       rec.photos = (rec.photos || []).concat([{
-        pending: true, qkey: up.mainPath || ('q' + Date.now()), at: Date.now()
+        pending: true, qkey: qkey2, at: Date.now()
       }]);
       rec.updated_at = Date.now();
       save();
       await todoQueuePut({
-        key: up.mainPath || ('q' + Date.now()), recordId: rec.id,
+        key: qkey2, recordId: rec.id,
         classId: classId, studentId: 'p_' + periodId, taskId: '__proof__',
-        mainPath: up.mainPath, thumbPath: up.thumbPath,
+        scope: 'proof',
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null, at: Date.now()
       });
       return { ok: false, queued: true, error: up.error || '没传上去，已排队' };
@@ -17460,6 +17571,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   DB.todoTplSeed = todoTplSeed;
   DB.todoPhotoUrl = todoPhotoUrl;
   DB.todoPhotoUrls = todoPhotoUrls;
+  DB.apiPhotoUrl = apiPhotoUrl;
+  DB.todoUploadPhoto = todoUploadPhoto;
   DB.todoQueueCount = todoQueueCount;
   DB.todoCompress = todoCompress;
 
@@ -17726,7 +17839,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
            planKind: 'plan', planOpen: null, planDraft: null,
            /* 学生交接弹层：老师/班级目录从云端共享表读，不在代码里写死名字 */
            hoOpen: false, hoFromClass: '', hoMyClasses: [], hoStudents: [], hoSelected: {},
-           hoCampus: '', hoTeachers: [], hoClasses: [], hoTeacher: '', hoClass: '', hoBusy: false,
+           hoCampus: '', hoTeacherAll: [], hoTeachers: [], hoClasses: [], hoTeacher: '', hoClass: '', hoBusy: false,
            /* 校区候选由管理员在设置里维护；读不到云端时退回 CAMPUSES 常量 */
            campusOptions: [], isAdmin: false,
            showGroupEdit: false, grpHold: null, grpMsg: '',
@@ -20905,21 +21018,34 @@ async function tdNavWeek(delta) {
     });
     h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个，或点「全选」整班交接。</div></div></div>';
 
-    h += '<div class="fld"><label>校区筛选（可留空）</label><div>' +
-         '<input class="dtext" data-hocampus="1" list="hoCampusList" maxlength="40" ' +
-         'placeholder="留空显示全部老师" value="' + esc(campus) + '">' +
-         '<datalist id="hoCampusList">' +
-         ((S.campusOptions || [])).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') +
-         '</datalist></div></div>';
+    /* 先选校区，再选老师。候选 = 管理员维护的校区 + 老师目录里实际出现的校区，
+     * 免得某个老师填了新校区但后台候选没更新时，他被彻底筛掉。 */
+    var campusOpts = [];
+    function addCampusOpt(v) {
+      var n = String(v || '').trim();
+      if (n && campusOpts.indexOf(n) < 0) campusOpts.push(n);
+    }
+    (S.campusOptions || []).forEach(function (c) { addCampusOpt(c); });
+    (S.hoTeacherAll || []).forEach(function (t) { addCampusOpt(t.campus); });
+    addCampusOpt(campus);
 
-    h += '<div class="fld"><label>给哪位老师</label><div><select class="sel" data-hoteacher="1" style="width:100%">' +
+    h += '<div class="fld"><label>先选校区</label><div><select class="sel" data-hocampus="1" style="width:100%">' +
+         '<option value="">— 全部校区 —</option>' +
+         campusOpts.map(function (c) {
+           return '<option value="' + esc(c) + '"' + (c === campus ? ' selected' : '') + '>' + esc(c) + '</option>';
+         }).join('') +
+         '</select><div class="hint">选定校区后，下面只显示这个校区的老师</div></div></div>';
+
+    h += '<div class="fld"><label>再选老师</label><div><select class="sel" data-hoteacher="1" style="width:100%">' +
          '<option value="">— 选老师 —</option>' +
          teachers.map(function (t) {
            return '<option value="' + esc(t.uid) + '"' + (t.uid === S.hoTeacher ? ' selected' : '') + '>' +
                   esc(t.name) + (t.campus ? '（' + esc(t.campus) + '）' : '') + '</option>';
          }).join('') +
          '</select>' +
-         '<div class="hint">老师列表来自云端共享目录，新老师第一次登录就会出现在这里</div></div></div>';
+         '<div class="hint">' + (teachers.length
+           ? ('这个校区有 ' + teachers.length + ' 位老师。列表来自云端共享目录，新老师第一次登录后会出现。')
+           : '这个校区还没有老师，换个校区或选「全部校区」试试。') + '</div></div></div>';
 
     h += '<div class="fld"><label>转到哪个班</label><div><select class="sel" data-hoclassto="1" style="width:100%">' +
          '<option value="">— 先选老师 —</option>' +
@@ -22707,6 +22833,7 @@ async function tdNavWeek(delta) {
            '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + esc(ed ? ed.title : (draft ? draft.title : '')) + '">' +
            '</div>' +
            '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + esc(ed ? ed.body : (draft ? draft.body : '')) + '</textarea>' +
+           (type === 'chat' ? renderLogPhotoPicker() : '') +
            '<div class="rf-ops"><button class="c" data-cancellog="1">取消</button>' +
            '<button class="s" data-savelog="' + type + '">保存</button></div></div>';
     }
@@ -22762,9 +22889,103 @@ async function tdNavWeek(delta) {
            '<div class="log-ops"><button data-edlog="' + r.id + '">编辑</button>' +
            '<button class="del" data-dellog="' + r.id + '">删除</button></div></div>' +
            (r.body ? '<div class="log-body">' + esc(r.body) + '</div>' : '') +
+           logPhotoWallHtml(r.photos, r.id) +
            '</div>';
     });
     h += '</div>';
+    return h;
+  }
+
+  /* 聊天记录照片墙：缩略图按比例显示，点开看原图 */
+  function logPhotoWallHtml(photos, recId) {
+    var ps = Array.isArray(photos) ? photos : [];
+    if (!ps.length) return '';
+    var h = '<div class="log-ph">';
+    ps.forEach(function (p, i) {
+      if (!p) return;
+      if (p.pending) {
+        h += '<div class="log-ph-item"><span class="log-ph-pending">待上传</span>' +
+             '<span class="log-ph-x" data-logphdel="' + recId + ':' + i + '">×</span></div>';
+      } else {
+        var src = DB.apiPhotoUrl(p.thumb || p.path);
+        h += '<div class="log-ph-item" data-logphview="' + esc(p.path) + '" title="点开看原图">' +
+             '<img alt="照片" src="' + esc(src) + '">' +
+             '<span class="log-ph-x" data-logphdel="' + recId + ':' + i + '">×</span></div>';
+      }
+    });
+    h += '</div>';
+    return h;
+  }
+
+  /* 上传若干照片到当前编辑草稿。只把路径放进 S.logPhotos，字节不进主数据。 */
+  async function uploadLogPhotos(files, sid) {
+    if (!Array.isArray(S.logPhotos)) S.logPhotos = [];
+    for (var i = 0; i < files.length; i++) {
+      S.logPhotos.push({ pending: true, at: Date.now() });
+      refreshLogPhotoPicker();
+      var up = await DB.todoUploadPhoto(files[i], { scope: 'chat' });
+      S.logPhotos.pop();
+      if (up.ok) {
+        S.logPhotos.push(up.photo);
+      } else {
+        /* 传不上去：留占位，附字节到临时字段等补传（不进主数据，保存时剔除） */
+        S.logPhotos.push({ pending: true, at: Date.now(), _blob: up.zip ? up.zip.blob : null });
+      }
+      refreshLogPhotoPicker();
+    }
+    var pend = S.logPhotos.filter(function (p) { return p && p.pending; }).length;
+    if (pend) toast(pend + ' 张没传上去，联网后再试');
+  }
+
+  /* 只重画照片选择区，不重绘整个学生页——否则老师写了一半的正文会被冲掉 */
+  function refreshLogPhotoPicker() {
+    var host = document.getElementById('logPhotoPicker');
+    if (host) host.outerHTML = renderLogPhotoPicker();
+  }
+
+  /* 原图查看器：独立容器，不用 15 弹层共用的 #modalRoot。 */
+  function openPhotoViewer(path) {
+    var url = DB.apiPhotoUrl(path);
+    if (!url) return;
+    var root = document.getElementById('photoViewerRoot');
+    if (!root) return;
+    root.innerHTML = '<button class="pv-close" data-pvclose="1" aria-label="关闭">×</button>' +
+                     '<img src="' + esc(url) + '" alt="原图">' +
+                     '<div class="pv-tip">点空白处或按 Esc 关闭</div>';
+    root.classList.add('on');
+    root.onclick = function (e) {
+      if (e.target === root || (e.target && e.target.getAttribute && e.target.getAttribute('data-pvclose'))) {
+        closePhotoViewer();
+      }
+    };
+  }
+  function closePhotoViewer() {
+    var root = document.getElementById('photoViewerRoot');
+    if (!root) return;
+    root.classList.remove('on');
+    root.innerHTML = '';
+    root.onclick = null;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closePhotoViewer();
+  });
+
+  /* 表单里的照片选择区：已选照片可删，可继续加 */
+  function renderLogPhotoPicker() {
+    var ps = Array.isArray(S.logPhotos) ? S.logPhotos : [];
+    var h = '<div id="logPhotoPicker" style="margin:10px 0 4px"><div class="tip" style="font-size:13.5px;color:var(--ink-3);margin-bottom:6px">' +
+            '照片（可拖到这一页，也可点下面的按钮加）</div><div class="log-ph">';
+    ps.forEach(function (p, i) {
+      var src = p.pending ? '' : DB.apiPhotoUrl(p.thumb || p.path);
+      h += '<div class="log-ph-item">' +
+           (p.pending ? '<span class="log-ph-pending">待上传</span>'
+                      : '<img alt="照片" src="' + esc(src) + '">') +
+           (p.pending && p._blob ? '<span class="log-ph-retry" data-logphretry="' + i + '">重试</span>' : '') +
+           '<span class="log-ph-x" data-logphrm="' + i + '">×</span></div>';
+    });
+    h += '<div class="log-ph-add" data-logphadd="1">＋ 照片</div>' +
+         '<input type="file" id="logPhotoInput" accept="image/*" multiple style="display:none">' +
+         '</div></div>';
     return h;
   }
 
@@ -22850,6 +23071,12 @@ async function tdNavWeek(delta) {
     return LOG_AUDIO_RE.test(n);
   }
 
+  var LOG_IMAGE_RE = /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i;
+  function logFileIsImage(f) {
+    if (/^image\//.test(String((f && f.type) || ''))) return true;
+    return LOG_IMAGE_RE.test(String((f && f.name) || ''));
+  }
+
   /* 记事本存的文件常是 GBK，按 UTF-8 严格解会抛错，正好用来判断 */
   async function logReadTextFile(f) {
     var ab = await f.arrayBuffer();
@@ -22888,11 +23115,25 @@ async function tdNavWeek(delta) {
   }
 
   async function logDropFiles(files, tab, sid) {
-    var audio = [], texts = [];
+    var audio = [], texts = [], images = [];
     Array.prototype.forEach.call(files, function (f) {
       if (logFileIsAudio(f)) audio.push(f);
+      else if (logFileIsImage(f)) images.push(f);
       else texts.push(f);
     });
+
+    /* 照片：只有聊天记录页签收，且是追加到草稿，不冲掉正文 */
+    if (images.length) {
+      if (tab !== 'chat') { toast('照片请拖到「聊天记录」页签'); return; }
+      /* 表单已经开着就别重绘，保住老师写了一半的正文 */
+      if (!S.recForm || S.recFormType !== 'chat') {
+        S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+        await renderStudent(sid);
+      }
+      if (!Array.isArray(S.logPhotos)) S.logPhotos = [];
+      await uploadLogPhotos(images, sid);
+      return;
+    }
 
     /* 面板里已经有老师写了一半的东西，拖进来的会冲掉，先问一句 */
     var hasDraft = false;
@@ -26755,16 +26996,20 @@ async function tdNavWeek(delta) {
       var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
       roster.forEach(function (x) { S.hoSelected[x.id] = true; });
     }
-    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。 */
-    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = [];
+    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。
+     * 一次拉全部老师，校区切换在本地过滤，不用每切一次都等网络。 */
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = []; S.hoTeacherAll = [];
     renderAllModals();
     try {
-      var trAll = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = trAll.ok ? trAll.items : [];
+      var trAll = await DB.listHandoffTeachers('');
+      S.hoTeacherAll = trAll.ok ? trAll.items : [];
+      S.hoTeachers = S.hoTeacherAll.filter(function (x) {
+        return !S.hoCampus || String(x.campus || '') === S.hoCampus;
+      });
       if (!trAll.ok && trAll.error) toast('老师列表没拉到：' + trAll.error);
     } catch (e) {
       /* 以前这里不兜底，query 构造器少一个方法就整条链路静默失败 */
-      S.hoTeachers = [];
+      S.hoTeacherAll = []; S.hoTeachers = [];
       toast('老师列表没拉到：' + String((e && e.message) || e));
     }
     renderAllModals();
@@ -27636,8 +27881,7 @@ async function tdNavWeek(delta) {
       await go(S.currentHash || '#/');
       toast(rLs.updated ? '这次记录已更新'
         : ('已记一次课' +
-           (nAbs || nLv ? '，缺 ' + nAbs + ' 人' + (nLv ? '、请假 ' + nLv + ' 人' : '') : '，全员到课') +
-           (rLs.advanced ? ('　进度推进到第 ' + rLs.lessonNo + ' 课') : '　（补录旧课，进度不变）')));
+           (nAbs || nLv ? '，缺 ' + nAbs + ' 人' + (nLv ? '、请假 ' + nLv + ' 人' : '') : '，全员到课')));
       return;
     }
     if (t.closest('[data-lessondel]')) {
@@ -28940,17 +29184,74 @@ async function tdNavWeek(delta) {
       return;
     }
 
+    /* ---- 聊天记录照片 ---- */
+    var logphAdd = t.closest('[data-logphadd]');
+    if (logphAdd) {
+      var inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+      document.body.appendChild(inp);
+      inp.addEventListener('change', function () {
+        var files = inp.files ? Array.prototype.slice.call(inp.files) : [];
+        setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 600);
+        if (files.length) uploadLogPhotos(files, sid);
+      });
+      inp.click();
+      return;
+    }
+    var logphRetry = t.closest('[data-logphretry]');
+    if (logphRetry) {
+      var rti = parseInt(logphRetry.getAttribute('data-logphretry'), 10);
+      var retryItem = S.logPhotos[rti];
+      if (!retryItem || !retryItem._blob) { toast('这张图已不在草稿里，重新拖一次'); return; }
+      var upR = await DB.todoUploadPhoto(retryItem._blob, { scope: 'chat' });
+      if (upR.ok) S.logPhotos[rti] = upR.photo;
+      else toast(upR.error || '还是没传上去');
+      refreshLogPhotoPicker();
+      return;
+    }
+    var logphRm = t.closest('[data-logphrm]');
+    if (logphRm) {
+      var ri = parseInt(logphRm.getAttribute('data-logphrm'), 10);
+      if (Array.isArray(S.logPhotos) && ri >= 0 && ri < S.logPhotos.length) S.logPhotos.splice(ri, 1);
+      refreshLogPhotoPicker();
+      return;
+    }
+    var logphDel = t.closest('[data-logphdel]');
+    if (logphDel) {
+      var parts = logphDel.getAttribute('data-logphdel').split(':');
+      var ridDel = parts[0], idxDel = parseInt(parts[1], 10);
+      var recsDel = await DB.listRecords(sid);
+      var recDel = recsDel.filter(function (x) { return x.id === ridDel; })[0];
+      if (recDel && Array.isArray(recDel.photos) && idxDel >= 0 && idxDel < recDel.photos.length) {
+        var ph = recDel.photos[idxDel];
+        if (ph && ph.path && !ph.pending) {
+          try { await fetch('/api/photo/delete', { method: 'DELETE', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: ph.path }) }); } catch (e) {}
+        }
+        recDel.photos.splice(idxDel, 1);
+        await DB.updateRecord(ridDel, { photos: recDel.photos });
+        await renderStudent(sid);
+        toast('照片已删');
+      }
+      return;
+    }
+    var logphView = t.closest('[data-logphview]');
+    if (logphView) {
+      openPhotoViewer(logphView.getAttribute('data-logphview'));
+      return;
+    }
+
     var addLog = t.closest('[data-addlog]');
     if (addLog) {
       S.recForm = true; S.recFormType = addLog.getAttribute('data-addlog'); S.editLogId = null;
-      S.logDraft = null; S.logMsg = '';
+      S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       var lt = document.getElementById('logBody');
       if (lt) lt.focus();
       return;
     }
     if (t.closest('[data-cancellog]')) {
-      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       return;
     }
@@ -28960,14 +29261,18 @@ async function tdNavWeek(delta) {
         type: saveLog.getAttribute('data-savelog'),
         date: document.getElementById('logDate').value || DB.today(),
         title: document.getElementById('logTitle').value,
-        body: document.getElementById('logBody').value
+        body: document.getElementById('logBody').value,
+        /* 只存真正传上去的（有 path），pending 占位和临时字节不进主数据 */
+        photos: (Array.isArray(S.logPhotos) ? S.logPhotos : [])
+          .filter(function (p) { return p && !p.pending && p.path; })
+          .map(function (p) { return { path: p.path, thumb: p.thumb || '', w: p.w, h: p.h, sha: p.sha, size: p.size, at: p.at }; })
       };
       var wasEd = !!S.editLogId;
       var lr = wasEd
         ? await DB.updateRecord(S.editLogId, logData)
         : await DB.addRecord(sid, logData);
       if (!lr.ok) { toast(lr.error || '保存失败'); return; }
-      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       toast(wasEd ? '已修改' : '已保存');
       return;
@@ -28979,13 +29284,27 @@ async function tdNavWeek(delta) {
       S.recForm = true;
       S.editLogId = rid0;
       S.recFormType = (rec0 && (rec0.type === 'voice' || rec0.type === 'consult')) ? 'voice' : 'chat';
+      S.logPhotos = (rec0 && Array.isArray(rec0.photos)) ? JSON.parse(JSON.stringify(rec0.photos)) : [];
       await renderStudent(sid);
       return;
     }
     var delLog = t.closest('[data-dellog]');
     if (delLog) {
       if (!confirm('删掉这条记录？')) return;
-      await DB.deleteRecord(delLog.getAttribute('data-dellog'));
+      var ridDelRec = delLog.getAttribute('data-dellog');
+      /* 删除联动：记录里的照片文件也删掉，别在 VPS 上留孤儿 */
+      var recsDelRec = await DB.listRecords(sid);
+      var recDelRec = recsDelRec.filter(function (x) { return x.id === ridDelRec; })[0];
+      if (recDelRec && Array.isArray(recDelRec.photos)) {
+        for (var dpi = 0; dpi < recDelRec.photos.length; dpi++) {
+          var dp = recDelRec.photos[dpi];
+          if (dp && dp.path && !dp.pending) {
+            try { await fetch('/api/photo/delete', { method: 'DELETE', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: dp.path }) }); } catch (e) {}
+          }
+        }
+      }
+      await DB.deleteRecord(ridDelRec);
       await renderStudent(sid);
       toast('已删除');
       return;
@@ -29338,11 +29657,13 @@ async function tdNavWeek(delta) {
       return;
     }
 
-    /* 学生交接弹层：校区筛选 → 老师 → 目标班 */
+    /* 学生交接弹层：先选校区 → 再选老师 → 最后选目标班。
+     * 老师列表在打开弹层时已经全量拉过，这里只按校区过滤，避免切换时卡顿。 */
     if (t.hasAttribute('data-hocampus')) {
       S.hoCampus = String(t.value || '').trim().slice(0, 40);
-      var htr = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = htr.ok ? htr.items : [];
+      S.hoTeachers = (S.hoTeacherAll || []).filter(function (x) {
+        return !S.hoCampus || String(x.campus || '') === S.hoCampus;
+      });
       S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
       renderAllModals(); return;
     }
@@ -33882,6 +34203,48 @@ var qrcode = function() {
     inp.click();
   }
 
+  /* 升学待办照片墙拖放（2026-12-07）：把图片拖到弹层照片墙即可逐张录入。
+   * document 级委托，弹层重绘不用重新绑；只接管 #tdPhotoWall 内部，不影响别处拖拽。 */
+  function bindTodoPhotoDrop() {
+    if (window.__todoPhotoDropBound) return;
+    window.__todoPhotoDropBound = 1;
+    function wallOf(ev) {
+      var t = ev.target;
+      return (t && t.closest) ? t.closest('#tdPhotoWall') : null;
+    }
+    document.addEventListener('dragover', function (e) {
+      var wall = wallOf(e);
+      if (!wall) return;
+      var types = (e.dataTransfer && e.dataTransfer.types) || [];
+      if (Array.prototype.indexOf.call(types, 'Files') < 0) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+      wall.classList.add('drop-hot');
+    });
+    document.addEventListener('dragleave', function (e) {
+      var wall = wallOf(e);
+      if (wall && !wall.contains(e.relatedTarget)) wall.classList.remove('drop-hot');
+    });
+    document.addEventListener('drop', async function (e) {
+      var wall = wallOf(e);
+      if (!wall) return;
+      e.preventDefault();
+      wall.classList.remove('drop-hot');
+      if (!S.todoCell) { toast('先选中一个格子再拖照片'); return; }
+      var files = e.dataTransfer && e.dataTransfer.files;
+      var imgs = [];
+      Array.prototype.forEach.call(files || [], function (f) { if (logFileIsImage(f)) imgs.push(f); });
+      if (!imgs.length) { toast('只认图片（jpg / png / webp）'); return; }
+      var c = S.todoCell;
+      for (var i = 0; i < imgs.length; i++) {
+        var up = await DB.todoAddPhoto(c.classId, c.studentId, c.taskId, imgs[i]);
+        if (!up.ok && !up.queued) { toast(up.error || '有一张没传上去'); }
+      }
+      await todoRefreshAll(true);
+      toast('已录入 ' + imgs.length + ' 张');
+    });
+  }
+
   async function todoRefreshAll(keepCell) {
     await renderTodoBoard();
     if (keepCell && S.todoCell) await renderTodoCellModal();
@@ -34078,6 +34441,14 @@ var qrcode = function() {
       var dr = await DB.todoDropPhoto(c2.classId, c2.studentId, c2.taskId, idx);
       if (!dr.ok) { toast(dr.error || '删不掉'); return; }
       await todoRefreshAll(true);
+      return;
+    }
+
+    /* 点缩略图看原图（× 已被上面的删除分支拦截）
+     * 注意用 data-tdphoto 而不是 data-tdview：后者已被「视图切换」占用，会拦截点击。 */
+    var tdPhoto = t.closest('[data-tdphoto]');
+    if (tdPhoto) {
+      openPhotoViewer(tdPhoto.getAttribute('data-tdphoto'));
       return;
     }
 
@@ -34468,8 +34839,8 @@ var qrcode = function() {
          }).join('') + '</select></span>' +
          '<span class="td-level">' + esc(b.levelName) + '</span>' +
          '<span class="td-lesson"><span class="td-k">当前第</span>' +
-         '<input type="number" min="1" max="200" value="' + b.lessonNo + '" data-tdlesson="1" title="上完一节课就改一下">' +
-         '<span class="td-k">课</span></span>' +
+         '<input type="number" min="1" max="200" value="' + b.lessonNo + '" data-tdlesson="1" title="每周一自动 +2 课。这里手改一个数字，就从本周重新按每周 +2 算">' +
+         '<span class="td-k">课</span><span class="td-k" title="按现实自然周推进，每周一自动 +2；手改数字可重设基准" style="opacity:.72">· 每周自动 +2</span></span>' +
          '<span class="td-lesson" title="第几课之前的不纳入考核、不催">' +
          '<span class="td-k">考核自</span>' +
          '<input type="number" min="1" max="200" value="' + b.todoFrom + '" data-tdfrom="1">' +
@@ -35077,7 +35448,8 @@ var qrcode = function() {
           h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
                '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
         } else if (p.path) {
-          h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
+          h += '<div class="td-ph-item" data-tdphoto="' + esc(p.path) + '" title="点开看原图">' +
+               '<img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
                '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
         }
       });
@@ -35115,6 +35487,7 @@ var qrcode = function() {
         });
       })(imgs[i]);
     }
+    bindTodoPhotoDrop();
   }
 
   /* ---------- 登录页 ----------

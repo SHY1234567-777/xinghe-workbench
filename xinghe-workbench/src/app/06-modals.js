@@ -860,21 +860,34 @@
     });
     h += '</div><div class="hint">已经转出过的学生不能再转一次。可以一次选多个，或点「全选」整班交接。</div></div></div>';
 
-    h += '<div class="fld"><label>校区筛选（可留空）</label><div>' +
-         '<input class="dtext" data-hocampus="1" list="hoCampusList" maxlength="40" ' +
-         'placeholder="留空显示全部老师" value="' + esc(campus) + '">' +
-         '<datalist id="hoCampusList">' +
-         ((S.campusOptions || [])).map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') +
-         '</datalist></div></div>';
+    /* 先选校区，再选老师。候选 = 管理员维护的校区 + 老师目录里实际出现的校区，
+     * 免得某个老师填了新校区但后台候选没更新时，他被彻底筛掉。 */
+    var campusOpts = [];
+    function addCampusOpt(v) {
+      var n = String(v || '').trim();
+      if (n && campusOpts.indexOf(n) < 0) campusOpts.push(n);
+    }
+    (S.campusOptions || []).forEach(function (c) { addCampusOpt(c); });
+    (S.hoTeacherAll || []).forEach(function (t) { addCampusOpt(t.campus); });
+    addCampusOpt(campus);
 
-    h += '<div class="fld"><label>给哪位老师</label><div><select class="sel" data-hoteacher="1" style="width:100%">' +
+    h += '<div class="fld"><label>先选校区</label><div><select class="sel" data-hocampus="1" style="width:100%">' +
+         '<option value="">— 全部校区 —</option>' +
+         campusOpts.map(function (c) {
+           return '<option value="' + esc(c) + '"' + (c === campus ? ' selected' : '') + '>' + esc(c) + '</option>';
+         }).join('') +
+         '</select><div class="hint">选定校区后，下面只显示这个校区的老师</div></div></div>';
+
+    h += '<div class="fld"><label>再选老师</label><div><select class="sel" data-hoteacher="1" style="width:100%">' +
          '<option value="">— 选老师 —</option>' +
          teachers.map(function (t) {
            return '<option value="' + esc(t.uid) + '"' + (t.uid === S.hoTeacher ? ' selected' : '') + '>' +
                   esc(t.name) + (t.campus ? '（' + esc(t.campus) + '）' : '') + '</option>';
          }).join('') +
          '</select>' +
-         '<div class="hint">老师列表来自云端共享目录，新老师第一次登录就会出现在这里</div></div></div>';
+         '<div class="hint">' + (teachers.length
+           ? ('这个校区有 ' + teachers.length + ' 位老师。列表来自云端共享目录，新老师第一次登录后会出现。')
+           : '这个校区还没有老师，换个校区或选「全部校区」试试。') + '</div></div></div>';
 
     h += '<div class="fld"><label>转到哪个班</label><div><select class="sel" data-hoclassto="1" style="width:100%">' +
          '<option value="">— 先选老师 —</option>' +

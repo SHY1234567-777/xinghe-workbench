@@ -146,6 +146,48 @@
     return addDays(s, -(w === 0 ? 6 : w - 1));
   }
 
+  /* 升学待办课次按现实自然周自动推进（2026-12-07）。
+   * 规则：老师手设一个课次当基准后，每跨一个自然周（周一 00:00 为界）自动 +2 课。
+   * 基准存在班级的 lesson_anchor_week（基准周周一）+ lesson_base_no（那周设的课次）。
+   * 注意 anchor 固定在基准周不动，靠周差一次算到位 —— 每周挪 anchor 会把
+   * 「基准+2」反复算成同一个数，课次就再也涨不上去。
+   *   当前课次 = lesson_base_no + (本周一 - 基准周一) / 7 * 2
+   * 关键点：
+   *   - 按现实周算，不从老师填写那天算 7 天 —— 周三填的，到下周也算跨了一周。
+   *   - 老班没基准：以本周一为基准、课次不动，不补历史（否则一打开就跳几十课）。
+   *   - 结课班不推进；基准跟到本周，复课后从当前课次续，不补欠的周。
+   *   - 老师手改课次时把基准重置为本周一（见 12-api.js updateClass）。
+   * 返回是否发生了改动（供 normalize 决定是否 save）。 */
+  function lessonAdvanceByWeek(cls, today) {
+    if (!cls || typeof cls !== 'object') return false;
+    var thisMon = weekStart(today);
+    var anchor = cls.lesson_anchor_week;
+    var cur = parseInt(cls.lesson_no, 10) || 1;
+    /* 老班/新建但没写入基准：立基准、课次不动 */
+    if (typeof anchor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) {
+      cls.lesson_anchor_week = thisMon;
+      cls.lesson_base_no = cur;
+      return true;
+    }
+    /* 结课班：只把基准跟到本周，推进暂停 */
+    if (cls.closed) {
+      if (anchor !== thisMon) {
+        cls.lesson_anchor_week = thisMon;
+        cls.lesson_base_no = cur;
+        return true;
+      }
+      return false;
+    }
+    var base = parseInt(cls.lesson_base_no, 10);
+    if (!(base >= 1)) { cls.lesson_base_no = cur; base = cur; }
+    var weeks = Math.floor(diffDays(anchor, thisMon) / 7);
+    if (weeks < 0) weeks = 0;   /* 系统时钟回拨，别把课次往回推 */
+    var next = Math.min(200, base + weeks * 2);
+    if (next === cur) return false;
+    cls.lesson_no = next;
+    return true;
+  }
+
   /* 从班名猜开班日期：「1011」「1011 班」「10.11」「10月11」都算 10 月 11 日。
    * 「星二班」「周二晚班」这种没有可解析数字的返回 null，让老师自己选。
    * 推出来的日期如果还没到（比如今年 12 月的班），退到去年 ——

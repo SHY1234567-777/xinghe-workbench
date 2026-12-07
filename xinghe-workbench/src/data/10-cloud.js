@@ -366,6 +366,16 @@
       db.settings.targetRate = (den > 0 && oldCount > 0 && oldCount <= den) ? oldCount / den : 0;
       save();
     }
+    /* 升学待办课次按现实自然周自动推进（2026-12-07）。
+     * 每次打开工作台（ensure / pull 云端后）跑一遍：基准周没到本周就 +2 课/周。
+     * 落库到 lesson_no，判定 / 提醒 / 管理后台读的都是推进后的值，不用各改一遍。
+     * 幂等：同一周内反复跑不会重复推进。 */
+    var lessonMoved = false;
+    (db.classes || []).forEach(function (c) {
+      if (lessonAdvanceByWeek(c, todayStr())) lessonMoved = true;
+    });
+    /* 注意 touched 在下方才用 var 初始化，这里不能并进去，末尾统一判断 lessonMoved。 */
+
     /* 老数据没有「结课」字段，补默认值；班和学生一条都不删，只是默认在课中。 */
     (db.classes || []).forEach(function (c) {
       if (typeof c.closed !== 'boolean') c.closed = false;
@@ -555,7 +565,7 @@
     if (!db.eduLocks.classes) db.eduLocks.classes = {};
     if (!db.eduLocks.students) db.eduLocks.students = {};
     if (!db.eduSync) db.eduSync = { at: '', classes: [] };
-    if (touched) save();
+    if (touched || lessonMoved) save();
     return db;
   }
 

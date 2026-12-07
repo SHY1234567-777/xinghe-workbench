@@ -234,6 +234,7 @@
            '<input class="title" id="logTitle" placeholder="一句话标题（可不填）" value="' + esc(ed ? ed.title : (draft ? draft.title : '')) + '">' +
            '</div>' +
            '<textarea class="rf-body" id="logBody" placeholder="把' + label + '内容整段粘进来，不限长度" style="min-height:110px">' + esc(ed ? ed.body : (draft ? draft.body : '')) + '</textarea>' +
+           (type === 'chat' ? renderLogPhotoPicker() : '') +
            '<div class="rf-ops"><button class="c" data-cancellog="1">取消</button>' +
            '<button class="s" data-savelog="' + type + '">保存</button></div></div>';
     }
@@ -289,9 +290,103 @@
            '<div class="log-ops"><button data-edlog="' + r.id + '">编辑</button>' +
            '<button class="del" data-dellog="' + r.id + '">删除</button></div></div>' +
            (r.body ? '<div class="log-body">' + esc(r.body) + '</div>' : '') +
+           logPhotoWallHtml(r.photos, r.id) +
            '</div>';
     });
     h += '</div>';
+    return h;
+  }
+
+  /* 聊天记录照片墙：缩略图按比例显示，点开看原图 */
+  function logPhotoWallHtml(photos, recId) {
+    var ps = Array.isArray(photos) ? photos : [];
+    if (!ps.length) return '';
+    var h = '<div class="log-ph">';
+    ps.forEach(function (p, i) {
+      if (!p) return;
+      if (p.pending) {
+        h += '<div class="log-ph-item"><span class="log-ph-pending">待上传</span>' +
+             '<span class="log-ph-x" data-logphdel="' + recId + ':' + i + '">×</span></div>';
+      } else {
+        var src = DB.apiPhotoUrl(p.thumb || p.path);
+        h += '<div class="log-ph-item" data-logphview="' + esc(p.path) + '" title="点开看原图">' +
+             '<img alt="照片" src="' + esc(src) + '">' +
+             '<span class="log-ph-x" data-logphdel="' + recId + ':' + i + '">×</span></div>';
+      }
+    });
+    h += '</div>';
+    return h;
+  }
+
+  /* 上传若干照片到当前编辑草稿。只把路径放进 S.logPhotos，字节不进主数据。 */
+  async function uploadLogPhotos(files, sid) {
+    if (!Array.isArray(S.logPhotos)) S.logPhotos = [];
+    for (var i = 0; i < files.length; i++) {
+      S.logPhotos.push({ pending: true, at: Date.now() });
+      refreshLogPhotoPicker();
+      var up = await DB.todoUploadPhoto(files[i], { scope: 'chat' });
+      S.logPhotos.pop();
+      if (up.ok) {
+        S.logPhotos.push(up.photo);
+      } else {
+        /* 传不上去：留占位，附字节到临时字段等补传（不进主数据，保存时剔除） */
+        S.logPhotos.push({ pending: true, at: Date.now(), _blob: up.zip ? up.zip.blob : null });
+      }
+      refreshLogPhotoPicker();
+    }
+    var pend = S.logPhotos.filter(function (p) { return p && p.pending; }).length;
+    if (pend) toast(pend + ' 张没传上去，联网后再试');
+  }
+
+  /* 只重画照片选择区，不重绘整个学生页——否则老师写了一半的正文会被冲掉 */
+  function refreshLogPhotoPicker() {
+    var host = document.getElementById('logPhotoPicker');
+    if (host) host.outerHTML = renderLogPhotoPicker();
+  }
+
+  /* 原图查看器：独立容器，不用 15 弹层共用的 #modalRoot。 */
+  function openPhotoViewer(path) {
+    var url = DB.apiPhotoUrl(path);
+    if (!url) return;
+    var root = document.getElementById('photoViewerRoot');
+    if (!root) return;
+    root.innerHTML = '<button class="pv-close" data-pvclose="1" aria-label="关闭">×</button>' +
+                     '<img src="' + esc(url) + '" alt="原图">' +
+                     '<div class="pv-tip">点空白处或按 Esc 关闭</div>';
+    root.classList.add('on');
+    root.onclick = function (e) {
+      if (e.target === root || (e.target && e.target.getAttribute && e.target.getAttribute('data-pvclose'))) {
+        closePhotoViewer();
+      }
+    };
+  }
+  function closePhotoViewer() {
+    var root = document.getElementById('photoViewerRoot');
+    if (!root) return;
+    root.classList.remove('on');
+    root.innerHTML = '';
+    root.onclick = null;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closePhotoViewer();
+  });
+
+  /* 表单里的照片选择区：已选照片可删，可继续加 */
+  function renderLogPhotoPicker() {
+    var ps = Array.isArray(S.logPhotos) ? S.logPhotos : [];
+    var h = '<div id="logPhotoPicker" style="margin:10px 0 4px"><div class="tip" style="font-size:13.5px;color:var(--ink-3);margin-bottom:6px">' +
+            '照片（可拖到这一页，也可点下面的按钮加）</div><div class="log-ph">';
+    ps.forEach(function (p, i) {
+      var src = p.pending ? '' : DB.apiPhotoUrl(p.thumb || p.path);
+      h += '<div class="log-ph-item">' +
+           (p.pending ? '<span class="log-ph-pending">待上传</span>'
+                      : '<img alt="照片" src="' + esc(src) + '">') +
+           (p.pending && p._blob ? '<span class="log-ph-retry" data-logphretry="' + i + '">重试</span>' : '') +
+           '<span class="log-ph-x" data-logphrm="' + i + '">×</span></div>';
+    });
+    h += '<div class="log-ph-add" data-logphadd="1">＋ 照片</div>' +
+         '<input type="file" id="logPhotoInput" accept="image/*" multiple style="display:none">' +
+         '</div></div>';
     return h;
   }
 
@@ -377,6 +472,12 @@
     return LOG_AUDIO_RE.test(n);
   }
 
+  var LOG_IMAGE_RE = /\.(jpe?g|png|webp|heic|heif|gif|bmp)$/i;
+  function logFileIsImage(f) {
+    if (/^image\//.test(String((f && f.type) || ''))) return true;
+    return LOG_IMAGE_RE.test(String((f && f.name) || ''));
+  }
+
   /* 记事本存的文件常是 GBK，按 UTF-8 严格解会抛错，正好用来判断 */
   async function logReadTextFile(f) {
     var ab = await f.arrayBuffer();
@@ -415,11 +516,25 @@
   }
 
   async function logDropFiles(files, tab, sid) {
-    var audio = [], texts = [];
+    var audio = [], texts = [], images = [];
     Array.prototype.forEach.call(files, function (f) {
       if (logFileIsAudio(f)) audio.push(f);
+      else if (logFileIsImage(f)) images.push(f);
       else texts.push(f);
     });
+
+    /* 照片：只有聊天记录页签收，且是追加到草稿，不冲掉正文 */
+    if (images.length) {
+      if (tab !== 'chat') { toast('照片请拖到「聊天记录」页签'); return; }
+      /* 表单已经开着就别重绘，保住老师写了一半的正文 */
+      if (!S.recForm || S.recFormType !== 'chat') {
+        S.recForm = true; S.recFormType = 'chat'; S.editLogId = null;
+        await renderStudent(sid);
+      }
+      if (!Array.isArray(S.logPhotos)) S.logPhotos = [];
+      await uploadLogPhotos(images, sid);
+      return;
+    }
 
     /* 面板里已经有老师写了一半的东西，拖进来的会冲掉，先问一句 */
     var hasDraft = false;

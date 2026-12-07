@@ -45,7 +45,7 @@
            planKind: 'plan', planOpen: null, planDraft: null,
            /* 学生交接弹层：老师/班级目录从云端共享表读，不在代码里写死名字 */
            hoOpen: false, hoFromClass: '', hoMyClasses: [], hoStudents: [], hoSelected: {},
-           hoCampus: '', hoTeachers: [], hoClasses: [], hoTeacher: '', hoClass: '', hoBusy: false,
+           hoCampus: '', hoTeacherAll: [], hoTeachers: [], hoClasses: [], hoTeacher: '', hoClass: '', hoBusy: false,
            /* 校区候选由管理员在设置里维护；读不到云端时退回 CAMPUSES 常量 */
            campusOptions: [], isAdmin: false,
            showGroupEdit: false, grpHold: null, grpMsg: '',

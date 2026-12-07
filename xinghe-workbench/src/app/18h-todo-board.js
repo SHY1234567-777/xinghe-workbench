@@ -104,8 +104,8 @@
          }).join('') + '</select></span>' +
          '<span class="td-level">' + esc(b.levelName) + '</span>' +
          '<span class="td-lesson"><span class="td-k">当前第</span>' +
-         '<input type="number" min="1" max="200" value="' + b.lessonNo + '" data-tdlesson="1" title="上完一节课就改一下">' +
-         '<span class="td-k">课</span></span>' +
+         '<input type="number" min="1" max="200" value="' + b.lessonNo + '" data-tdlesson="1" title="每周一自动 +2 课。这里手改一个数字，就从本周重新按每周 +2 算">' +
+         '<span class="td-k">课</span><span class="td-k" title="按现实自然周推进，每周一自动 +2；手改数字可重设基准" style="opacity:.72">· 每周自动 +2</span></span>' +
          '<span class="td-lesson" title="第几课之前的不纳入考核、不催">' +
          '<span class="td-k">考核自</span>' +
          '<input type="number" min="1" max="200" value="' + b.todoFrom + '" data-tdfrom="1">' +
@@ -713,7 +713,8 @@
           h += '<div class="td-ph-item"><span class="td-ph-pending">待上传</span>' +
                '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
         } else if (p.path) {
-          h += '<div class="td-ph-item"><img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
+          h += '<div class="td-ph-item" data-tdphoto="' + esc(p.path) + '" title="点开看原图">' +
+               '<img alt="照片" data-tdimg="' + esc(p.thumb || p.path) + '">' +
                '<span class="td-ph-x" data-tdphotodel="' + i + '">×</span></div>';
         }
       });
@@ -751,4 +752,5 @@
         });
       })(imgs[i]);
     }
+    bindTodoPhotoDrop();
   }

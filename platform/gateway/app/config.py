@@ -75,6 +75,10 @@ class GatewaySettings:
 
     static_dir: Path = field(default_factory=lambda: _path("GATEWAY_STATIC_DIR", "../../xinghe-workbench"))
 
+    photo_dir: Path = field(default_factory=lambda: _path("PHOTO_DIR", "data/photos"))
+    """照片文件存放目录。生产由 compose 注入 PHOTO_DIR=/app/data/photos（gateway 数据卷），
+    本地开发默认落到项目内 data/photos。用 _path 保证相对路径按 BASE_DIR 解析。"""
+
     public_base_url: str = field(
         default_factory=lambda: os.getenv("PUBLIC_BASE_URL", "http://localhost:5173").rstrip("/")
     )

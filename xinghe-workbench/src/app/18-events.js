@@ -129,16 +129,20 @@
       var roster = (S.hoStudents || []).filter(function (x) { return x.classId === S.hoFromClass && !x.transferredOut; });
       roster.forEach(function (x) { S.hoSelected[x.id] = true; });
     }
-    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。 */
-    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = [];
+    /* 先把弹层画出来，再去拉老师目录：网络慢或接口报错都不该让按钮看起来「没反应」。
+     * 一次拉全部老师，校区切换在本地过滤，不用每切一次都等网络。 */
+    S.hoTeacher = ''; S.hoClasses = []; S.hoClass = ''; S.hoTeachers = []; S.hoTeacherAll = [];
     renderAllModals();
     try {
-      var trAll = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = trAll.ok ? trAll.items : [];
+      var trAll = await DB.listHandoffTeachers('');
+      S.hoTeacherAll = trAll.ok ? trAll.items : [];
+      S.hoTeachers = S.hoTeacherAll.filter(function (x) {
+        return !S.hoCampus || String(x.campus || '') === S.hoCampus;
+      });
       if (!trAll.ok && trAll.error) toast('老师列表没拉到：' + trAll.error);
     } catch (e) {
       /* 以前这里不兜底，query 构造器少一个方法就整条链路静默失败 */
-      S.hoTeachers = [];
+      S.hoTeacherAll = []; S.hoTeachers = [];
       toast('老师列表没拉到：' + String((e && e.message) || e));
     }
     renderAllModals();
@@ -1010,8 +1014,7 @@
       await go(S.currentHash || '#/');
       toast(rLs.updated ? '这次记录已更新'
         : ('已记一次课' +
-           (nAbs || nLv ? '，缺 ' + nAbs + ' 人' + (nLv ? '、请假 ' + nLv + ' 人' : '') : '，全员到课') +
-           (rLs.advanced ? ('　进度推进到第 ' + rLs.lessonNo + ' 课') : '　（补录旧课，进度不变）')));
+           (nAbs || nLv ? '，缺 ' + nAbs + ' 人' + (nLv ? '、请假 ' + nLv + ' 人' : '') : '，全员到课')));
       return;
     }
     if (t.closest('[data-lessondel]')) {
@@ -2314,17 +2317,74 @@
       return;
     }
 
+    /* ---- 聊天记录照片 ---- */
+    var logphAdd = t.closest('[data-logphadd]');
+    if (logphAdd) {
+      var inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+      document.body.appendChild(inp);
+      inp.addEventListener('change', function () {
+        var files = inp.files ? Array.prototype.slice.call(inp.files) : [];
+        setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 600);
+        if (files.length) uploadLogPhotos(files, sid);
+      });
+      inp.click();
+      return;
+    }
+    var logphRetry = t.closest('[data-logphretry]');
+    if (logphRetry) {
+      var rti = parseInt(logphRetry.getAttribute('data-logphretry'), 10);
+      var retryItem = S.logPhotos[rti];
+      if (!retryItem || !retryItem._blob) { toast('这张图已不在草稿里，重新拖一次'); return; }
+      var upR = await DB.todoUploadPhoto(retryItem._blob, { scope: 'chat' });
+      if (upR.ok) S.logPhotos[rti] = upR.photo;
+      else toast(upR.error || '还是没传上去');
+      refreshLogPhotoPicker();
+      return;
+    }
+    var logphRm = t.closest('[data-logphrm]');
+    if (logphRm) {
+      var ri = parseInt(logphRm.getAttribute('data-logphrm'), 10);
+      if (Array.isArray(S.logPhotos) && ri >= 0 && ri < S.logPhotos.length) S.logPhotos.splice(ri, 1);
+      refreshLogPhotoPicker();
+      return;
+    }
+    var logphDel = t.closest('[data-logphdel]');
+    if (logphDel) {
+      var parts = logphDel.getAttribute('data-logphdel').split(':');
+      var ridDel = parts[0], idxDel = parseInt(parts[1], 10);
+      var recsDel = await DB.listRecords(sid);
+      var recDel = recsDel.filter(function (x) { return x.id === ridDel; })[0];
+      if (recDel && Array.isArray(recDel.photos) && idxDel >= 0 && idxDel < recDel.photos.length) {
+        var ph = recDel.photos[idxDel];
+        if (ph && ph.path && !ph.pending) {
+          try { await fetch('/api/photo/delete', { method: 'DELETE', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: ph.path }) }); } catch (e) {}
+        }
+        recDel.photos.splice(idxDel, 1);
+        await DB.updateRecord(ridDel, { photos: recDel.photos });
+        await renderStudent(sid);
+        toast('照片已删');
+      }
+      return;
+    }
+    var logphView = t.closest('[data-logphview]');
+    if (logphView) {
+      openPhotoViewer(logphView.getAttribute('data-logphview'));
+      return;
+    }
+
     var addLog = t.closest('[data-addlog]');
     if (addLog) {
       S.recForm = true; S.recFormType = addLog.getAttribute('data-addlog'); S.editLogId = null;
-      S.logDraft = null; S.logMsg = '';
+      S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       var lt = document.getElementById('logBody');
       if (lt) lt.focus();
       return;
     }
     if (t.closest('[data-cancellog]')) {
-      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       return;
     }
@@ -2334,14 +2394,18 @@
         type: saveLog.getAttribute('data-savelog'),
         date: document.getElementById('logDate').value || DB.today(),
         title: document.getElementById('logTitle').value,
-        body: document.getElementById('logBody').value
+        body: document.getElementById('logBody').value,
+        /* 只存真正传上去的（有 path），pending 占位和临时字节不进主数据 */
+        photos: (Array.isArray(S.logPhotos) ? S.logPhotos : [])
+          .filter(function (p) { return p && !p.pending && p.path; })
+          .map(function (p) { return { path: p.path, thumb: p.thumb || '', w: p.w, h: p.h, sha: p.sha, size: p.size, at: p.at }; })
       };
       var wasEd = !!S.editLogId;
       var lr = wasEd
         ? await DB.updateRecord(S.editLogId, logData)
         : await DB.addRecord(sid, logData);
       if (!lr.ok) { toast(lr.error || '保存失败'); return; }
-      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = '';
+      S.recForm = false; S.editLogId = null; S.logDraft = null; S.logMsg = ''; S.logPhotos = [];
       await renderStudent(sid);
       toast(wasEd ? '已修改' : '已保存');
       return;
@@ -2353,13 +2417,27 @@
       S.recForm = true;
       S.editLogId = rid0;
       S.recFormType = (rec0 && (rec0.type === 'voice' || rec0.type === 'consult')) ? 'voice' : 'chat';
+      S.logPhotos = (rec0 && Array.isArray(rec0.photos)) ? JSON.parse(JSON.stringify(rec0.photos)) : [];
       await renderStudent(sid);
       return;
     }
     var delLog = t.closest('[data-dellog]');
     if (delLog) {
       if (!confirm('删掉这条记录？')) return;
-      await DB.deleteRecord(delLog.getAttribute('data-dellog'));
+      var ridDelRec = delLog.getAttribute('data-dellog');
+      /* 删除联动：记录里的照片文件也删掉，别在 VPS 上留孤儿 */
+      var recsDelRec = await DB.listRecords(sid);
+      var recDelRec = recsDelRec.filter(function (x) { return x.id === ridDelRec; })[0];
+      if (recDelRec && Array.isArray(recDelRec.photos)) {
+        for (var dpi = 0; dpi < recDelRec.photos.length; dpi++) {
+          var dp = recDelRec.photos[dpi];
+          if (dp && dp.path && !dp.pending) {
+            try { await fetch('/api/photo/delete', { method: 'DELETE', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: dp.path }) }); } catch (e) {}
+          }
+        }
+      }
+      await DB.deleteRecord(ridDelRec);
       await renderStudent(sid);
       toast('已删除');
       return;
@@ -2712,11 +2790,13 @@
       return;
     }
 
-    /* 学生交接弹层：校区筛选 → 老师 → 目标班 */
+    /* 学生交接弹层：先选校区 → 再选老师 → 最后选目标班。
+     * 老师列表在打开弹层时已经全量拉过，这里只按校区过滤，避免切换时卡顿。 */
     if (t.hasAttribute('data-hocampus')) {
       S.hoCampus = String(t.value || '').trim().slice(0, 40);
-      var htr = await DB.listHandoffTeachers(S.hoCampus);
-      S.hoTeachers = htr.ok ? htr.items : [];
+      S.hoTeachers = (S.hoTeacherAll || []).filter(function (x) {
+        return !S.hoCampus || String(x.campus || '') === S.hoCampus;
+      });
       S.hoTeacher = ''; S.hoClasses = []; S.hoClass = '';
       renderAllModals(); return;
     }

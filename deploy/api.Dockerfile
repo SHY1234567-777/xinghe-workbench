@@ -19,6 +19,10 @@ COPY xinghe-workbench/templates ./templates
 COPY xinghe-workbench/icons ./icons
 COPY xinghe-workbench/index.html xinghe-workbench/manifest.json xinghe-workbench/sw.js ./
 
+# 微信提醒用 vm 跑网页版数据层（源在 src/data，不再是 lib/cici-data 副本）。
+# 2026-12-07：这条漏了导致线上报 ENOENT scandir '/app/src/data'，微信提醒全停。
+COPY xinghe-workbench/src/data ./src/data
+
 # 提醒状态、日志、快照都写在 data/ 下，挂卷持久化
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node

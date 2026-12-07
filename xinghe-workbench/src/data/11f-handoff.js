@@ -43,6 +43,9 @@
     var at = new Date().toISOString();
 
     var r = await cloud.database.from(HO_T_TEACHER).upsert({
+      /* id 必须稳定：没有它，后端每次 upsert 都会新建一行，
+       * 老师目录越攒越多，交接弹层里一个人会重复几十次。 */
+      id: 'teacher:' + uid,
       uid: uid, org_id: HO_ORG, teacher_name: name,
       campus: campus, active: true, updated_at: at
     });
@@ -53,6 +56,7 @@
       var c = db.classes[ci];
       ids.push(String(c.id || ''));
       var cr = await cloud.database.from(HO_T_CLASS).upsert({
+        id: 'class:' + uid + ':' + String(c.id || ''),
         org_id: HO_ORG,
         teacher_uid: uid,
         class_id: String(c.id || ''),
@@ -79,15 +83,38 @@
     return { ok: true, uid: uid, name: name, classes: ids.length, failed: failed };
   }
 
+  /* 目录表在 2026-12-07 之前没写稳定 id，同一个 uid / class_id 被同步了几十次。
+   * 后端已改成稳定 id，但旧脏行还在；这里按业务主键去重、保留最新一条，
+   * 免得交接弹层里一个老师出现十几遍。 */
+  function hoDedupeBy(rows, keyOf) {
+    var byKey = {};
+    (rows || []).forEach(function (x) {
+      var k = keyOf(x);
+      if (!k) return;
+      var at = String(x.updated_at || '');
+      var old = byKey[k];
+      if (!old || at >= String(old.updated_at || '')) byKey[k] = x;
+    });
+    return Object.keys(byKey).map(function (k) { return byKey[k]; });
+  }
+
   async function hoListTeachers(campus) {
     if (!initCloud()) return { ok: false, error: '云服务没连上' };
     var r = await cloud.database.from(HO_T_TEACHER)
-      .select('uid, teacher_name, campus, active')
+      .select('id, uid, teacher_name, campus, active, updated_at')
       .eq('active', true).order('teacher_name');
     if (r.error) return { ok: false, error: r.error.message || '老师目录读不到' };
-    var list = (r.data || []).filter(function (x) { return !!x.uid; });
+    var list = hoDedupeBy(r.data || [], function (x) { return String(x.uid || ''); })
+      .filter(function (x) {
+        var n = String(x.teacher_name || '').trim();
+        /* 名字是空的、或者只有数字（测试账号留下的 "1"）都不给选 */
+        return !!String(x.uid || '').trim() && !!n && !/^\d+$/.test(n);
+      });
     var c = String(campus || '').trim();
     if (c) list = list.filter(function (x) { return String(x.campus || '') === c; });
+    list.sort(function (a, b) {
+      return String(a.teacher_name || '').localeCompare(String(b.teacher_name || ''));
+    });
     return { ok: true, items: list.map(function (x) {
       return { uid: x.uid, name: String(x.teacher_name || ''), campus: String(x.campus || '') };
     }) };
@@ -97,10 +124,14 @@
     if (!teacherUid) return { ok: false, error: '请先选老师' };
     if (!initCloud()) return { ok: false, error: '云服务没连上' };
     var r = await cloud.database.from(HO_T_CLASS)
-      .select('teacher_uid, class_id, class_name, campus, level, closed, active')
+      .select('id, teacher_uid, class_id, class_name, campus, level, closed, active, updated_at')
       .eq('teacher_uid', teacherUid).eq('active', true).order('class_name');
     if (r.error) return { ok: false, error: r.error.message || '班级目录读不到' };
-    return { ok: true, items: (r.data || []).map(function (x) {
+    var list = hoDedupeBy(r.data || [], function (x) { return String(x.class_id || ''); });
+    list.sort(function (a, b) {
+      return String(a.class_name || '').localeCompare(String(b.class_name || ''));
+    });
+    return { ok: true, items: list.map(function (x) {
       return {
         teacherUid: x.teacher_uid, id: x.class_id, name: String(x.class_name || ''),
         campus: String(x.campus || ''), level: String(x.level || ''), closed: !!x.closed
@@ -270,6 +301,7 @@
       return { ok: true, name: n };
     }
     var r = await cloud.database.from(HO_T_CAMPUS).upsert({
+      id: 'campus:' + HO_ORG + ':' + n,
       org_id: HO_ORG, name: n, sort_order: Date.now() % 1000000,
       active: true, updated_at: at
     });

@@ -558,6 +558,7 @@
     addDays: addDays,
     weekday: weekday,
     weekStart: weekStart,
+    lessonAdvanceByWeek: lessonAdvanceByWeek,
     guessOpenDate: guessOpenDate,
     parseHomeworkText: parseHomeworkText,
     parseStudentBatch: parseStudentBatch,
@@ -894,9 +895,10 @@
       if (one) {
         one.absent = absent; one.leave = leave; one.note = note; one.time = time;
       } else {
-        /* 课次自动推进（2026-11-28）：记一节课 = 这节上完了，进度自动 +1。
-         * 之前全靠老师在待办页手动改数字，漏一次后面全错。
-         * 只在「记的是最新一节」时推进，补录以前的课不能把进度顶飞。 */
+        /* 课次推进已改按现实自然周自动 +2（2026-12-07，见 01-base.js
+         * lessonAdvanceByWeek）。这里不再「记一节课 +1」——否则记一次课
+         * 加一次、周推进再加一次，课次会被顶飞，跟老师说的「下周到第 6 课」对不上。
+         * lesson_no 仍作为当时的快照存进记录，只用于回看，不再反过来改班级进度。 */
         var latest = '';
         db.lessons.forEach(function (x) {
           if (x.class_id === classId && String(x.date) > latest) latest = String(x.date);
@@ -909,7 +911,6 @@
           absent: absent, leave: leave, note: note, created_at: todayStr()
         };
         db.lessons.push(one);
-        if (advanced && one.lesson_no < 200) cls.lesson_no = one.lesson_no + 1;
       }
       save();
       return { ok: true, id: one.id, updated: wasExisting, advanced: advanced, lessonNo: cls.lesson_no };
@@ -3501,16 +3502,19 @@
           var t = RECORD_TYPES.filter(function (x) { return x.key === r.type; })[0];
           return {
             id: r.id, type: r.type, typeName: t ? t.name : r.type,
-            date: r.date, title: r.title, body: r.body, stageScore: r.stage_score
+            date: r.date, title: r.title, body: r.body, stageScore: r.stage_score,
+            photos: Array.isArray(r.photos) ? r.photos : []
           };
         });
     },
 
-    /* 跟进记录累积不覆盖（FR-S-4） */
+    /* 跟进记录累积不覆盖（FR-S-4）
+     * 2026-12-07：允许只传照片不写文字（照片也算内容）。photos 只存路径，不存字节。 */
     async addRecord(studentId, data) {
       ensure();
-      if (!data || (!String(data.title || '').trim() && !String(data.body || '').trim())) {
-        return { ok: false, error: '标题和正文至少填一项' };
+      var photos = Array.isArray(data && data.photos) ? data.photos : [];
+      if (!data || (!String(data.title || '').trim() && !String(data.body || '').trim() && !photos.length)) {
+        return { ok: false, error: '标题、正文、照片至少填一项' };
       }
       var rec = {
         id: 'r' + Date.now() + Math.floor(Math.random() * 1000),
@@ -3519,6 +3523,7 @@
         date: data.date || todayStr(),
         title: String(data.title).trim(),
         body: String(data.body || ''),
+        photos: photos,
         stage_score: '',
         created_at: todayStr()
       };
@@ -3535,6 +3540,7 @@
       if ('body' in patch) r.body = String(patch.body || '');
       if ('type' in patch) r.type = patch.type;
       if ('date' in patch) r.date = patch.date;
+      if ('photos' in patch) r.photos = Array.isArray(patch.photos) ? patch.photos : [];
       save();
       return { ok: true };
     },
@@ -3871,6 +3877,10 @@
          * 两个都必填，不填就不知道该给这个班看什么清单。 */
         level: todoLevelOr(lvl),
         lesson_no: 1,
+        /* 课次自动推进基准（2026-12-07）：从建班这周起，每周一 +2 课。
+         * 老师改课次时会重置这两个字段，详见 updateClass 的 lessonNo 分支。 */
+        lesson_anchor_week: weekStart(todayStr()),
+        lesson_base_no: 1,
         /* 考核起点：这个班从第几课开始纳入升学待办。
          * 中途开始用的班设成当前课次，之前的不会被判逾期 ——
          * 否则一打开满屏红，老师直接不看这个页面了。 */
@@ -3931,6 +3941,10 @@
         if (isNaN(ln) || ln < 1) return { ok: false, error: '课次要从 1 开始' };
         if (ln > 200) return { ok: false, error: '课次超过 200 了，检查一下是不是填错' };
         c.lesson_no = ln;
+        /* 手改课次 = 重设自动推进的基准：从本周一算起，往后每周 +2。
+         * 不重置的话，老师今天改完下周又会被旧基准顶上去。 */
+        c.lesson_anchor_week = weekStart(todayStr());
+        c.lesson_base_no = ln;
       }
       if ('todoFrom' in patch) {
         var tf = parseInt(patch.todoFrom, 10);
@@ -5883,7 +5897,7 @@
 
       /* 传不上去：记录里挂一个 pending 占位（不带字节），
        * 页面据此显示「待上传」，判定时不算证据 —— 不能假装成功。 */
-      var qkey = up.mainPath || ('q' + Date.now());
+      var qkey = 'q' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       rec.photos = (rec.photos || []).concat([{
         pending: true, qkey: qkey, w: up.zip ? up.zip.w : 0, h: up.zip ? up.zip.h : 0,
         sha: up.zip ? up.zip.sha : '', at: Date.now()
@@ -5893,7 +5907,7 @@
       await todoQueuePut({
         key: qkey, recordId: rec.id,
         classId: classId, studentId: studentId, taskId: taskId,
-        mainPath: up.mainPath, thumbPath: up.thumbPath,
+        scope: 'todo',
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null,
         at: Date.now()
       });
@@ -5904,7 +5918,7 @@
     async todoAddProofPhoto(classId, periodId, file) {
       var uid = await this.myUid();
       if (!uid) return { ok: false, error: '登录状态失效，刷新页面再试' };
-      var up = await todoUploadPhoto(file, { uid: uid, classId: classId, studentId: 'p_' + periodId });
+      var up = await todoUploadPhoto(file, { uid: uid, scope: 'proof', classId: classId, studentId: 'p_' + periodId });
       var rec = todoProofOf(classId, periodId) || todoSetProof(classId, periodId, {});
       if (up.ok) {
         rec.photos = (rec.photos || []).concat([up.photo]);
@@ -5912,15 +5926,16 @@
         save();
         return { ok: true, queued: false };
       }
+      var qkey2 = 'q' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       rec.photos = (rec.photos || []).concat([{
-        pending: true, qkey: up.mainPath || ('q' + Date.now()), at: Date.now()
+        pending: true, qkey: qkey2, at: Date.now()
       }]);
       rec.updated_at = Date.now();
       save();
       await todoQueuePut({
-        key: up.mainPath || ('q' + Date.now()), recordId: rec.id,
+        key: qkey2, recordId: rec.id,
         classId: classId, studentId: 'p_' + periodId, taskId: '__proof__',
-        mainPath: up.mainPath, thumbPath: up.thumbPath,
+        scope: 'proof',
         blob: up.zip ? up.zip.blob : null, thumb: up.thumb || null, at: Date.now()
       });
       return { ok: false, queued: true, error: up.error || '没传上去，已排队' };
@@ -6014,6 +6029,8 @@
   DB.todoTplSeed = todoTplSeed;
   DB.todoPhotoUrl = todoPhotoUrl;
   DB.todoPhotoUrls = todoPhotoUrls;
+  DB.apiPhotoUrl = apiPhotoUrl;
+  DB.todoUploadPhoto = todoUploadPhoto;
   DB.todoQueueCount = todoQueueCount;
   DB.todoCompress = todoCompress;
 
