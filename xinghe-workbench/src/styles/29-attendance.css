@@ -1,0 +1,120 @@
+  /* ============================================================
+   * 出勤汇总（2026-12-07）
+   * 只本页专用；弹层里的「为什么没来」也在这里（跟课次记录同一个组件）。
+   * 颜色全部走主题变量，切配色时不用改这里。
+   * ============================================================ */
+
+  .att-warn{color:var(--danger)}
+  .att-num-a{color:var(--danger)}
+  .att-num-l{color:var(--warn)}
+
+  /* ---------- 课次弹层：每人一句原因 ---------- */
+  .whybox{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+  .whyrow{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#FFFCFA;
+  }
+  .whyrow-n{
+    display:flex;align-items:center;gap:5px;font-size:14.5px;font-weight:600;
+    color:var(--ink);flex:0 0 auto;min-width:64px;
+  }
+  .whychips{display:flex;gap:4px;flex-wrap:wrap;flex:1 1 auto}
+  .whychip{
+    font-family:inherit;font-size:14px;line-height:1.5;padding:2px 8px;border-radius:99px;
+    border:1px solid var(--line);background:#fff;color:var(--ink-2);cursor:pointer;
+    transition:background .12s,border-color .12s,color .12s;
+  }
+  .whychip:hover{border-color:var(--brand-line);color:var(--brand)}
+  .whychip.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-deep);font-weight:600}
+  .whyin{
+    font-family:inherit;font-size:14px;padding:3px 8px;border:1px solid var(--line);
+    border-radius:7px;outline:none;background:#fff;color:var(--ink);
+    flex:0 1 150px;min-width:110px;
+  }
+  .whyin:focus{border-color:var(--brand)}
+
+  /* ---------- 按班汇总表 ---------- */
+  .atttblwrap{overflow-x:auto}
+  .atttbl{width:100%;border-collapse:collapse;font-size:14.5px}
+  .atttbl th{
+    text-align:left;font-weight:500;color:var(--ink-3);font-size:14px;
+    padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  .atttbl td{padding:8px;border-bottom:1px dashed var(--line-soft);color:var(--ink-2);white-space:nowrap}
+  .atttbl td.nm{color:var(--ink);font-weight:600;white-space:normal;min-width:120px}
+  .atttbl td.num,.atttbl th{font-variant-numeric:tabular-nums;text-align:right}
+  .atttbl th:first-child,.atttbl td.nm{text-align:left}
+  .attrowlnk{cursor:pointer}
+  .attrowlnk:hover td{background:#FFFAF6}
+
+  /* ---------- 逐次明细 ---------- */
+  .attrow{
+    display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:12px;
+    padding:11px 0;border-bottom:1px dashed var(--line-soft);align-items:start;
+  }
+  .attrow:last-child{border-bottom:none}
+  .attrow.full{opacity:.72}
+  .attrow-when{display:flex;flex-direction:column;gap:1px;padding-top:1px}
+  .attrow-when b{font-size:15px;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums}
+  .attrow-when span{font-size:13.5px;color:var(--ink-3)}
+  .attrow-when em{font-size:13.5px;color:var(--ink-2);font-style:normal;font-variant-numeric:tabular-nums}
+  .attrow-body{min-width:0}
+  .attrow-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+  .attrow-cls{font-size:15px;font-weight:650;color:var(--ink)}
+  .attrow-cnt{font-size:13.5px;color:var(--danger);background:var(--danger-soft);padding:1px 7px;border-radius:99px}
+  .attrow-ok{font-size:13.5px;color:var(--ok);background:var(--ok-soft);padding:1px 7px;border-radius:99px}
+  .attrow-ppl{display:flex;flex-wrap:wrap;gap:6px 12px}
+  .attrow-note{font-size:13.5px;color:var(--ink-3);margin-top:5px}
+  .attrow-op{padding-top:1px}
+
+  .attpp{display:inline-flex;align-items:center;gap:5px;font-size:14.5px;white-space:nowrap}
+  .attpp-t{
+    font-size:12px;font-style:normal;font-weight:600;padding:0 4px;border-radius:4px;line-height:17px;
+  }
+  .attpp-t.a{color:var(--danger-deep);background:var(--danger-soft)}
+  .attpp-t.l{color:var(--warn-deep);background:var(--warn-soft)}
+  .attpp-n{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid transparent}
+  .attpp-n:hover{border-bottom-color:var(--brand)}
+  .attpp-w{font-size:13.5px;color:var(--ink-2)}
+  .attpp-w.none{color:var(--ink-4)}
+
+  /* ---------- 需要盯的人 ---------- */
+  .attrank{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .attrank-i{
+    display:flex;align-items:center;gap:8px;justify-content:space-between;
+    padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;
+    text-decoration:none;transition:border-color .12s,box-shadow .12s;
+  }
+  .attrank-i:hover{border-color:var(--brand-line);box-shadow:var(--shadow-sm)}
+  .ar-n{font-size:14.5px;font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:6px;min-width:0}
+  .ar-n em{font-size:12.5px;font-weight:400;color:var(--ink-3);font-style:normal;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ar-c{display:flex;gap:7px;flex:0 0 auto;font-size:13.5px}
+
+  /* ---------- 未记录课次 ---------- */
+  .amlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px}
+  .amitem{
+    display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;
+    border:1px solid var(--danger-line);background:var(--danger-soft);
+    font-family:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:left;
+  }
+  .amitem:hover{border-color:var(--danger)}
+  .am-d{font-weight:650;font-variant-numeric:tabular-nums}
+  .am-w,.am-t{color:var(--ink-3);font-size:13.5px}
+  .am-c{color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
+  .am-go{color:var(--danger-deep);font-weight:600;font-size:13.5px;flex:0 0 auto}
+
+  .attfoot{
+    font-size:13.5px;color:var(--ink-3);line-height:1.7;
+    padding:10px 2px 2px;border-top:1px dashed var(--line-soft);margin-top:2px;
+  }
+
+  @media (max-width:720px){
+    .attrow{grid-template-columns:64px minmax(0,1fr);gap:8px}
+    .attrow-op{grid-column:2;justify-self:start}
+    .attrow-op .mini{font-size:13.5px;padding:2px 8px}
+    .whyrow{align-items:flex-start}
+    .whyin{flex:1 1 100%}
+    .attrank{grid-template-columns:1fr}
+    .amlist{grid-template-columns:1fr}
+  }
