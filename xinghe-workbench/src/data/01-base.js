@@ -119,6 +119,100 @@
     { key: 'sp', name: '特殊' }
   ];
 
+  /* ================= 已报级别（2026-12-10） =================
+   * 三咨组的「单报 / 连报」不再让老师直接点，改成勾「已报级别」：
+   * 星一 / 星二 / 星三，可多选，表示这个学生已经交钱报名的级别。
+   *
+   * 单报还是连报由「超出本班级别的个数」推出来 —— 这是唯一口径：
+   *   星一班 + 星二            → 单报（往后只续了一级）
+   *   星一班 + 星二 + 星三     → 连报（往后连报两级）
+   *   星二班 + 星三            → 单报（星二阶段只续了星三一级）
+   *   星二班 + 星二 + 星三     → 单报（星二本身算「当前」，不算往后）
+   *   星三班 + 星三            → 单报（末级班，勾了就是报名）
+   *   一级都没往后续           → 不算已报名，阶段保持原样
+   *
+   * 班级没定级（level 认不出来）时退化成按勾选个数判：1 个单报、2 个以上连报，
+   * 这样至少不会把报名的人算成没报名。 */
+  var STAR_LEVELS = ['星一', '星二', '星三'];
+  var STAR_ORDER = { '星一': 0, '星二': 1, '星三': 2 };
+
+  /* 班级 level 字段（star1/star2/star3）或班名 → 0/1/2，认不出返回 -1 */
+  function classStarIndex(level) {
+    var m = { star1: 0, star2: 1, star3: 2 };
+    if (level && m[level] !== undefined) return m[level];
+    var n = String(level || '');
+    if (/星三|星3|高级/.test(n)) return 2;
+    if (/星二|星2|中级/.test(n)) return 1;
+    if (/星一|星1|初级/.test(n)) return 0;
+    return -1;
+  }
+
+  /* 去重 + 只留三个合法级别 + 按 星一→星三 固定顺序 */
+  function normalizeEnrollLevels(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      var v = String(x == null ? '' : x).trim();
+      if (STAR_ORDER[v] === undefined || seen[v]) return;
+      seen[v] = 1;
+      out.push(v);
+    });
+    return out.sort(function (a, b) { return STAR_ORDER[a] - STAR_ORDER[b]; });
+  }
+
+  /* 由「单报 3 / 连报 2 + 班级级别」反推级别（老数据、手机 App 走 setStatus 时用） */
+  function levelsFromStatus(statusId, classStar) {
+    var lv = [];
+    if (classStar >= 0) lv.push(STAR_LEVELS[classStar]);
+    if (+statusId === 3 && classStar >= 0 && classStar < 2) lv.push(STAR_LEVELS[classStar + 1]);
+    if (+statusId === 2) {
+      for (var i = (classStar >= 0 ? classStar + 1 : 0); i < 3; i++) lv.push(STAR_LEVELS[i]);
+    }
+    return normalizeEnrollLevels(lv);
+  }
+
+  /* 老字段 enroll_level 的取值（星一 / 双连报 / 三连报 / 未报名 / 手填自由文本）→ 级别 */
+  function levelsFromLegacyLabel(txt) {
+    var t = String(txt == null ? '' : txt).trim();
+    if (!t) return [];
+    if (t === '星一') return ['星一'];
+    if (t === '双连报') return ['星一', '星二'];
+    if (t === '三连报') return ['星一', '星二', '星三'];
+    if (t === '未报名') return [];
+    var out = [];
+    if (/星一|星1/.test(t)) out.push('星一');
+    if (/星二|星2/.test(t)) out.push('星二');
+    if (/星三|星3/.test(t)) out.push('星三');
+    return normalizeEnrollLevels(out);
+  }
+
+  /* 级别串 → 展示文案：「星二+星三」；空数组 → ''（界面自己显示「未填」） */
+  function enrollLevelsLabel(levels) {
+    return normalizeEnrollLevels(levels).join('+');
+  }
+
+  /* 核心判定：级别 + 班级级别 → { statusId: 3|2|0, beyond: 往后报了几级 }
+   * statusId 0 表示「还没往后续报」，不要动当前阶段。 */
+  function enrollKindOf(levels, classStar) {
+    var lv = normalizeEnrollLevels(levels);
+    if (classStar < 0) {
+      if (lv.length >= 2) return { statusId: 2, beyond: lv.length };
+      if (lv.length === 1) return { statusId: 3, beyond: 1 };
+      return { statusId: 0, beyond: 0 };
+    }
+    var beyond = 0;
+    lv.forEach(function (x) { if (STAR_ORDER[x] > classStar) beyond += 1; });
+    if (beyond >= 2) return { statusId: 2, beyond: beyond };
+    if (beyond === 1) return { statusId: 3, beyond: 1 };
+    if (classStar === 2 && lv.indexOf('星三') >= 0) return { statusId: 3, beyond: 0 };
+    return { statusId: 0, beyond: 0 };
+  }
+
+  /* 判定结果的文案，面板上直接给老师看 */
+  function enrollKindLabel(kind) {
+    if (!kind || !kind.statusId) return '未报名';
+    return kind.statusId === 2 ? '连报' : '单报';
+  }
+
   /* ================= 日期工具 ================= */
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function todayStr() {
@@ -144,6 +238,53 @@
   function weekStart(s) {
     var w = weekday(s);
     return addDays(s, -(w === 0 ? 6 : w - 1));
+  }
+
+  /* ================= 学期（一年两学期）=================
+   * 秋学期：8/1 ~ 次年 1/31（跨年）
+   * 春学期：2/1 ~ 7/31
+   * 一个日期只能属于其中一个学期。返回值是「学期标签」，
+   * 形如 '2026秋' / '2026春'，作为学期聚合的唯一 key。
+   *
+   * 关键坑：1 月属于「上一年秋学期」，不是当年春学期。
+   * 比如 2027-01-15 升学，归到「2026秋」，不是「2027春」。 */
+  function termOf(s) {
+    if (!s) return '';
+    var p = String(s).split('-');
+    if (p.length < 2) return '';
+    var y = +p[0], m = +p[1];
+    if (!(y >= 2000 && y <= 2200 && m >= 1 && m <= 12)) return '';
+    if (m >= 2 && m <= 7) return y + '春';      /* 2~7 月 → 当年春学期 */
+    if (m >= 8 && m <= 12) return y + '秋';     /* 8~12 月 → 当年秋学期 */
+    return (y - 1) + '秋';                      /* 1 月 → 上一年秋学期 */
+  }
+
+  /* 一个学期标签 → 它的自然起止（闭区间，含两端）。
+   * '2026秋' → start '2026-08-01', end '2027-01-31'
+   * '2026春' → start '2026-02-01', end '2026-07-31' */
+  function termRange(tag) {
+    if (!tag) return null;
+    var m = String(tag).match(/^(\d{4})(春|秋)$/);
+    if (!m) return null;
+    var y = +m[1];
+    if (m[2] === '春') return { key: tag, start: y + '-02-01', end: y + '-07-31' };
+    return { key: tag, start: y + '-08-01', end: (y + 1) + '-01-31' };
+  }
+
+  /* 当前日期属于哪个学期（按今天算）。 */
+  function currentTerm() {
+    return termOf(todayStr());
+  }
+
+  /* 一个学期标签的下一个学期。'2026春' → '2026秋'，'2026秋' → '2027春'。
+   * 也接受日期，先转学期再推。返回标签字符串。 */
+  function nextTerm(tag) {
+    var t = /^\d{4}(春|秋)$/.test(String(tag || '')) ? String(tag) : termOf(tag);
+    if (!t) return '';
+    var m = t.match(/^(\d{4})(春|秋)$/);
+    var y = +m[1];
+    if (m[2] === '春') return y + '秋';
+    return (y + 1) + '春';
   }
 
   /* 升学待办课次按现实自然周自动推进（2026-12-07）。

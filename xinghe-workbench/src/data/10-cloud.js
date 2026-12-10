@@ -326,6 +326,36 @@
       save();
     }
 
+    /* ---------- 已报级别回填（2026-12-10，只跑一次） ----------
+     * 老数据只有 enroll_level 文案（星一 / 双连报 / 三连报）或只有状态。
+     * 这里一次性补成数组，之后界面只读 enroll_levels，不再反复兜底。
+     * 注意：已经写过 enroll_levels（哪怕是空数组）的人一律不动，
+     * 否则老师手动清空的「未报名」会被迁移又填回来。 */
+    if (!db.meta) db.meta = { lastBackupAt: null, backupCount: 0 };
+    if (+db.meta.enrollLevels === 1) {
+      /* 已迁过 */
+    } else {
+      var lvlFix = false;
+      (db.students || []).forEach(function (s) {
+        if (Array.isArray(s.enroll_levels)) return;
+        var cls = (db.classes || []).filter(function (c) { return c.id === s.class_id; })[0];
+        var star = -1;
+        if (cls) {
+          star = classStarIndex(cls.level);
+          if (star < 0) star = classStarIndex(cls.name);
+        }
+        var cur = stageIdOf(s.current_status === undefined || s.current_status === null ? s.initial_status : s.current_status);
+        var lv;
+        if (cur === 3 || cur === 2) lv = levelsFromStatus(cur, star);
+        else lv = levelsFromLegacyLabel(s.enroll_level);
+        s.enroll_levels = lv;
+        s.enroll_level = enrollLevelsLabel(lv);
+        lvlFix = true;
+      });
+      db.meta.enrollLevels = 1;
+      if (lvlFix) save();
+    }
+
     /* V0.2 之前存的是百分比达标线，这里换成人数目标。
      * 只改设置项，学生 / 班级 / 日志一条都不动。 */
     /* V0.5 之前没有档案和跟进记录，这里按现有学生补种子，不动状态日志 */
@@ -358,6 +388,9 @@
      * targetCount 字段保留不删：旧备份和新备份互相都还能读。 */
     if (!db.settings) db.settings = {};
     if (typeof db.settings.campus !== 'string') db.settings.campus = '';
+    /* 课表单次覆盖（2026-12-08）：在每周重复规则之上，对某一天某一节单独改时间/删掉。
+     * 只影响那一周那一天，不动规则本身。字段 {id, classId, date, ruleKey, time, duration, deleted} */
+    if (!Array.isArray(db.classOverrides)) { db.classOverrides = []; save(); }
     if (typeof db.settings.targetRate !== 'number' || !isFinite(db.settings.targetRate) ||
         db.settings.targetRate < 0) {
       var den = 0;
@@ -565,6 +598,19 @@
     if (!db.eduLocks.classes) db.eduLocks.classes = {};
     if (!db.eduLocks.students) db.eduLocks.students = {};
     if (!db.eduSync) db.eduSync = { at: '', classes: [] };
+    /* 教务对齐锚点（2026-12-09）：edu_class_id / edu_id 存教务 UUID，
+     * 是「同名去重」「增量对齐」的唯一可靠锚点。老记录补空串，不编造。
+     * 注意：这里用 hasOwnProperty 判断，不触发 save —— 补字段本身不改业务数据。 */
+    (db.classes || []).forEach(function (c) {
+      if (!Object.prototype.hasOwnProperty.call(c, 'edu_class_id')) { c.edu_class_id = ''; }
+      /* 教务班级级信息（2026-12-09）：校区 / 线上线下 / 班号，展示在班级卡片。 */
+      if (!Object.prototype.hasOwnProperty.call(c, 'campus')) { c.campus = ''; }
+      if (!Object.prototype.hasOwnProperty.call(c, 'edu_type')) { c.edu_type = ''; }
+      if (!Object.prototype.hasOwnProperty.call(c, 'edu_class_no')) { c.edu_class_no = ''; }
+    });
+    (db.students || []).forEach(function (s) {
+      if (!Object.prototype.hasOwnProperty.call(s, 'edu_id')) { s.edu_id = ''; }
+    });
     if (touched || lessonMoved) save();
     return db;
   }

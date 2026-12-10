@@ -33,6 +33,30 @@
     return Object.prototype.hasOwnProperty.call(aliases, status) ? aliases[status] : status;
   }
 
+  /* 课表归一（2026-12-08）：把任何形态的 cls.schedule 统一成「规则数组」。
+   * 老数据是单对象 {days,time,duration}，新数据是 [{days,time,duration}, ...]。
+   * 读取方永远调用它，就不用到处判断 Array.isArray。 */
+  function normSchedule(sc) {
+    if (!sc) return [];
+    if (Array.isArray(sc)) return sc;
+    /* 单对象：老数据，包成一条规则 */
+    var days = (sc.days || []).map(function (n) { return parseInt(n, 10); })
+      .filter(function (n) { return n >= 1 && n <= 7; });
+    if (!days.length) return [];
+    var dur = parseInt(sc.duration, 10);
+    if (!dur || dur < 30 || dur > 360) dur = 120;
+    return [{ days: days, time: String(sc.time || '19:00'), duration: dur }];
+  }
+
+  /* 排课规则的稳定指纹（2026-12-08）：用来把「单次覆盖」挂到具体某条规则上。
+   * 同一天同一时间同时长 = 同一条规则，改规则时间/天数后指纹会变（覆盖随之失效，符合直觉）。
+   * 分隔符用 @：days 是数字、time 是 HH:MM、duration 是数字，都不会含 @，
+   * 避免和 data-lessonedit 属性里的 | 分隔符冲突。 */
+  function ruleFingerprint(r) {
+    return ((r.days || []).slice().sort(function (a, b) { return a - b; }).join(',') +
+      '@' + (r.time || '') + '@' + (parseInt(r.duration, 10) || 120));
+  }
+
   /* 来源转换与实例一起提交，避免规则已保存而实例尚未落库。
    * 2026-11-23：kind=routine 支持指定多个星期几（原来只取当天一天）；
    * 新增 kind=daily（每天例行）。两种都写进 templates，由 ensureRange 统一生成。 */
@@ -543,6 +567,29 @@
     return out;
   }
 
+  /* ================= 已报级别：跨表读取（2026-12-10） =================
+   * 学生身上存 enroll_levels（数组，是唯一事实来源），enroll_level 只当展示文案。
+   * 老数据 / 手机 App 来的学生可能只有 status 或老文案，读取时按下面顺序兜底：
+   *   1) 有 enroll_levels 数组（哪怕是空数组）→ 直接用
+   *   2) 当前状态是单报/连报 → 由状态 + 班级级别反推
+   *   3) 老文案（星一 / 双连报 / 三连报）→ 映射
+   * 只在读的时候兜底，不偷偷写库；回填交给 normalize 的迁移。 */
+  function classStarOf(s) {
+    var cls = s && db.classes ? db.classes.filter(function (x) { return x.id === s.class_id; })[0] : null;
+    if (!cls) return -1;
+    var byLevel = classStarIndex(cls.level);
+    return byLevel >= 0 ? byLevel : classStarIndex(cls.name);
+  }
+
+  function levelsOfStudent(s, cls) {
+    if (!s) return [];
+    if (Array.isArray(s.enroll_levels)) return normalizeEnrollLevels(s.enroll_levels);
+    var star = cls ? (classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name)) : classStarOf(s);
+    var st = stageIdOf(s.current_status === undefined || s.current_status === null ? s.initial_status : s.current_status);
+    if (st === 3 || st === 2) return levelsFromStatus(st, star);
+    return levelsFromLegacyLabel(s.enroll_level);
+  }
+
   /* ================= 对外 API ================= */
   var DB = {
     STATUSES: STATUSES,
@@ -552,6 +599,14 @@
     new2Of: new2Of,
     new2Label: new2Label,
     STAGE_GROUPS: STAGE_GROUPS,
+    STAR_LEVELS: STAR_LEVELS,
+    classStarIndex: classStarIndex,
+    normalizeEnrollLevels: normalizeEnrollLevels,
+    levelsFromStatus: levelsFromStatus,
+    levelsFromLegacyLabel: levelsFromLegacyLabel,
+    enrollLevelsLabel: enrollLevelsLabel,
+    enrollKindOf: enrollKindOf,
+    enrollKindLabel: enrollKindLabel,
     CLASS_PLAN_PRESETS: CLASS_PLAN_PRESETS,
     today: todayStr,
     monthEnd: monthEnd,
@@ -783,21 +838,59 @@
 
     /* ---------------- 课表与上课记录 ---------------- */
 
-    /* 课表：days 用 ISO 星期（1=周一 … 7=周日），空数组 = 还没排课 */
+    /* 课表：days 用 ISO 星期（1=周一 … 7=周日），空数组 = 还没排课。
+     * 2026-12-08 起 schedule 是「多条排课规则」的数组：
+     *   [{ days:[6,7], time:'19:00', duration:120 }, { days:[2], time:'15:00', duration:90 }]
+     * 这样同一班的周六、周日可以各自不同时间，新增规则也不会覆盖旧规则。
+     * 老数据是单对象 { days, time, duration }，读取时统一走 normSchedule() 包成数组。 */
     async setClassSchedule(classId, schedule) {
       ensure();
       var cls = db.classes.filter(function (x) { return x.id === classId; })[0];
       if (!cls) return { ok: false, error: '班级不存在' };
       var d = schedule || {};
-      var days = (d.days || []).map(function (n) { return parseInt(n, 10); })
-        .filter(function (n) { return n >= 1 && n <= 7; });
-      days = days.filter(function (n, i) { return days.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
-      var time = String(d.time || '').trim();
-      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: '时间要写成 19:00 这样' };
-      /* 一节课多长（分钟）。老数据没有这个字段，一律按 120 分钟（2 小时） */
-      var dur = parseInt(d.duration, 10);
-      if (!dur || dur < 30 || dur > 360) dur = 120;
-      if (days.length) cls.schedule = { days: days, time: time || '19:00', duration: dur };
+
+      /* 三种写入形态都认：
+       *  1. 数组：直接当「要保存的完整规则集」替换 —— 覆盖式（改某条规则时用）
+       *  2. 单对象带 days：老调用，当成一条规则
+       *  3. { append: 规则 }：只新增一条，不碰已有规则（排课弹窗「加时间段」用） */
+      var rules;
+      if (Array.isArray(d.rules)) {
+        rules = d.rules;
+      } else if (Array.isArray(d)) {
+        rules = d;
+      } else {
+        rules = [d];
+      }
+      var isAppend = !!d.append;
+
+      /* 校验 + 规范化每条规则 */
+      var cleaned = [];
+      for (var ri = 0; ri < rules.length; ri++) {
+        var rr = rules[ri] || {};
+        var days = (rr.days || []).map(function (n) { return parseInt(n, 10); })
+          .filter(function (n) { return n >= 1 && n <= 7; });
+        days = days.filter(function (n, i) { return days.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+        if (!days.length) continue;               /* 没勾天的规则直接丢弃 */
+        var time = String(rr.time || '').trim();
+        if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: '时间要写成 19:00 这样' };
+        var dur = parseInt(rr.duration, 10);
+        if (!dur || dur < 30 || dur > 360) dur = 120;
+        cleaned.push({ days: days, time: time || '19:00', duration: dur });
+      }
+
+      if (isAppend) {
+        /* 追加模式：把新规则并进已有规则集（去掉和现有重复的），不清旧 */
+        var cur = normSchedule(cls.schedule);
+        var existKey = {};
+        cur.forEach(function (r) { existKey[r.days.join(',') + '|' + r.time + '|' + r.duration] = 1; });
+        cleaned.forEach(function (r) {
+          var k = r.days.join(',') + '|' + r.time + '|' + r.duration;
+          if (!existKey[k]) { cur.push(r); existKey[k] = 1; }
+        });
+        cleaned = cur;
+      }
+
+      if (cleaned.length) cls.schedule = cleaned;
       else delete cls.schedule;
       /* 课表改了，旧课表生成的未来例行任务要跟着清掉，否则待办里挂着一堆已经不存在的课。
        * 只清「cls|班id|」前缀、日期在未来、还没完成、也没被老师改过状态的（纯生成物）。
@@ -815,26 +908,96 @@
       return { ok: true, schedule: cls.schedule || null, droppedOld: dropped };
     },
 
+    /* 课表单次覆盖（2026-12-08）：给「某一天某一节」单独改时间/时长/删除。
+     * 只影响那一周那一天，不碰每周重复规则本身。
+     * override 定位 = classId + date + ruleKey（规则指纹）。
+     * setClassOverride 三种动作：upsert（改时间/时长）、delete（删这一节）、
+     * 以及 add（在某一天单独加一节临时课，ruleKey='extra' 表示不是来自任何规则）。 */
+    async setClassOverride(classId, date, opt) {
+      ensure();
+      var cls = db.classes.filter(function (x) { return x.id === classId; })[0];
+      if (!cls) return { ok: false, error: '班级不存在' };
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: '日期不对' };
+      var o = opt || {};
+      if (!Array.isArray(db.classOverrides)) db.classOverrides = [];
+
+      var ruleKey = o.ruleKey || 'extra';
+      var idx = -1;
+      for (var i = 0; i < db.classOverrides.length; i++) {
+        var ov = db.classOverrides[i];
+        if (ov.classId === classId && ov.date === date && ov.ruleKey === ruleKey) { idx = i; break; }
+      }
+
+      /* 删除这一节 */
+      if (o.deleted) {
+        if (idx >= 0) db.classOverrides.splice(idx, 1);
+        /* 来自规则的课要「删」需要留一条 deleted 标记，否则下次展开规则又冒出来 */
+        if (ruleKey !== 'extra') {
+          db.classOverrides.push({
+            id: 'ov' + Date.now() + Math.floor(Math.random() * 1000),
+            classId: classId, date: date, ruleKey: ruleKey,
+            time: '', duration: 0, deleted: true
+          });
+        }
+        save();
+        return { ok: true };
+      }
+
+      /* 改时间 / 时长（或新增临时课） */
+      var time = String(o.time || '').trim();
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: '时间要写成 19:00 这样' };
+      var dur = parseInt(o.duration, 10);
+      if (!dur || dur < 30 || dur > 360) dur = 120;
+      var rec = {
+        id: 'ov' + Date.now() + Math.floor(Math.random() * 1000),
+        classId: classId, date: date, ruleKey: ruleKey,
+        time: time || '19:00', duration: dur, deleted: false
+      };
+      if (idx >= 0) { db.classOverrides[idx] = rec; }
+      else db.classOverrides.push(rec);
+      save();
+      return { ok: true };
+    },
+
+    /* 读某班的单次覆盖，返回 { ruleKey: {time,duration,deleted} }，供展开课表时合并 */
+    async classOverridesOf(classId) {
+      ensure();
+      var out = {};
+      if (!Array.isArray(db.classOverrides)) return out;
+      db.classOverrides.forEach(function (ov) {
+        if (ov.classId !== classId) return;
+        var key = ov.date + '|' + ov.ruleKey;
+        out[key] = { time: ov.time || '', duration: ov.duration || 0, deleted: !!ov.deleted, date: ov.date, ruleKey: ov.ruleKey };
+      });
+      return out;
+    },
+
     /* 下次课 / 已上次数 / 上次课：班级页和首页共用一份计算 */
     async lessonPlan(classId) {
       ensure();
       var cls = db.classes.filter(function (x) { return x.id === classId; })[0];
       if (!cls) return null;
-      var sc = cls.schedule || null;
+      var sc = normSchedule(cls.schedule);
       var mine = (db.lessons || []).filter(function (x) { return x.class_id === classId; })
         .sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
       var done = {};
       mine.forEach(function (l) { done[l.date] = 1; });
       var next = null;
-      if (sc && sc.days.length) {
+      if (sc.length) {
         var t = todayStr();
-        for (var i = 0; i < 21; i++) {
+        /* 多条规则：找未来 21 天里最近的一天，按时间取该天最早的一节 */
+        var found = [];
+        for (var i = 0; i < 21 && !found.length; i++) {
           var d = addDays(t, i);
           var iso = weekday(d) || 7;          /* weekday 里 0 = 周日，转成 ISO 的 7 */
-          if (sc.days.indexOf(iso) < 0) continue;
           if (done[d]) continue;              /* 这天已经记过了，往后找 */
-          next = { date: d, time: sc.time, isToday: d === t };
-          break;
+          sc.forEach(function (r) {
+            if (r.days.indexOf(iso) >= 0) found.push({ date: d, time: r.time });
+          });
+        }
+        if (found.length) {
+          found.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+          next = { date: found[0].date, time: found[0].time, isToday: found[0].date === t };
         }
       }
       var last = mine[0] || null;
@@ -866,6 +1029,8 @@
             id: l.id, date: l.date, time: l.time || '',
             absent: ids, absentNames: ids.map(function (id) { return byId[id].name; }),
             leave: lids, leaveNames: lids.map(function (id) { return byId[id].name; }),
+            /* 每人原因（2026-12-07）：缺勤和请假共用一张表，key = 学生 id */
+            reasons: l.reasons || {},
             note: l.note || ''
           };
         });
@@ -887,13 +1052,22 @@
       if (leave.length) {
         absent = absent.filter(function (id) { return leave.indexOf(id) < 0; });
       }
-      var time = String((data || {}).time || (cls.schedule && cls.schedule.time) || '').trim();
+      var time = String((data || {}).time || (normSchedule(cls.schedule).length ? normSchedule(cls.schedule)[0].time : '') || '').trim();
       var note = String((data || {}).note || '').trim();
+      /* 每人原因（2026-12-07）：只给「缺勤 / 请假」的人存，最长 40 字。
+       * 空字符串直接丢掉 —— 不填就是不填，别在 JSON 里堆一堆空键。 */
+      var reasons = {};
+      var srcR = (data && data.reasons) || {};
+      absent.concat(leave).forEach(function (id) {
+        var r = String(srcR[id] || '').trim().slice(0, 40);
+        if (r) reasons[id] = r;
+      });
       var one = db.lessons.filter(function (x) { return x.class_id === classId && x.date === d; })[0];
       var wasExisting = !!one;
       var advanced = false;
       if (one) {
         one.absent = absent; one.leave = leave; one.note = note; one.time = time;
+        one.reasons = reasons;
       } else {
         /* 课次推进已改按现实自然周自动 +2（2026-12-07，见 01-base.js
          * lessonAdvanceByWeek）。这里不再「记一节课 +1」——否则记一次课
@@ -908,7 +1082,7 @@
           id: 'ls' + Date.now() + Math.floor(Math.random() * 1000),
           class_id: classId, date: d, time: time,
           lesson_no: advanced ? (parseInt(cls.lesson_no, 10) || 1) : null,
-          absent: absent, leave: leave, note: note, created_at: todayStr()
+          absent: absent, leave: leave, note: note, reasons: reasons, created_at: todayStr()
         };
         db.lessons.push(one);
       }
@@ -974,7 +1148,8 @@
           id: l.id, date: l.date, time: l.time || '', seq: i + 1,
           className: clsName[l.class_id] || '',
           state: isOff ? 'off' : (isLeave ? 'leave' : 'on'),
-          absent: isOff, leave: isLeave, otherClass: false, note: l.note || ''
+          absent: isOff, leave: isLeave, otherClass: false, note: l.note || '',
+          reason: (l.reasons || {})[studentId] || ''
         });
       });
 
@@ -1008,6 +1183,150 @@
         rate: base > 0 ? attended / base : null,
         otherAbsent: other.length,
         items: items
+      };
+    },
+
+    /* ============================================================
+     * 出勤汇总（2026-12-07）
+     * 一屏回答四个问题：哪个班 / 哪天哪个时段 / 谁没来 / 为什么。
+     * 纯读，不改数据。口径与 weeklyReport、studentAttendance 一致：
+     *  - 应到人次 = 已记录的课 × 该班当前在册人数
+     *  - 出勤率 = 到课 ÷（应到 − 请假），请假不参加计算
+     *  - 未记录的课不进分母，单独计数（区分「没课」和「上了没记」）
+     * 已知口径缺陷：没存「当时在册名单」，转班 / 退款会让历史分母按今天人数算。
+     * 页面必须把这句写出来，别装精确。
+     * ============================================================ */
+    async attendanceOverview(opt) {
+      ensure();
+      var o = opt || {};
+      var to = o.to || todayStr();
+      var from = o.from || weekStart(to);
+      var onlyClass = o.classId || '';
+      var t0 = todayStr();
+
+      var clsById = {};
+      db.classes.forEach(function (c) { clsById[c.id] = c; });
+      var stuById = {};
+      db.students.forEach(function (s) { stuById[s.id] = s; });
+
+      /* 每班在册人数：分母的唯一来源 */
+      var rosterN = {};
+      db.students.forEach(function (s) { rosterN[s.class_id] = (rosterN[s.class_id] || 0) + 1; });
+
+      /* 缺席名单里的 id 转成「姓名 + 原因」。已删除的学生不显示也不计数。 */
+      function detailOf(ids, reasons) {
+        var out = [];
+        (ids || []).forEach(function (id) {
+          var s = stuById[id];
+          if (!s) return;
+          out.push({ id: id, name: s.name, reason: (reasons || {})[id] || '' });
+        });
+        return out;
+      }
+
+      var rows = (db.lessons || []).filter(function (l) {
+        return l && l.date && l.date >= from && l.date <= to && clsById[l.class_id];
+      }).filter(function (l) { return !onlyClass || l.class_id === onlyClass; });
+
+      var seat = 0, absent = 0, leave = 0;
+      var clsAgg = {};
+      var detail = [];
+      var topMap = {};
+
+      rows.forEach(function (l) {
+        var roster = rosterN[l.class_id] || 0;
+        var absD = detailOf(l.absent, l.reasons);
+        var leaD = detailOf(l.leave, l.reasons);
+        seat += roster;
+        absent += absD.length;
+        leave += leaD.length;
+
+        var a = clsAgg[l.class_id] ||
+          (clsAgg[l.class_id] = { classId: l.class_id, className: clsById[l.class_id].name,
+                                  lessons: 0, seat: 0, absent: 0, leave: 0, ids: {} });
+        a.lessons += 1; a.seat += roster; a.absent += absD.length; a.leave += leaD.length;
+        absD.concat(leaD).forEach(function (p) { a.ids[p.id] = 1; });
+
+        absD.forEach(function (p) {
+          var m = topMap[p.id] || (topMap[p.id] = { id: p.id, name: p.name, absent: 0, leave: 0 });
+          m.absent += 1;
+        });
+        leaD.forEach(function (p) {
+          var m = topMap[p.id] || (topMap[p.id] = { id: p.id, name: p.name, absent: 0, leave: 0 });
+          m.leave += 1;
+        });
+
+        detail.push({
+          lessonId: l.id, date: l.date, time: l.time || '', classId: l.class_id,
+          className: clsById[l.class_id].name, roster: roster,
+          absent: absD, leave: leaD, note: l.note || ''
+        });
+      });
+
+      detail.sort(function (x, y) {
+        if (x.date !== y.date) return x.date < y.date ? 1 : -1;
+        return (x.time || '') < (y.time || '') ? 1 : -1;
+      });
+
+      var clsList = Object.keys(clsAgg).map(function (k) {
+        var a = clsAgg[k];
+        var b = a.seat - a.leave;
+        return {
+          classId: a.classId, className: a.className, lessons: a.lessons,
+          seat: a.seat, absent: a.absent, leave: a.leave,
+          studentCount: Object.keys(a.ids).length,
+          rate: b > 0 ? ((b - a.absent) / b) : null
+        };
+      }).sort(function (x, y) {
+        if (y.absent !== x.absent) return y.absent - x.absent;
+        return x.className < y.className ? -1 : 1;
+      });
+
+      var topAbsent = Object.keys(topMap).map(function (k) {
+        var m = topMap[k];
+        var s = stuById[m.id];
+        return { id: m.id, name: m.name, absent: m.absent, leave: m.leave,
+                 className: s && clsById[s.class_id] ? clsById[s.class_id].name : '' };
+      }).sort(function (x, y) {
+        return (y.absent + y.leave) - (x.absent + x.leave);
+      }).slice(0, 10);
+
+      /* 未记录的课：只算昨天之前。今天的课还没到点就去催，纯属打扰。 */
+      var missing = [];
+      var recordedKey = {};
+      (db.lessons || []).forEach(function (l) {
+        if (l && l.class_id && l.date) recordedKey[l.class_id + '|' + l.date] = 1;
+      });
+      for (var d = from; d <= to && d < t0; d = addDays(d, 1)) {
+        var iso = weekday(d) || 7;
+        db.classes.forEach(function (c) {
+          if (onlyClass && c.id !== onlyClass) return;
+          if (c.closed) return;                    /* 结课班没有新课 */
+          var cRules = normSchedule(c.schedule);
+          if (!cRules.length) return;
+          var hit = null;
+          cRules.forEach(function (r) { if (r.days.indexOf(iso) >= 0 && !hit) hit = r; });
+          if (!hit) return;
+          if (c.open_date && d < c.open_date) return;
+          if (recordedKey[c.id + '|' + d]) return;
+          missing.push({ classId: c.id, className: c.name, date: d, time: hit.time || '' });
+        });
+      }
+      missing.sort(function (x, y) { return x.date < y.date ? -1 : 1; });
+
+      var base = seat - leave;
+      return {
+        from: from, to: to, onlyClass: onlyClass,
+        kpi: {
+          lessons: rows.length, seat: seat, absent: absent, leave: leave,
+          attended: Math.max(0, seat - absent - leave),
+          rate: base > 0 ? ((base - absent) / base) : null,
+          missing: missing.length
+        },
+        classes: clsList,
+        detail: detail,
+        topAbsent: topAbsent,
+        missing: missing
       };
     },
 
@@ -1063,9 +1382,78 @@
       return found;
     },
 
-    /* 一键同步：调网关 /api/edu/sync，把教务的进度快照落库。
-     * 只覆盖「未上锁」的班级 / 学生字段。返回 {ok, synced, skipped, message}。
-     * 用原生 fetch 而非上层 request：request 是数据通道 IIFE 里的私有函数，这里访问不到。 */
+    /* ================= 教务同步（2026-12-09 重做） =================
+     * 场景重定义：
+     *   1. 首次登录（db.classes 为空）→ 大同步：全量建班级 + 建学生。
+     *   2. 之后点「同步」→ 轻同步：只更新班级名 / 学生名 / 课次快照。
+     * 只同步「班级 + 学生 + 已上课次/总课时」，不做排课（教务没 sessions 接口）。
+     * 班名规则：取该班学生 assign_date 中「人数最多、并列取最早」的日期，拼 MMDD。
+     * 对齐锚点：班级 edu_class_id / 学生 edu_id 存教务 UUID，同名判断靠它。
+     * 冲突（同名 / 新增）不静默处理，返回给前端弹窗让老师确认。 */
+
+    /* 从教务班级对象算出班名（MMDD）和开班日期（openDate）。
+     * 教务班名 = 老师中文名 + 级别 + 日期（如「武汉校区线上一周-易析伶0725班」），
+     * 老师本地班名是纯数字日期（0725）。所以从班名里提取 4 位连续数字当班名，
+     * 才能和本地纯数字班名对上。提不出数字时，退回按学生 assign_date 取最多。 */
+    eduClassInfo(ec) {
+      var mmdd = '';
+      var m = String((ec && ec.name) || '').match(/(\d{4})/);
+      if (m) mmdd = m[1];
+      var openDate = '';
+      if (/^\d{4}$/.test(mmdd)) {
+        var mo = mmdd.slice(0, 2), dy = mmdd.slice(2, 4);
+        openDate = todayStr().slice(0, 4) + '-' + mo + '-' + dy;
+      } else {
+        /* 班名提不出数字，退回学生入班日期（人数最多、并列取最早） */
+        var tally = {};
+        ((ec && ec.students) || []).forEach(function (s) {
+          var d = String(s.assign_date || '').trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+          tally[d] = (tally[d] || 0) + 1;
+        });
+        var best = '', bestN = -1;
+        Object.keys(tally).forEach(function (d) {
+          var n = tally[d];
+          if (n > bestN || (n === bestN && (best === '' || d < best))) { best = d; bestN = n; }
+        });
+        if (!best) best = todayStr();
+        mmdd = best.slice(5, 7) + best.slice(8, 10);
+        openDate = best;
+      }
+      return { name: mmdd, openDate: openDate };
+    },
+
+    /* 由教务班级列表重建 eduSync 快照（首页班级卡片读它显示「已上 N/M 课」）。
+     * 快照里的 classId 是本地班级 id，按 edu_class_id 对齐；对不上的班不进快照。 */
+    buildEduSnapshot(eduList) {
+      var byEdu = {};
+      db.classes.forEach(function (c) { if (c.edu_class_id) byEdu[c.edu_class_id] = c.id; });
+      return (eduList || []).map(function (ec) {
+        var localId = byEdu[ec.id];
+        if (!localId) return null;
+        return {
+          classId: localId,
+          eduClassId: ec.id,
+          name: ec.name || '',
+          lesson_done: (ec.progress && typeof ec.progress.done === 'number') ? ec.progress.done : null,
+          lesson_total: (ec.progress && typeof ec.progress.total === 'number') ? ec.progress.total : null
+        };
+      }).filter(function (x) { return !!x; });
+    },
+
+    /* 判断两个班名是否「日期相近」：都是纯数字 MMDD 时，换算成日期比较，
+     * 相差 ≤ 3 天就算接近（教务录 0704、老师记 0705 这种差一天的，问老师是不是同班）。 */
+    eduNameClose(a, b) {
+      var sa = String(a || '').trim(), sb = String(b || '').trim();
+      if (!/^\d{4}$/.test(sa) || !/^\d{4}$/.test(sb)) return false;
+      var y = todayStr().slice(0, 4);
+      var da = new Date(y + '-' + sa.slice(0, 2) + '-' + sa.slice(2, 4));
+      var db2 = new Date(y + '-' + sb.slice(0, 2) + '-' + sb.slice(2, 4));
+      var diff = Math.abs((da - db2) / 86400000);
+      return diff <= 3;
+    },
+
+    /* 拉教务数据 + 检测冲突。不落库，返回 {ok, mode, conflicts, eduClasses, ...}。 */
     async eduSyncAll() {
       ensure();
       var r;
@@ -1078,47 +1466,285 @@
       if (!r || !r.ok) {
         return { ok: false, message: (r && r.message) || '教务信息暂不可用' };
       }
-      /* 建立 教务班级 → 本地班级 的对齐（按班级名匹配，存 edu_class_id 映射） */
-      var byName = {};
-      db.classes.forEach(function (c) { byName[String(c.name || '').trim()] = c.id; });
-      var snapClasses = [];
-      var syncedClass = 0, skippedClass = 0, syncedStu = 0, skippedStu = 0;
-      (r.classes || []).forEach(function (ec) {
-        var localId = byName[String(ec.name || '').trim()] || null;
-        if (!localId) { skippedClass += 1; return; }
-        var locked = DB.isClassLocked(localId);
-        var stuArr = [];
+
+      var eduClasses = r.classes || [];
+      var isFirst = (db.classes || []).length === 0;
+
+      /* 冲突检测 */
+      var conflicts = { duplicateClasses: [], duplicateStudents: [], newClasses: [], newStudents: [] };
+      var byEduClassId = {};
+      db.classes.forEach(function (c) { if (c.edu_class_id) byEduClassId[c.edu_class_id] = c; });
+      var byEduStuId = {};
+      db.students.forEach(function (s) { if (s.edu_id) byEduStuId[s.edu_id] = s; });
+      var byClassName = {};
+      db.classes.forEach(function (c) { byClassName[String(c.name || '').trim()] = c; });
+
+      eduClasses.forEach(function (ec) {
+        var eduCid = ec.id;
+        var existing = byEduClassId[eduCid];
+        if (!existing) {
+          /* 没按 edu_class_id 对上，再按班名对 */
+          var eduName = DB.eduClassInfo(ec).name;
+          var nameHit = byClassName[eduName];
+          if (nameHit && !nameHit.edu_class_id) {
+            conflicts.duplicateClasses.push({ edu: ec, local: nameHit, openDate: DB.eduClassInfo(ec).openDate });
+          } else {
+            /* 班名完全对不上，再按「日期相近」找（0704 vs 0705 这种差几天的） */
+            var closeHit = null;
+            db.classes.forEach(function (c) {
+              if (closeHit) return;
+              if (c.edu_class_id) return;   /* 已关联过的班不参与相近匹配 */
+              if (DB.eduNameClose(eduName, c.name)) closeHit = c;
+            });
+            if (closeHit) {
+              conflicts.duplicateClasses.push({ edu: ec, local: closeHit, openDate: DB.eduClassInfo(ec).openDate, close: true });
+            } else {
+              conflicts.newClasses.push(ec);
+            }
+          }
+          return;
+        }
+        /* 已对上：检查名单里有没有新增学生 */
         (ec.students || []).forEach(function (es) {
-          var stu = db.students.filter(function (s) {
-            return s.class_id === localId && s.name === es.name;
-          })[0];
-          if (!stu) return;
-          var stuLocked = DB.isStudentLocked(stu.id);
-          if (stuLocked) { skippedStu += 1; } else { syncedStu += 1; }
-          stuArr.push({ studentId: stu.id, name: es.name, my_done: (es.my_progress && typeof es.my_progress.done === 'number') ? es.my_progress.done : null });
-        });
-        if (locked) { skippedClass += 1; } else { syncedClass += 1; }
-        snapClasses.push({
-          classId: localId,
-          eduClassId: ec.id,
-          name: ec.name,
-          class_no: ec.class_no || '',
-          lesson_done: (ec.progress && typeof ec.progress.done === 'number') ? ec.progress.done : null,
-          lesson_total: (ec.progress && typeof ec.progress.total === 'number') ? ec.progress.total : null,
-          student_count: ec.student_count || 0,
-          students: stuArr
+          if (!byEduStuId[es.id]) {
+            /* 再按姓名在本班找 */
+            var sameName = db.students.filter(function (s) { return s.class_id === existing.id && s.name === es.name; })[0];
+            if (sameName && !sameName.edu_id) {
+              conflicts.duplicateStudents.push({ edu: es, local: sameName, classId: existing.id });
+            } else {
+              conflicts.newStudents.push({ edu: es, classId: existing.id });
+            }
+          }
         });
       });
+
+      /* 首次空库：没有可冲突的本地数据，全部按 new 处理，直接落库 */
+      if (isFirst) {
+        var imp = await DB.eduImportResolve({ mode: 'full', classes: eduClasses.map(function (ec) {
+          return { edu: ec, action: 'import' };
+        }) });
+        return imp;
+      }
+
+      var hasConflict = conflicts.duplicateClasses.length || conflicts.duplicateStudents.length ||
+        conflicts.newClasses.length || conflicts.newStudents.length;
+
+      return {
+        ok: true,
+        mode: 'light',
+        eduClasses: eduClasses,
+        hasConflict: hasConflict,
+        conflicts: conflicts,
+        pending: true,   /* 有冲突时等前端确认再落库 */
+        message: hasConflict
+          ? '发现需要确认的改动'
+          : '教务数据没有变化'
+      };
+    },
+
+    /* 按老师决定落库。decisions：
+     *  - 全量模式：{ mode:'full', classes:[{edu, action:'import'}] }
+     *  - 轻同步：   { mode:'light', classActions:{eduClassId: {action, name?}}, studentActions:[{eduId, action, classId, name?}] }
+     * action: import=新建 / merge=合并(补 edu_id) / skip=跳过 / rename=改名 */
+    async eduImportResolve(decisions) {
+      ensure();
+      var d = decisions || {};
+      var importedClass = 0, importedStu = 0, mergedStu = 0, updatedClass = 0, updatedStu = 0, skipped = 0;
+
+      if (d.mode === 'full' || !d.classActions) {
+        /* 大同步：全量建班 + 建学生 */
+        (d.classes || []).forEach(function (item) {
+          if (!item || item.action === 'skip') { skipped += 1; return; }
+          var ec = item.edu;
+          var nm = DB.eduClassInfo(ec);
+          /* 级别从 course.name 认，认不出默认 star1 */
+          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          var c = {
+            id: 'c' + Date.now() + Math.floor(Math.random() * 100),
+            name: nm.name,
+            edu_class_id: ec.id || '',
+            /* 教务班级级信息（2026-12-09）：校区是班级自己的，不是老师账号的；
+             * 线上/线下 + 班号展示在班级卡片。 */
+            campus: (ec.campus && ec.campus.name) || '',
+            edu_type: (ec.type === 'online') ? 'online' : 'offline',
+            edu_class_no: ec.class_no || '',
+            term_id: (db.term && db.term.id) || 't1',
+            in_term: true,
+            start_date: nm.openDate,
+            open_date: nm.openDate,
+            level: lvl,
+            lesson_no: 1,
+            lesson_anchor_week: weekStart(todayStr()),
+            lesson_base_no: 1,
+            todo_from: 1,
+            total_students: 0,
+            market_joint_count: 0,
+            effective_count: 0,
+            closed: false,
+            plan: [],
+            note: ''
+          };
+          db.classes.push(c);
+          importedClass += 1;
+          /* 建学生 */
+          var n = 1;
+          (ec.students || []).forEach(function (es) {
+            var sid;
+            do { sid = c.id + '-s' + pad(n); n += 1; }
+            while (db.students.some(function (x) { return x.id === sid; }));
+            var stu = {
+              id: sid,
+              name: String(es.name || '').trim(),
+              edu_id: es.id || '',
+              en_name: '',
+              class_id: c.id,
+              revenue_class_id: c.id,
+              revenue_teacher_id: String((db.settings && db.settings.teacherName) || ''),
+              enroll_level: '星一',
+              initial_status: 9,
+              current_status: 9,
+              market_joint: false,
+              maker: false,
+              growth_confirmed: false,
+              status_updated_at: String(es.assign_date || c.open_date),
+              note: '',
+              new2_status: 'none',
+              new2_star: '',
+              new2_teacher: '',
+              created_at: todayStr()
+            };
+            db.students.push(stu);
+            db.profiles = db.profiles || {};
+            db.profiles[sid] = db.profiles[sid] || {};
+            importedStu += 1;
+          });
+          recalcClass(c.id);
+        });
+        db.eduSync = { at: todayStr(), classes: DB.buildEduSnapshot(d.classes || []) };
+        save();
+        return {
+          ok: true, mode: 'full',
+          importedClass: importedClass, importedStu: importedStu,
+          message: '已导入 ' + importedClass + ' 个班、' + importedStu + ' 名学生'
+        };
+      }
+
+      /* 轻同步：按 classActions / studentActions 执行 */
+      var classActions = d.classActions || {};
+      var studentActions = d.studentActions || [];
+      /* 课次快照重建：用本次拉到的 eduClasses */
+      var snapClasses = DB.buildEduSnapshot(d.eduClasses || []);
+
+      Object.keys(classActions).forEach(function (eduCid) {
+        var a = classActions[eduCid];
+        if (a.action === 'skip') { skipped += 1; return; }
+        var existing = db.classes.filter(function (c) { return c.edu_class_id === eduCid; })[0];
+        if (a.action === 'link' && a.localId) {
+          /* 关联：本地已有同名班，把教务 UUID + 班级级信息补上去。只补空值，不改名、不覆盖老师已填的。 */
+          var lc = db.classes.filter(function (c) { return c.id === a.localId; })[0];
+          if (lc) {
+            if (!lc.edu_class_id) { lc.edu_class_id = eduCid; updatedClass += 1; }
+            var ec2 = a.edu || {};
+            if (!lc.campus && ec2.campus && ec2.campus.name) lc.campus = ec2.campus.name;
+            if (!lc.edu_type && ec2.type) lc.edu_type = (ec2.type === 'online') ? 'online' : 'offline';
+            if (!lc.edu_class_no && ec2.class_no) lc.edu_class_no = ec2.class_no;
+          }
+          return;
+        }
+        if (a.action === 'rename' && existing && a.name) {
+          existing.name = String(a.name).trim(); updatedClass += 1;
+        }
+        if (a.action === 'import') {
+          /* 新建班 */
+          var ec = a.edu;
+          if (!ec) return;
+          var nm = DB.eduClassInfo(ec);
+          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          var c = {
+            id: 'c' + Date.now() + Math.floor(Math.random() * 100),
+            name: nm.name, edu_class_id: ec.id || '',
+            campus: (ec.campus && ec.campus.name) || '',
+            edu_type: (ec.type === 'online') ? 'online' : 'offline',
+            edu_class_no: ec.class_no || '',
+            term_id: (db.term && db.term.id) || 't1',
+            in_term: true, start_date: nm.openDate, open_date: nm.openDate,
+            level: lvl, lesson_no: 1, lesson_anchor_week: weekStart(todayStr()), lesson_base_no: 1,
+            todo_from: 1, total_students: 0, market_joint_count: 0, effective_count: 0,
+            closed: false, plan: [], note: ''
+          };
+          db.classes.push(c);
+          importedClass += 1;
+          var nn = 1;
+          (ec.students || []).forEach(function (es) {
+            var sid;
+            do { sid = c.id + '-s' + pad(nn); nn += 1; }
+            while (db.students.some(function (x) { return x.id === sid; }));
+            db.students.push({
+              id: sid, name: String(es.name || '').trim(), edu_id: es.id || '', en_name: '',
+              class_id: c.id, revenue_class_id: c.id,
+              revenue_teacher_id: String((db.settings && db.settings.teacherName) || ''),
+              enroll_level: '星一', initial_status: 9, current_status: 9,
+              market_joint: false, maker: false, growth_confirmed: false,
+              status_updated_at: String(es.assign_date || c.open_date), note: '',
+              new2_status: 'none', new2_star: '', new2_teacher: '', created_at: todayStr()
+            });
+            importedStu += 1;
+          });
+          recalcClass(c.id);
+        }
+      });
+
+      studentActions.forEach(function (a) {
+        if (a.action === 'skip') { skipped += 1; return; }
+        if (a.action === 'merge' && a.localId) {
+          var stu = db.students.filter(function (s) { return s.id === a.localId; })[0];
+          if (stu) { stu.edu_id = a.eduId || ''; mergedStu += 1; }
+        } else if (a.action === 'import' && a.classId) {
+          var es = a.edu;
+          if (!es) return;
+          var cls = db.classes.filter(function (c) { return c.id === a.classId; })[0];
+          var sid;
+          var nn = 1;
+          do { sid = a.classId + '-s' + pad(nn); nn += 1; }
+          while (db.students.some(function (x) { return x.id === sid; }));
+          db.students.push({
+            id: sid, name: String(es.name || '').trim(), edu_id: es.id || '', en_name: '',
+            class_id: a.classId, revenue_class_id: a.classId,
+            revenue_teacher_id: String((db.settings && db.settings.teacherName) || ''),
+            enroll_level: '星一', initial_status: 9, current_status: 9,
+            market_joint: false, maker: false, growth_confirmed: false,
+            status_updated_at: String(es.assign_date || (cls ? cls.open_date : todayStr())), note: '',
+            new2_status: 'none', new2_star: '', new2_teacher: '', created_at: todayStr()
+          });
+          importedStu += 1;
+          recalcClass(a.classId);
+        } else if (a.action === 'rename' && a.localId && a.name) {
+          var s2 = db.students.filter(function (x) { return x.id === a.localId; })[0];
+          if (s2) { s2.name = String(a.name).trim(); updatedStu += 1; }
+        }
+      });
+
+      /* 统一补缺失字段：已关联的班（有 edu_class_id）如果 edu_type/campus/edu_class_no
+       * 还空着（老数据关联时没补），这里按教务数据补上。只补空值，不覆盖已有。 */
+      (d.eduClasses || []).forEach(function (ec) {
+        var linked = db.classes.filter(function (c) { return c.edu_class_id && c.edu_class_id === ec.id; })[0];
+        if (!linked) return;
+        if (!linked.campus && ec.campus && ec.campus.name) linked.campus = ec.campus.name;
+        if (!linked.edu_type && ec.type) linked.edu_type = (ec.type === 'online') ? 'online' : 'offline';
+        if (!linked.edu_class_no && ec.class_no) linked.edu_class_no = ec.class_no;
+      });
+
       db.eduSync = { at: todayStr(), classes: snapClasses };
       save();
       return {
-        ok: true,
-        synced: syncedClass,
-        skipped: skippedClass,
-        syncedStu: syncedStu,
-        skippedStu: skippedStu,
-        message: '已同步 ' + syncedClass + ' 个班、' + syncedStu + ' 名学生' +
-          ((skippedClass + skippedStu) ? '，跳过 ' + (skippedClass + skippedStu) + ' 个已锁定' : '')
+        ok: true, mode: 'light',
+        importedClass: importedClass, importedStu: importedStu,
+        mergedStu: mergedStu, updatedClass: updatedClass, updatedStu: updatedStu, skipped: skipped,
+        message: '同步完成' +
+          (importedClass ? '：新增 ' + importedClass + ' 个班' : '') +
+          (importedStu ? '、' + importedStu + ' 名学生' : '') +
+          (mergedStu ? '、合并 ' + mergedStu + ' 名学生' : '') +
+          (skipped ? '、跳过 ' + skipped + ' 项' : '')
       };
     },
 
@@ -1408,7 +2034,7 @@
       /* 排课联动：班级课表（cls.schedule，ISO 星期 1=周一…7=周日）也要生成例行上课任务。
        * 以前只认「每周固定规则」，排课里设了周末的课待办却不出现，两边割裂。 */
       var scheduled = db.classes.filter(function (c) {
-        return c.schedule && Array.isArray(c.schedule.days) && c.schedule.days.length;
+        return normSchedule(c.schedule).length > 0;
       });
 
       var made = [], seq = 0;
@@ -1437,25 +2063,30 @@
         }
         for (var ci = 0; ci < scheduled.length; ci++) {
           var cls = scheduled[ci];
-          if (cls.schedule.days.indexOf(iso) < 0) continue;
-          if (cls.open_date && d < cls.open_date) continue;   /* 开班前的课次不生成 */
-          if (d < todayStr()) continue;   /* 课表是后来才设的，过去的课次不回补，免得逾期区突然冒一堆已上的课 */
-          var ckey = 'cls|' + cls.id + '|' + d;
-          if (alive[ckey] || dead[ckey]) continue;
-          seq += 1;
-          db.tasks.push({
-            id: 'tk' + Date.now() + seq,
-            date: d, time: cls.schedule.time || '', text: cls.name + ' · 上课',
-            done: false, done_at: '', created_at: todayStr(),
-            ref: '', status: 'pending_followup', source: 'fixed',
-            tag: '上课', due: '', time_label: '',
-            target: cls.id, owner: '', waiting: '', next_step: '',
-            follow_up: '', link: null, note: '来自排课（' + cls.name + '）',
-            unconfirmed: false,
-            genKey: ckey, origin_date: d
-          });
-          alive[ckey] = 1;
-          made.push(ckey);
+          /* 一个班可能有多条规则（同一天不同时间），逐条生成课次 */
+          var crules = normSchedule(cls.schedule);
+          for (var cr = 0; cr < crules.length; cr++) {
+            var crule = crules[cr];
+            if (crule.days.indexOf(iso) < 0) continue;
+            if (cls.open_date && d < cls.open_date) continue;   /* 开班前的课次不生成 */
+            if (d < todayStr()) continue;   /* 课表是后来才设的，过去的课次不回补，免得逾期区突然冒一堆已上的课 */
+            var ckey = 'cls|' + cls.id + '|' + d + '|' + crule.time;
+            if (alive[ckey] || dead[ckey]) continue;
+            seq += 1;
+            db.tasks.push({
+              id: 'tk' + Date.now() + seq,
+              date: d, time: crule.time || '', text: cls.name + ' · 上课',
+              done: false, done_at: '', created_at: todayStr(),
+              ref: '', status: 'pending_followup', source: 'fixed',
+              tag: '上课', due: '', time_label: '',
+              target: cls.id, owner: '', waiting: '', next_step: '',
+              follow_up: '', link: null, note: '来自排课（' + cls.name + '）',
+              unconfirmed: false,
+              genKey: ckey, origin_date: d
+            });
+            alive[ckey] = 1;
+            made.push(ckey);
+          }
         }
         d = addDays(d, 1);
       }
@@ -2404,24 +3035,26 @@
       /* 2. 上课提醒：提前 1 天提（阈值 1440 分钟）。
        *      今天和明天两天的固定课都扫一遍，按「距现在多少分钟」统一比较。 */
       db.classes.forEach(function (cls) {
-        var sc = cls.schedule;
-        if (!sc || !sc.days || !sc.time) return;
-        var hm = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
-        if (!hm) return;
-        var st = +hm[1] * 60 + +hm[2];
-        [0, 1].forEach(function (off) {
-          var day = off ? tTomorrow : t0;
-          if (sc.days.indexOf(weekday(day) || 7) < 0) return;
-          var gap = off * 1440 + st - nowMin;
-          if (gap < 0 || gap > th.classSoonMin) return;
-          var whenTxt = off ? '明天' : '今天';
-          var leftTxt = gap >= 60 ? (Math.floor(gap / 60) + ' 小时') : (gap + ' 分钟');
-          push({
-            id: 'class:' + cls.id + ':' + day, kind: 'class',
-            level: gap <= 60 ? 'high' : 'mid',
-            title: cls.name + ' ' + whenTxt + '有课',
-            detail: whenTxt + ' ' + (sc.time || '') + ' 开始 · 还有 ' + leftTxt,
-            route: '#/schedule', studentId: '', classId: cls.id, date: day
+        var scRules = normSchedule(cls.schedule);
+        scRules.forEach(function (sc) {
+          if (!sc.time) return;
+          var hm = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
+          if (!hm) return;
+          var st = +hm[1] * 60 + +hm[2];
+          [0, 1].forEach(function (off) {
+            var day = off ? tTomorrow : t0;
+            if (sc.days.indexOf(weekday(day) || 7) < 0) return;
+            var gap = off * 1440 + st - nowMin;
+            if (gap < 0 || gap > th.classSoonMin) return;
+            var whenTxt = off ? '明天' : '今天';
+            var leftTxt = gap >= 60 ? (Math.floor(gap / 60) + ' 小时') : (gap + ' 分钟');
+            push({
+              id: 'class:' + cls.id + ':' + day + ':' + sc.time, kind: 'class',
+              level: gap <= 60 ? 'high' : 'mid',
+              title: cls.name + ' ' + whenTxt + '有课',
+              detail: whenTxt + ' ' + (sc.time || '') + ' 开始 · 还有 ' + leftTxt,
+              route: '#/schedule', studentId: '', classId: cls.id, date: day
+            });
           });
         });
       });
@@ -2430,24 +3063,25 @@
        *    过了下课时间 + 缓冲（默认 30 分钟）今天这节课还没录，就提醒。
        *    只提今天的 —— 昨天漏记由「今日课程」的历史入口补，不在提醒里堆。 */
       db.classes.forEach(function (cls) {
-        var sc = cls.schedule;
-        if (!sc || !sc.days || !sc.time) return;
-        if (sc.days.indexOf(weekday(t0) || 7) < 0) return;
-        if (cls.open_date && t0 < cls.open_date) return;
-        var hm3 = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
-        if (!hm3) return;
-        var dur3 = parseInt(sc.duration, 10) || 120;
-        var endMin = (+hm3[1]) * 60 + (+hm3[2]) + dur3;
-        if (nowMin < endMin + (th.attendLagMin || 30)) return;
-        var hasRec = (db.lessons || []).some(function (l) {
-          return l.class_id === cls.id && l.date === t0;
-        });
-        if (hasRec) return;
-        push({
-          id: 'attend:' + cls.id + ':' + t0, kind: 'attend', level: 'high',
-          title: cls.name + ' 下课了还没记出勤',
-          detail: sc.time + ' 开始 · ' + dur3 + ' 分钟，点一下补上',
-          route: '#/schedule', classId: cls.id, date: t0
+        normSchedule(cls.schedule).forEach(function (sc) {
+          if (!sc.time) return;
+          if (sc.days.indexOf(weekday(t0) || 7) < 0) return;
+          if (cls.open_date && t0 < cls.open_date) return;
+          var hm3 = /^(\d{1,2}):(\d{2})$/.exec(sc.time || '');
+          if (!hm3) return;
+          var dur3 = parseInt(sc.duration, 10) || 120;
+          var endMin = (+hm3[1]) * 60 + (+hm3[2]) + dur3;
+          if (nowMin < endMin + (th.attendLagMin || 30)) return;
+          var hasRec = (db.lessons || []).some(function (l) {
+            return l.class_id === cls.id && l.date === t0;
+          });
+          if (hasRec) return;
+          push({
+            id: 'attend:' + cls.id + ':' + t0 + ':' + sc.time, kind: 'attend', level: 'high',
+            title: cls.name + ' 下课了还没记出勤',
+            detail: sc.time + ' 开始 · ' + dur3 + ' 分钟，点一下补上',
+            route: '#/schedule', classId: cls.id, date: t0
+          });
         });
       });
 
@@ -2792,7 +3426,9 @@
       for (var dd = from; dd <= to; dd = addDays(dd, 1)) {
         var isoD = weekday(dd) || 7;
         db.classes.forEach(function (c) {
-          if (c.schedule && c.schedule.days && c.schedule.days.indexOf(isoD) >= 0) scheduled += 1;
+          normSchedule(c.schedule).forEach(function (r) {
+            if (r.days.indexOf(isoD) >= 0) scheduled += 1;
+          });
         });
       }
 
@@ -2988,30 +3624,72 @@
         var iso = weekday(d) || 7;      /* weekday 里 0 = 周日 → ISO 的 7 */
         var lessons = [];
         db.classes.forEach(function (cls) {
-          var sc = cls.schedule;
-          if (!sc || !sc.days || sc.days.indexOf(iso) < 0) return;
-          if (cls.open_date && d < cls.open_date) return;   /* 开班前不排课 */
-          var rec = (db.lessons || []).filter(function (l) {
-            return l.class_id === cls.id && l.date === d;
-          })[0];
-          var names = rec ? (rec.absent || []).map(function (id) {
-            return byId[id] ? byId[id].name : '';
-          }).filter(Boolean) : [];
-          /* 请假（2026-12-06）：和缺勤并列存，老记录没有这个字段就当空 */
-          var leaveNames = rec ? (rec.leave || []).map(function (id) {
-            return byId[id] ? byId[id].name : '';
-          }).filter(Boolean) : [];
-          var tm = sc.time || '';
-          var dur = parseInt(sc.duration, 10) || 120;
-          var hm = /^(\d{1,2}):(\d{2})$/.exec(tm);
-          var stMin = hm ? (+hm[1]) * 60 + (+hm[2]) : -1;
-          lessons.push({
-            classId: cls.id, className: cls.name, time: tm,
-            duration: dur, startMin: stMin, endMin: stMin > 0 ? stMin + dur : -1,
-            recorded: !!rec, lessonId: rec ? rec.id : null,
-            absentCount: names.length, absentNames: names,
-            leaveCount: leaveNames.length, leaveNames: leaveNames,
-            note: rec ? (rec.note || '') : ''
+          var crules = normSchedule(cls.schedule);
+          var ovMap = {};
+          (db.classOverrides || []).forEach(function (ov) {
+            if (ov.classId === cls.id && ov.date === d) ovMap[ov.ruleKey] = ov;
+          });
+          crules.forEach(function (sc) {
+            if (sc.days.indexOf(iso) < 0) return;
+            if (cls.open_date && d < cls.open_date) return;   /* 开班前不排课 */
+            var rkey = ruleFingerprint(sc);
+            var ov = ovMap[rkey];
+            /* 这一节被单次删掉了 → 跳过（不影响其它周的重复课） */
+            if (ov && ov.deleted) return;
+            var rec = (db.lessons || []).filter(function (l) {
+              return l.class_id === cls.id && l.date === d;
+            })[0];
+            var names = rec ? (rec.absent || []).map(function (id) {
+              return byId[id] ? byId[id].name : '';
+            }).filter(Boolean) : [];
+            /* 请假（2026-12-06）：和缺勤并列存，老记录没有这个字段就当空 */
+            var leaveNames = rec ? (rec.leave || []).map(function (id) {
+              return byId[id] ? byId[id].name : '';
+            }).filter(Boolean) : [];
+            /* 单次覆盖：改了时间/时长就用覆盖值，否则用规则默认值 */
+            var tm = (ov && ov.time) ? ov.time : (sc.time || '');
+            var dur = (ov && ov.duration) ? ov.duration : (parseInt(sc.duration, 10) || 120);
+            var hm = /^(\d{1,2}):(\d{2})$/.exec(tm);
+            var stMin = hm ? (+hm[1]) * 60 + (+hm[2]) : -1;
+            lessons.push({
+              classId: cls.id, className: cls.name, time: tm,
+              duration: dur, startMin: stMin, endMin: stMin > 0 ? stMin + dur : -1,
+              recorded: !!rec, lessonId: rec ? rec.id : null,
+              ruleKey: rkey, isOverride: !!ov,
+              absentCount: names.length, absentNames: names,
+              leaveCount: leaveNames.length, leaveNames: leaveNames,
+              /* 每人明细（2026-12-07）：列表里跟在名字后面显示原因，老师记完能立刻核对。
+               * 已删除的学生不进明细（和 absentNames 口径一致）。 */
+              absentDetail: rec ? (rec.absent || []).filter(function (id) { return byId[id]; })
+                .map(function (id) {
+                  return { id: id, name: byId[id].name, reason: (rec.reasons || {})[id] || '' };
+                }) : [],
+              leaveDetail: rec ? (rec.leave || []).filter(function (id) { return byId[id]; })
+                .map(function (id) {
+                  return { id: id, name: byId[id].name, reason: (rec.reasons || {})[id] || '' };
+                }) : [],
+              note: rec ? (rec.note || '') : ''
+            });
+          });
+          /* 单次临时课（ruleKey='extra'，不是任何规则生成，只在某一天加一节） */
+          (db.classOverrides || []).forEach(function (ov) {
+            if (ov.classId !== cls.id || ov.date !== d) return;
+            if (ov.ruleKey !== 'extra' || ov.deleted) return;
+            var rec2 = (db.lessons || []).filter(function (l) {
+              return l.class_id === cls.id && l.date === d;
+            })[0];
+            var tm2 = ov.time || '19:00';
+            var dur2 = ov.duration || 120;
+            var hm2 = /^(\d{1,2}):(\d{2})$/.exec(tm2);
+            var stMin2 = hm2 ? (+hm2[1]) * 60 + (+hm2[2]) : -1;
+            lessons.push({
+              classId: cls.id, className: cls.name, time: tm2,
+              duration: dur2, startMin: stMin2, endMin: stMin2 > 0 ? stMin2 + dur2 : -1,
+              recorded: !!rec2, lessonId: rec2 ? rec2.id : null,
+              ruleKey: 'extra', isOverride: true, isExtra: true,
+              absentCount: 0, absentNames: [], leaveCount: 0, leaveNames: [],
+              absentDetail: [], leaveDetail: [], note: ''
+            });
           });
         });
         lessons.sort(function (a, b) { return (a.time || '') < (b.time || '') ? -1 : 1; });
@@ -3057,25 +3735,22 @@
       return JSON.parse(JSON.stringify(db.term));
     },
 
-    /* 首页：学期汇总。只统计被勾选进本学期、且在该口径下已经开班的班。
-     * 未开班的班若也计入分母，会出现"卡片写着尚未开班、总率却算了它的人"的矛盾。 */
+    /* 首页：学期汇总（重构后 = 当前学期的学期升学率）。
+     * 分子按学生升学时间归学期，分母 = 计入当前学期的班总人数。
+     * 保留 targetRate / gapRate / progress / targetCount 等字段兼容旧界面。 */
     async getSemester(cutoff) {
       ensure();
       var c = cutoff || todayStr();
-      var logsByStudent = groupLogs();
-      var inTerm = db.classes.filter(function (x) {
-        return x.in_term && c >= x.open_date;
-      });
-      var sum = { classes: inTerm.length, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0 };
-      inTerm.forEach(function (cls) {
-        var m = metricsOf(cls, logsByStudent, c);
-        sum.den += m.den;
-        sum.enrolled += m.enrolled;
-        sum.single += m.single;
-        sum.joint += m.joint;
-        sum.refund += m.refund;
-        sum.postpone += m.postpone;
-      });
+      var list = termMetricsOf(db.classes, db.students, c);
+      var cur = termOf(c);
+      var tm = list.filter(function (x) { return x.term === cur; })[0];
+      var sum = tm ? {
+        classes: tm.classes, den: tm.den, enrolled: tm.enrolled,
+        single: tm.single, joint: tm.joint,
+        refund: 0, postpone: 0
+      } : {
+        classes: 0, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0
+      };
       sum.rate = sum.den ? sum.enrolled / sum.den : 0;
       /* 目标口径是升学率百分比（0~1），不是人数。 */
       var tr = typeof db.settings.targetRate === 'number' ? db.settings.targetRate : 0;
@@ -3090,7 +3765,16 @@
        * 用 Math.round 会少算 1 人，导致「说还差 49 人，升够了却还没达标」。 */
       sum.targetCount = sum.hasTarget ? Math.ceil(sum.den * sum.targetRate - 1e-9) : 0;
       sum.gapCount = Math.max(0, sum.targetCount - sum.enrolled);
+      sum.term = cur;
       return sum;
+    },
+
+    /* 学期升学率（重构后）：按学生升学时间归学期，跨班聚合。
+     * 返回按学期排序的数组，每项含 den/enrolled/single/joint/rate + 学期区间。
+     * 与 getSemester（旧班级累加口径）并存，新页面用这个。 */
+    async getTermMetrics(cutoff) {
+      ensure();
+      return termMetricsOf(db.classes, db.students, cutoff || todayStr());
     },
 
     async listClasses(cutoff) {
@@ -3102,8 +3786,18 @@
         m.inTerm = !!cls.in_term;
         m.closed = !!cls.closed;
         m.openDate = cls.open_date;
+        m.termId = (function () {
+          var t = cls.term_id || cls.term;
+          if (t === 'none') return 'none';
+          if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
+          return termOf(cls.open_date || cls.start_date) || '';
+        })();
         m.schedule = cls.schedule || null;
         m.plan = cls.plan || [];   /* 班级规划事项（2026-11-27），全程视图要用 */
+        /* 教务班级级信息（2026-12-09）：校区 / 线上线下 / 班号，首页班级卡片要显示 */
+        m.campus = cls.campus || '';
+        m.edu_type = cls.edu_type || '';
+        m.edu_class_no = cls.edu_class_no || '';
         /* 升学待办（2026-11-28）：级别和课次必须带出来，
          * 少了这两个，待办页拿不到「这个班是星几」，预览也匹配不到班 */
         m.level = cls.level || '';
@@ -3123,7 +3817,12 @@
       m.openDate = cls.open_date;
       m.inTerm = !!cls.in_term;
       m.closed = !!cls.closed;
-      m.termId = cls.term_id;
+      m.termId = (function () {
+        var t = cls.term_id || cls.term;
+        if (t === 'none') return 'none';   /* 明确「不算任何学期」 */
+        if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
+        return termOf(cls.open_date || cls.start_date) || '';
+      })();
       m.schedule = cls.schedule || null;
       m.plan = cls.plan || [];
       m.transfersOut = (cls.transfers_out || []).length;
@@ -3252,6 +3951,17 @@
         revenueClassName: rev ? rev.name : '',
         crossClass: s.class_id !== s.revenue_class_id,
         enrollLevel: s.enroll_level,
+        enrollLevels: levelsOfStudent(s, cls),
+        classStar: (function () {
+          if (!cls) return -1;
+          var k = classStarIndex(cls.level);
+          return k >= 0 ? k : classStarIndex(cls.name);
+        })(),
+        enrollKind: (function () {
+          var lv = levelsOfStudent(s, cls);
+          var k = cls ? (classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name)) : -1;
+          return enrollKindOf(lv, k);
+        })(),
         statusId: st,
         statusKey: info.key,
         statusName: info.name,
@@ -3261,6 +3971,8 @@
         isMarketJoint: !!fl.market_joint,
         isMaker: !!fl.maker,
         statusUpdatedAt: s.status_updated_at,
+        promotedAt: s.promoted_at || '',
+        promotedTerm: s.promoted_term || '',
         days: diffDays(s.status_updated_at, todayStr()),
         note: s.note || '',
         classClosed: !!(cls && cls.closed),
@@ -3691,7 +4403,7 @@
     /* 改阶段：单击即生效，只追加日志，不做二次确认。
      * 只接受 8 个阶段 id；老的 1/5/7/10 属于历史值，不能再写进去。
      * 返回 { ok, fromId, toId, fromName, toName } 供界面做撤销入口。 */
-    async setStatus(studentId, statusId, reason) {
+    async setStatus(studentId, statusId, reason, promotedAt, promotedTerm) {
       ensure();
       var s = db.students.filter(function (x) { return x.id === studentId; })[0];
       if (!s) return { ok: false, error: '学生不存在' };
@@ -3699,6 +4411,30 @@
       if (!isStageId(statusId)) return { ok: false, error: '状态不存在' };
       var from = stageIdOf(s.current_status);
       if (from === statusId) return { ok: false, error: '状态未变化' };
+      /* 升学时间：切到单报(3)/连报(2)时，必须有 promoted_at 或 promoted_term，
+       * 否则学期升学率无法归期。允许只给学期标签（快捷归期），具体日期选填。 */
+      var isEnroll = (statusId === 3 || statusId === 2);
+      if (isEnroll) {
+        var at = (promotedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(promotedAt))) ? String(promotedAt) : '';
+        var tm = String(promotedTerm || '').trim();
+        if (!at && !tm) return { ok: false, error: '请先填升学时间（本学期/下学期，或具体日期）', needPromotedAt: true };
+        /* 给了日期就按日期归期；只给标签就用标签。两者都给了以日期为准。 */
+        if (!tm && at) tm = termOf(at);
+        if (!at && tm && !/^\d{4}(春|秋)$/.test(tm)) return { ok: false, error: '学期标签格式不对' };
+        s.promoted_at = at;
+        s.promoted_term = tm;
+        /* 2026-12-10：单报/连报反过来也要把「已报级别」补齐，
+         * 不然面板上勾选和状态会打架（手机 App / 星使走的是这条老路径）。 */
+        var lvSync = levelsFromStatus(statusId, classStarOf(s));
+        s.enroll_levels = lvSync;
+        s.enroll_level = enrollLevelsLabel(lvSync);
+      } else {
+        /* 退回其他阶段：清空升学时间（按决策「退回就清空」）。 */
+        if (s.promoted_at || s.promoted_term) {
+          s.promoted_at = '';
+          s.promoted_term = '';
+        }
+      }
       s.current_status = statusId;
       s.status_updated_at = todayStr();
       db.status_logs.push({
@@ -3719,6 +4455,104 @@
         fromName: STATUS_BY_ID[from].name,
         toName: STATUS_BY_ID[statusId].name
       };
+    },
+
+    /* 改「已报级别」（2026-12-10）：界面上的唯一入口。
+     * 勾选一变，单报/连报跟着重算 —— 老师不用再自己判断该点哪个。
+     *   levels: ['星一','星二',...]（顺序无所谓，内部会归一到 星一→星三）
+     *   opts: { promotedAt, promotedTerm, reason }
+     * 归期缺省用本学期：升学率按学期归口，缺了归期这个学生会从报表里消失。 */
+    async setEnrollLevels(studentId, levels, opts) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s) return { ok: false, error: '学生不存在' };
+      var o = opts || {};
+      var cls = db.classes.filter(function (x) { return x.id === s.class_id; })[0];
+      var star = cls ? (classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name)) : -1;
+      var lv = normalizeEnrollLevels(levels);
+      var kind = enrollKindOf(lv, star);
+      var from = stageIdOf(s.current_status);
+      var to = kind.statusId;
+      var wasEnroll = (from === 3 || from === 2);
+      var changed = false;
+
+      s.enroll_levels = lv;
+      s.enroll_level = enrollLevelsLabel(lv);
+
+      if (to && to !== from) {
+        var at = (o.promotedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(o.promotedAt))) ? String(o.promotedAt) : '';
+        var tm = String(o.promotedTerm || '').trim();
+        if (!tm && at) tm = termOf(at);
+        if (!tm) tm = currentTerm();
+        if (!/^\d{4}(春|秋)$/.test(tm)) tm = currentTerm();
+        s.promoted_at = at;
+        s.promoted_term = tm;
+        s.current_status = to;
+        s.status_updated_at = todayStr();
+        db.status_logs.push({
+          id: studentId + '-l' + db.status_logs.length,
+          student_id: studentId,
+          dim: 'stage',
+          from_status: from,
+          to_status: to,
+          changed_at: todayStr(),
+          changed_by: 'cici',
+          reason: o.reason || ('已报级别改为 ' + (enrollLevelsLabel(lv) || '未报名') + '，自动判定为' + (to === 2 ? '连报' : '单报'))
+        });
+        changed = true;
+      } else if (!to && wasEnroll) {
+        /* 级别全取消 → 退出单报/连报，退回二咨·父母支持（原来一定是二咨之后的人） */
+        s.promoted_at = '';
+        s.promoted_term = '';
+        s.current_status = 4;
+        s.status_updated_at = todayStr();
+        db.status_logs.push({
+          id: studentId + '-l' + db.status_logs.length,
+          student_id: studentId,
+          dim: 'stage',
+          from_status: from,
+          to_status: 4,
+          changed_at: todayStr(),
+          changed_by: 'cici',
+          reason: o.reason || '已报级别清空，退回二咨·父母支持'
+        });
+        changed = true;
+      } else if (to && to === from) {
+        /* 状态没变，但老师可能在改归期 */
+        if (o.promotedTerm || o.promotedAt) {
+          var at2 = (o.promotedAt && /^\d{4}-\d{2}-\d{2}$/.test(String(o.promotedAt))) ? String(o.promotedAt) : '';
+          var tm2 = String(o.promotedTerm || '').trim();
+          if (!tm2 && at2) tm2 = termOf(at2);
+          if (tm2 && /^\d{4}(春|秋)$/.test(tm2)) { s.promoted_at = at2; s.promoted_term = tm2; changed = true; }
+          else if (at2) { s.promoted_at = at2; changed = true; }
+        }
+      }
+
+      recalcClass(s.class_id);
+      save();
+      return {
+        ok: true, changed: changed,
+        levels: lv, statusId: stageIdOf(s.current_status),
+        kind: kind.statusId, beyond: kind.beyond,
+        promotedTerm: s.promoted_term || '', promotedAt: s.promoted_at || ''
+      };
+    },
+
+    /* 只改升学归期（学期标签 / 具体日期），不动阶段本身。
+     * 面板里「升学时间」那一行改学期时走这里，否则选了学期等于白选。 */
+    async setPromotedTerm(studentId, term, at) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s) return { ok: false, error: '学生不存在' };
+      var t = String(term || '').trim();
+      var d2 = (at && /^\d{4}-\d{2}-\d{2}$/.test(String(at))) ? String(at) : '';
+      if (t && !/^\d{4}(春|秋)$/.test(t)) return { ok: false, error: '学期标签格式不对' };
+      if (!t && d2) t = termOf(d2);
+      if (!t && !d2) return { ok: false, error: '先选一个学期或日期' };
+      s.promoted_term = t;
+      s.promoted_at = d2;
+      save();
+      return { ok: true, promotedTerm: t, promotedAt: d2 };
     },
 
     /* 改标记（市场连报 / 创客）。value 传 true / false，同样的值不重复写日志。 */
@@ -3868,7 +4702,13 @@
       var c = {
         id: 'c' + Date.now() + Math.floor(Math.random() * 100),
         name: name,
-        term_id: (db.term && db.term.id) || 't1',
+        /* 所属学期（2026-12-09 重构）：存学期标签 '2026秋'/'2026春'。
+         * 老师可手动选；不选就按开班日期自动归学期。可随时改（见 updateClass）。 */
+        term_id: (function () {
+          var t = String(d.termId || '').trim();
+          if (/^\d{4}(春|秋)$/.test(t)) return t;
+          return termOf(openDate) || ((db.term && db.term.id) || 't1');
+        })(),
         in_term: d.inTerm !== false,
         start_date: openDate,
         open_date: openDate,
@@ -3911,6 +4751,15 @@
         c.name = nm;
       }
       if ('inTerm' in patch) c.in_term = !!patch.inTerm;
+      /* 所属学期（2026-12-09）：老师可随时改班级归哪个学期。
+       * termId 传学期标签（'2026秋'）算入该学期；传 'none' 表示不算任何学期；
+       * 传空/非法值则回退按开班日期自动归。 */
+      if ('termId' in patch) {
+        var tt = String(patch.termId || '').trim();
+        if (tt === 'none') c.term_id = 'none';
+        else if (/^\d{4}(春|秋)$/.test(tt)) c.term_id = tt;
+        else if (!tt) c.term_id = termOf(c.open_date || c.start_date) || c.term_id;
+      }
       var closedChanged = false, closedNew = false;
       if ('closed' in patch) {
         closedChanged = (!!patch.closed !== !!c.closed);
@@ -4116,6 +4965,16 @@
       var mj = (typeof d.marketJoint === 'boolean') ? d.marketJoint : legacyMJ;
       var mk = (typeof d.maker === 'boolean') ? d.maker : false;
 
+      /* 已报级别（2026-12-10）：老师勾 星一/星二/星三，单报/连报由它推出来。
+       * 没传就默认只勾本班的级别（新进来的学生至少报了自己这个班）。 */
+      var star = classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name);
+      var levels = Array.isArray(d.enrollLevels)
+        ? normalizeEnrollLevels(d.enrollLevels)
+        : levelsFromLegacyLabel(d.enrollLevel);
+      if (!Array.isArray(d.enrollLevels) && !levels.length && star >= 0) levels = [STAR_LEVELS[star]];
+      var kind = enrollKindOf(levels, star);
+      if (kind.statusId) statusId = kind.statusId;
+
       /* 同名同班：允许，但提醒一下（真有两个同名学生的） */
       var n = 1, sid;
       do { sid = classId + '-s' + pad(n); n += 1; }
@@ -4128,9 +4987,13 @@
         class_id: classId,
         revenue_class_id: d.revenueClassId || classId,   /* 业绩归属班，延期跨班时才不同 */
         revenue_teacher_id: String((db.settings && db.settings.teacherName) || ''),
-        enroll_level: d.enrollLevel || (mj ? '双连报' : '星一'),
+        enroll_levels: levels,
+        enroll_level: enrollLevelsLabel(levels),
         initial_status: statusId,
         current_status: statusId,
+        /* 建档时就已是单报/连报：归期默认本学期，不然升学率虚报不到这一期 */
+        promoted_at: '',
+        promoted_term: kind.statusId ? currentTerm() : '',
         market_joint: mj,
         maker: mk,
         growth_confirmed: false,
@@ -4155,7 +5018,7 @@
       return { ok: true, student: stu };
     },
 
-    /* 批量加人：一次传 [{name, enName, statusId, enrollLevel}] */
+    /* 批量加人：一次传 [{name, enName, statusId, enrollLevel(enrollLevels)}] */
     async createStudents(list, classId) {
       ensure();
       var ok = 0, fail = [];
@@ -4165,7 +5028,8 @@
           name: list[i].name,
           enName: list[i].enName,
           statusId: list[i].statusId,
-          enrollLevel: list[i].enrollLevel
+          enrollLevel: list[i].enrollLevel,
+          enrollLevels: list[i].enrollLevels
         });
         if (r.ok) ok += 1; else fail.push({ name: list[i].name, error: r.error });
       }
@@ -4231,7 +5095,7 @@
       }
 
       /* 新班还没排课就沿用原班的课表，省得老师重设一遍 */
-      if (!to.schedule && from.schedule) to.schedule = { days: from.schedule.days.slice(), time: from.schedule.time, duration: from.schedule.duration || 120 };
+      if (!to.schedule && from.schedule) to.schedule = JSON.parse(JSON.stringify(normSchedule(from.schedule)));
 
       recalcClass(classId);
       recalcClass(toId);
@@ -4524,7 +5388,11 @@
 
     /* ---------- 作业 ---------- */
 
-    /* 某班某天要交作业的人。市场连报的学生不在这个班上课，不算。 */
+    /* 某班某天要交作业的人（2026-12-07 按老师口径重写）。
+     * 以前排除市场连报，是以为他们不在这个班上课；老师纠正：只要人在班里有课，
+     * 作业就要记，市场连报也一样。现在只排除退款(11) / 延期(12) 两种 —— 这两种
+     * 已经不学了，催作业没意义。其余阶段（含市场连报标记、各咨询阶段）全部计入。
+     * 状态按「截至当天」回放：某天还没退款的学生照常计入那天的名单。 */
     async homeworkRoster(classId, date) {
       ensure();
       var logsByStudent = groupLogs();
@@ -4532,7 +5400,8 @@
       return db.students
         .filter(function (s) {
           if (s.class_id !== classId) return false;
-          if (statusAt(s, logsByStudent, cut) === 1) return false;   /* 市场连报 */
+          var st = statusAt(s, logsByStudent, cut);
+          if (st === 11 || st === 12) return false;   /* 退款 / 延期，不再催作业 */
           if (s.join_date && s.join_date > cut) return false;
           return true;
         })
@@ -5321,6 +6190,12 @@
           revenueClassName: rev ? rev.name : '',
           crossClass: s.class_id !== s.revenue_class_id,
           enrollLevel: s.enroll_level,
+          enrollLevels: levelsOfStudent(s, cls),
+          classStar: (function () {
+            if (!cls) return -1;
+            var k = classStarIndex(cls.level);
+            return k >= 0 ? k : classStarIndex(cls.name);
+          })(),
           statusId: st, statusName: info.name, statusKey: info.key,
           statusOrder: info.order,
           flags: flagsOf(s),
@@ -6033,6 +6908,14 @@
   DB.todoUploadPhoto = todoUploadPhoto;
   DB.todoQueueCount = todoQueueCount;
   DB.todoCompress = todoCompress;
+  DB.normSchedule = normSchedule;
+  DB.ruleFingerprint = ruleFingerprint;
+
+  /* ---------- 学期函数挂到 DB（界面层要调） ---------- */
+  DB.termOf = termOf;
+  DB.termRange = termRange;
+  DB.currentTerm = currentTerm;
+  DB.nextTerm = nextTerm;
 
   global.CiciDB = DB;
 

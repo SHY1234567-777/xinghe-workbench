@@ -160,9 +160,13 @@
     var thisMonday = weekStart(today);
 
     classes.forEach(function (c) {
-      /* 市场连报的学生不在这个班上课，不计作业 */
+      /* 作业名单口径（2026-12-07）：市场连报也计，只排除退款(11)/延期(12)。
+       * 跟 12-api.js homeworkRoster 保持一致，否则种子数据把人漏掉，
+       * 老师第一次打开看到的名单跟后面实际录入的口径对不上。 */
       var mine = students.filter(function (s) {
-        return s.class_id === c.id && !s.market_joint;
+        if (s.class_id !== c.id) return false;
+        var st = +s.current_status;
+        return st !== 11 && st !== 12;
       });
       if (!mine.length) return;
 

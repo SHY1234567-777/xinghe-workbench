@@ -583,7 +583,7 @@ const TODAY = (() => {
     const c = await D.createClass({ level: 'star1', name: '周末班A', openDate: '2026-01-01' });
     const clsId = c.class.id;
     const sr = await D.setClassSchedule(clsId, { days: [6, 7], time: '10:00', duration: 120 });
-    assert.ok(sr.ok && sr.schedule.days.length === 2);
+    assert.ok(sr.ok && sr.schedule.length === 1 && sr.schedule[0].days.length === 2);
     // 覆盖从今天起 8 天（过去的课次不回补，所以窗口从今天起算）
     const t0 = D.today();
     await D.ensureRange(t0, D.addDays(t0, 8));
@@ -617,6 +617,37 @@ const TODAY = (() => {
       .filter((t) => t.genKey && String(t.genKey).indexOf('cls|' + clsId + '|') === 0);
     assert.ok(after.every((t) => (D.weekday(t.date) || 7) === 7), '旧周六任务已清，只剩周日');
     assert.ok(after.length > 0, '新课表正常生成');
+  });
+
+  await test('多时间段：周六周日不同时间都能排，新增规则不覆盖旧的', async () => {
+    const { DB: D } = await fresh();
+    const c = await D.createClass({ level: 'star1', name: '多时段班C', openDate: '2026-01-01' });
+    const clsId = c.class.id;
+    // 第一条：周六周日 19:00
+    await D.setClassSchedule(clsId, { rules: [{ days: [6, 7], time: '19:00', duration: 120 }] });
+    // 新增第二条：周二 15:00（覆盖式传入完整规则集，模拟前端合并后的结果）
+    await D.setClassSchedule(clsId, { rules: [
+      { days: [6, 7], time: '19:00', duration: 120 },
+      { days: [2], time: '15:00', duration: 90 }
+    ] });
+    const got = await D.getClass(clsId);
+    const rules = D.normSchedule(got.schedule);
+    assert.strictEqual(rules.length, 2, '应有两条规则');
+    assert.ok(rules.some((r) => r.days.join(',') === '6,7' && r.time === '19:00'));
+    assert.ok(rules.some((r) => r.days.join(',') === '2' && r.time === '15:00' && r.duration === 90));
+  });
+
+  await test('老数据单对象课表自动兼容成数组读取', async () => {
+    const { DB: D } = await fresh();
+    const c = await D.createClass({ level: 'star1', name: '老数据班D', openDate: '2026-01-01' });
+    const clsId = c.class.id;
+    // 老写法：单对象
+    await D.setClassSchedule(clsId, { days: [1, 4], time: '18:30', duration: 120 });
+    const got = await D.getClass(clsId);
+    const rules = D.normSchedule(got.schedule);
+    assert.strictEqual(rules.length, 1, '老单对象包成一条规则');
+    assert.strictEqual(rules[0].time, '18:30');
+    assert.ok(rules[0].days.indexOf(1) >= 0 && rules[0].days.indexOf(4) >= 0);
   });
 
   console.log('\n学生交接与校区');
@@ -683,6 +714,99 @@ const TODAY = (() => {
     assert.strictEqual(raw.handoffs[sid].stage1_teacher, '来源老师', '对接表同步过去');
     assert.strictEqual(raw.students.filter((x) => x.transfer_id === 'ho_test_001')[0].revenue_teacher_id, 'receiver_uid');
     assert.deepStrictEqual(raw.appliedHandoffs, ['ho_test_001'], '去重标记只记一次');
+  });
+
+  /* ================= 已报级别（2026-12-10） =================
+   * 口诀：单报还是连报，看「超出本班级别的个数」。
+   *   1 个 → 单报，2 个以上 → 连报，0 个 → 不算报名（阶段不动）。
+   * 星一/星二/星三 三档试卷，星三班是末级，勾了星三就算报名。 */
+
+  console.log('\n已报级别 → 单报/连报 自动判定');
+
+  async function mkClassStu(level, name, enrollLevels) {
+    const { DB: D } = await fresh();
+    const c = await D.createClass({ level: level, name: name, openDate: '2026-09-01' });
+    const opts = { classId: c.class.id, name: '测试学生' };
+    if (enrollLevels) opts.enrollLevels = enrollLevels;
+    const s = await D.createStudent(opts);
+    return { D, cid: c.class.id, stu: s.student };
+  }
+
+  await test('星一班勾「星二」→ 单报', async () => {
+    const { D, stu } = await mkClassStu('star1', '星一班A');
+    const r = await D.setEnrollLevels(stu.id, ['星一', '星二']);
+    assert.strictEqual(r.ok, true);
+    assert.strictEqual(r.statusId, 3, '单报 id=3');
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(d.statusId, 3);
+    assert.strictEqual(JSON.stringify(d.enrollLevels), JSON.stringify(['星一', '星二']));
+    assert.strictEqual(d.enrollLevel, '星一+星二', '展示文案跟着写');
+  });
+
+  await test('星一班勾「星二+星三」→ 连报', async () => {
+    const { D, stu } = await mkClassStu('star1', '星一班B');
+    const r = await D.setEnrollLevels(stu.id, ['星二', '星三']);
+    assert.strictEqual(r.statusId, 2, '连报 id=2');
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(d.statusId, 2);
+    assert.strictEqual(d.promotedTerm, D.currentTerm(), '缺归期默认本学期，不然升学率算不到这一期');
+  });
+
+  await test('星二班勾「星二+星三」→ 单报（星二本身不算往后报）', async () => {
+    const { D, stu } = await mkClassStu('star2', '星二班A');
+    const r = await D.setEnrollLevels(stu.id, ['星二', '星三']);
+    assert.strictEqual(r.statusId, 3, '星二阶段只往后报了一级 = 单报');
+  });
+
+  await test('星二班只勾「星二」→ 还没往后续报，阶段不动', async () => {
+    const { D, stu } = await mkClassStu('star2', '星二班B', ['星二']);
+    assert.strictEqual(stu.current_status, 9, '建档时没往后续报，就是初始阶段');
+    const r = await D.setEnrollLevels(stu.id, ['星二']);
+    assert.strictEqual(r.kind, 0, '判定为未报名');
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(d.statusId, 9, '阶段保持不变');
+  });
+
+  await test('星三班勾「星三」→ 单报（末级班）', async () => {
+    const { D, stu } = await mkClassStu('star3', '星三班A');
+    const r = await D.setEnrollLevels(stu.id, ['星三']);
+    assert.strictEqual(r.statusId, 3, '末级班勾了自己这一级就算报名');
+  });
+
+  await test('建档默认勾本班级别，已报级别不会是空', async () => {
+    const { D, stu } = await mkClassStu('star1', '星一班C');
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(JSON.stringify(d.enrollLevels), JSON.stringify(['星一']), '加到星一班默认报星一');
+    assert.strictEqual(d.statusId, 9, '还没往后续报，不算已报名');
+  });
+
+  await test('勾选全取消 → 退出单报/连报，退回二咨·父母支持', async () => {
+    const { D, stu } = await mkClassStu('star1', '星一班D');
+    await D.setEnrollLevels(stu.id, ['星一', '星二']);
+    const r = await D.setEnrollLevels(stu.id, []);
+    assert.strictEqual(r.statusId, 4, '退回二咨·父母支持');
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(JSON.stringify(d.enrollLevels), JSON.stringify([]));
+    assert.strictEqual(d.promotedTerm, '', '归期一起清掉');
+  });
+
+  await test('老路径 setStatus(连报) 会同步补齐已报级别', async () => {
+    const { D, stu } = await mkClassStu('star1', '星一班E');
+    const r = await D.setStatus(stu.id, 2, '测试', '', D.currentTerm());
+    assert.strictEqual(r.ok, true);
+    const d = await D.getStudent(stu.id);
+    assert.strictEqual(JSON.stringify(d.enrollLevels), JSON.stringify(['星一', '星二', '星三']), '连报 = 本级 + 后两级');
+  });
+
+  await test('老数据只有「双连报」文案，也能读出级别', async () => {
+    const { DB: D } = await fresh();
+    const c = await D.createClass({ level: 'star1', name: '星一班F', openDate: '2026-09-01' });
+    assert.strictEqual(JSON.stringify(D.levelsFromLegacyLabel('双连报')), JSON.stringify(['星一', '星二']));
+    assert.strictEqual(JSON.stringify(D.levelsFromLegacyLabel('三连报')), JSON.stringify(['星一', '星二', '星三']));
+    assert.strictEqual(JSON.stringify(D.levelsFromLegacyLabel('未报名')), JSON.stringify([]));
+    assert.strictEqual(D.classStarIndex('star2'), 1);
+    assert.strictEqual(D.classStarIndex('星三班'), 2);
+    assert.ok(c.class.id);
   });
 
   /* ---------------- 汇总 ---------------- */

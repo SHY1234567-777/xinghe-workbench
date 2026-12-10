@@ -44,6 +44,10 @@ module.exports = {
   clawbotBase: pick('clawbotBase', 'CICI_CLAWBOT_BASE', ''),
   clawbotToken: pick('clawbotToken', 'CICI_CLAWBOT_TOKEN', ''),
 
+  /* 星使推送（2026-12-10 起，经网关 /internal/push 转发到星使平台）。
+   * 优先于 ClawBot；未开（空值）时退回 ClawBot 直连。 */
+  xingshiPush: pick('xingshiPush', 'XINGSHI_PUSH_ENABLED', ''),
+
   /* 允许哪些网页调用：本地调试 + WorkBuddy 托管的任意站点 + 环境变量里额外声明的域名。
    * 2026-11-29：接入自建域名后，来源变成 https://<域名>，不在原来的两条规则里，
    * 所有 /api/wechat、/ai 这类接口会被当成跨站拒掉。用 CICI_ALLOWED_ORIGINS 补，
@@ -63,7 +67,7 @@ module.exports = {
   deepseek: {
     apiKey: pick('deepseekKey', 'DEEPSEEK_API_KEY', ''),
     baseUrl: pick('deepseekBaseUrl', 'DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
-    model: 'deepseek-chat',
+    model: 'deepseek-v4-pro',
     timeout: 28000
   },
 

@@ -555,6 +555,36 @@ async function clawBot(tid, text) {
   return String(data.messageId || 'clawbot');
 }
 
+/* ---------------- 星使推送（优先通道） ----------------
+ * 2026-12-10：推送优先走星使平台（经网关 /internal/push 转发，网关用天关服务令牌）。
+ * 优点：平台背书 + 无限额（ClawBot 有「一条 context 10 条」的硬限制）。
+ * 未开启（XINGSHI_PUSH_ENABLED 为空）或发送失败时，一律退回下面的 ClawBot 直连。 */
+function xingshiPushEnabled() {
+  const cfg = (function () { try { return require('./config.js') || {}; } catch (e) { return {}; } })();
+  return String(process.env.XINGSHI_PUSH_ENABLED || cfg.xingshiPush || '').toLowerCase() === '1' ||
+    String(process.env.XINGSHI_PUSH_ENABLED || cfg.xingshiPush || '').toLowerCase() === 'true';
+}
+
+async function xingshiPush(rec, text) {
+  /* 星使按天关 sub 定位老师；没有 subject 就推不了，直接失败让上层退回 ClawBot。 */
+  const subject = String(rec.subject || '').trim();
+  if (!subject) return { ok: false, reason: 'no_subject' };
+  const pushApi = (process.env.REMIND_PUSH_API || DATA_API.replace(/\/workbench$/, '/push'));
+  const res = await fetch(pushApi, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-internal-token': DATA_TOKEN },
+    body: JSON.stringify({
+      subject: subject,
+      text: String(text || '').slice(0, 1000),
+      idempotency_key: 'remind-' + subject.slice(0, 8) + '-' + Date.now()
+    }),
+    signal: timeoutSignal(20000)
+  });
+  const data = await res.json().catch(function () { return {}; });
+  if (res.ok && data && data.ok) return { ok: true, id: data.receipt_id || 'xingshi' };
+  return { ok: false, reason: data.error || ('http ' + res.status) };
+}
+
 /* 唯一发送通道：微信 ClawBot。PushPlus 已于 2026-11-25 彻底移除。 */
 async function sendVia(rec, title, content) {
   if (!hasClawBot(rec)) throw new Error('还没绑定微信，请先扫码绑定');
@@ -564,6 +594,19 @@ async function sendVia(rec, title, content) {
   const q = await readQuota(rec.clawbotId);
   const left = q ? Math.max(0, q.quota - q.used - 1) : null;
   let id;
+  /* 星使优先：推送不带「回复 1 重置额度」尾巴（星使无 10 条限制）。 */
+  if (xingshiPushEnabled() && rec.subject) {
+    try {
+      const r = await xingshiPush(rec, clawPlain(body));
+      if (r.ok) {
+        rec.lastChannel = 'xingshi';
+        return r.id;
+      }
+      log('星使推送失败（' + (r.reason || '') + '），退回 ClawBot');
+    } catch (e) {
+      log('星使推送异常，退回 ClawBot：' + String(e && e.message || e).slice(0, 120));
+    }
+  }
   try {
     id = await clawBot(rec.clawbotId, withTail(clawPlain(body), left));
   } catch (e) {

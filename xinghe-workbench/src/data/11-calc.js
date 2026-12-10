@@ -149,3 +149,87 @@
     return m;
   }
 
+  /* ================= 学期升学率（按学生升学时间归学期）=================
+   * 与班级升学率是两个独立概念：
+   *   - 班级升学率：人属于哪个班，就看哪个班。
+   *   - 学期升学率：人什么时候升的学，就归到哪个学期（跟他在哪个班无关）。
+   *
+   * 口径（最终锁定）：
+   *   分子 = 本学期内升学的学生数（按 promoted_term 归，市场连报剔除）
+   *   分母 = 计入本学期的班 effective_count 之和（市场连报已由 recalcClass 剔除）
+   *
+   * 班级归学期：cls.term_id 存学期标签（'2026秋'），可由老师手动改。
+   * 学生归学期：s.promoted_term（单报/连报时必填，退回清空）。 */
+  function termMetricsOf(classes, students, cutoff) {
+    ensure();
+    var c = cutoff || todayStr();
+    var out = {};   /* { '2026秋': {den, enrolled, single, joint, classes}, ... } */
+
+    /* 分母：按班级归学期，累加 effective_count */
+    classes.forEach(function (cls) {
+      var tag = cls.term_id || cls.term;
+      if (tag === 'none') return;   /* 老师明确设为「不算任何学期」 */
+      /* 兼容老数据：没有 term_id 时，退回按开班日期归学期 */
+      if (!tag) tag = termOf(cls.open_date || cls.start_date);
+      if (!tag) return;
+      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
+      out[tag].den += (cls.effective_count || 0);
+      out[tag].classes += 1;
+    });
+
+    /* 分子：按学生的升学时间归学期，市场连报剔除 */
+    var logsByStudent = groupLogs();
+    students.forEach(function (s) {
+      var st = statusAt(s, logsByStudent, c);
+      var info = STATUS_BY_ID[st];
+      if (!info || !info.enrolled) return;   /* 只看当前是单报/连报的 */
+      var fl = flagsOf(s);
+      if (fl.market_joint) return;           /* 市场连报不算 */
+      /* 归学期：优先用 promoted_term，退回用 promoted_at 推，再退回用状态变更日推 */
+      var tag = s.promoted_term;
+      if (!tag && s.promoted_at) tag = termOf(s.promoted_at);
+      if (!tag) {
+        /* 老数据没填升学时间：尝试用最近一次切到单报/连报的日志日期 */
+        var logs = (logsByStudent[s.id] || []).slice().reverse();
+        for (var i = 0; i < logs.length; i++) {
+          if ((logs[i].dim || 'stage') === 'stage' && (logs[i].to_status === 3 || logs[i].to_status === 2)) {
+            tag = termOf(logs[i].changed_at);
+            break;
+          }
+        }
+      }
+      if (!tag) return;   /* 实在没有升学时间，不计入学学期（只算班级） */
+      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
+      out[tag].enrolled += 1;
+      if (st === 3) out[tag].single += 1;
+      if (st === 2) out[tag].joint += 1;
+    });
+
+    /* 算每个学期的率，并附带学期区间 */
+    var result = [];
+    Object.keys(out).forEach(function (tag) {
+      var m = out[tag];
+      var rng = termRange(tag);
+      result.push({
+        term: tag,
+        start: rng ? rng.start : '',
+        end: rng ? rng.end : '',
+        den: m.den,
+        enrolled: m.enrolled,
+        single: m.single,
+        joint: m.joint,
+        classes: m.classes,
+        rate: m.den ? m.enrolled / m.den : 0
+      });
+    });
+    /* 按学期自然顺序排：同一年春在前秋在后，年份小的在前 */
+    result.sort(function (a, b) {
+      var ka = a.term, kb = b.term;
+      var ya = +ka.slice(0, 4), yb = +kb.slice(0, 4);
+      if (ya !== yb) return ya - yb;
+      var sa = ka.slice(4), sb = kb.slice(4);
+      return (sa === '春' ? 0 : 1) - (sb === '春' ? 0 : 1);
+    });
+    return result;
+  }
+
