@@ -48,11 +48,11 @@ class Provider:
             response.raise_for_status()
             doc = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            log.warning("读取天关配置失败：%s", type(exc).__name__)
+            log.warning("读取统一认证配置失败：%s", type(exc).__name__)
             raise TianguanUnavailable() from exc
         if doc.get("issuer", "").rstrip("/") != self._settings.issuer:
             raise TianguanUnavailable(
-                f"天关返回的签发地址与配置不一致：配置为 {self._settings.issuer}，实际为 {doc.get('issuer')}。"
+                f"统一认证返回的签发地址与配置不一致：配置为 {self._settings.issuer}，实际为 {doc.get('issuer')}。"
                 "请检查 TIANGUAN_ISSUER。"
             )
         self._metadata = ProviderMetadata(
@@ -86,7 +86,7 @@ class Provider:
             response.raise_for_status()
             jwks = response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            log.warning("读取天关公钥失败：%s", type(exc).__name__)
+            log.warning("读取统一认证公钥失败：%s", type(exc).__name__)
             if self._keys:
                 # 有旧公钥就继续用旧的：已缓存密钥能验证的 Token 照常通过。
                 self._keys_fetched_at = self._clock()

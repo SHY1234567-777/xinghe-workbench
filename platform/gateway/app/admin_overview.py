@@ -258,8 +258,8 @@ def overview() -> dict:
         "overdue": sum(t["overdue"] for t in teachers),
     }
 
-    # 老师列表：按校区分组，组内按逾期降序（问题最严重的排前）
-    teachers.sort(key=lambda t: (t["campus"] or "未分校区", -t["overdue"], -t["student_count"]))
+    # 老师列表：按校区分组，未分校区排最后；组内按逾期降序（问题最严重的排前）
+    teachers.sort(key=lambda t: ((t["campus"] or "") == "", t["campus"] or "", -t["overdue"], -t["student_count"]))
 
     return {"ok": True, "totals": totals, "campuses": campuses, "teachers": teachers}
 

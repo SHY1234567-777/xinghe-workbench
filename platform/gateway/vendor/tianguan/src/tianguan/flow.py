@@ -21,7 +21,7 @@ import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -77,7 +77,7 @@ def _offline_idle(tokens: dict[str, Any]) -> int:
 
 # 嵌入登录时天关拒绝的原因（Keycloak 的 error_description）→ 给人看的说明。其余一律按"登录名或密码有误"。
 PASSWORD_LOGIN_ERRORS = {
-    "Account is not fully set up": "这个账号要先在天关网页上登录一次（如修改初始密码），之后才能在这里登录。",
+    "Account is not fully set up": "这个账号要先在统一认证网页上登录一次（如修改初始密码），之后才能在这里登录。",
     "Account disabled": "这个账号已停用。",
 }
 WRONG_PASSWORD = "登录名或密码有误。"
@@ -128,15 +128,23 @@ class TokenLogin:
     principal: Principal
     expires_in: int
     """会话最长还能用多久（秒）。到期或被收回准入后要重新登录。"""
+    identity: WechatIdentity | None = None
+    """微信小程序登录时，天关管理员为本系统打开"交还微信身份"后才有：本人在这个小程序里的 openid、unionid
+    （不含手机号），业务系统发订阅消息用。只留在后端，不要交给小程序。"""
 
 
 @dataclass(frozen=True)
 class UnregisteredWechat:
-    """微信身份核验过了，但这个人没有本系统能用的天关账号（外部人、已离开的人）。
+    """微信身份核验过了，但这次没有用天关账号登录进本系统。
 
-    天关管理员为本系统打开"交还未登记的微信身份"后才会出现。业务系统按 identity 给他用自己的账号；
-    天关不保存这些信息。reason 是天关的原因码（WECHAT_PHONE_REQUIRED、PHONE_NOT_REGISTERED、ACCOUNT_DISABLED）：
-    WECHAT_PHONE_REQUIRED 时 identity.phone 为空，业务系统认得这个 openid 就不必再让用户授权手机号。
+    天关管理员为本系统打开"交还未登记的微信身份"后才会出现；天关不保存这些信息。reason 是天关的原因码：
+
+    - PHONE_NOT_REGISTERED、ACCOUNT_DISABLED：没有本系统能用的天关账号（外部人、已离开的人），
+      业务系统按 identity 给他用自己的账号。
+    - WECHAT_PHONE_REQUIRED：这个微信还没绑定，这次也没验手机号，identity.phone 为空。业务系统认得这个
+      openid 就直接放行，不必再让用户授权手机号；不认得就请他授权手机号再登录一次。
+    - WECHAT_BIND_REQUIRED：本系统开了用密码绑定微信，这个微信还没绑定。他多半是还没绑定的内部人，
+      不要当外部访客：认得这个 openid 才放行，否则把原因码交给小程序，请他输入天关账号和密码绑定。
     """
 
     reason: str
@@ -373,20 +381,37 @@ class AuthFlow:
         principal = await self._verifier.verify_access_token(tokens["access_token"])
         return await self._establish_token(principal, tokens)
 
-    async def wechat_login(self, code: str | None, phone_code: str | None = None) -> TokenLogin:
+    async def wechat_login(
+        self,
+        code: str | None,
+        phone_code: str | None = None,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        new_password: str | None = None,
+    ) -> TokenLogin:
         """微信小程序登录：把小程序的临时凭证连同本系统的密钥交给天关，由天关向微信核对身份。
 
         这个微信第一次登录时天关拒绝并给出 WECHAT_PHONE_REQUIRED：请用户点「手机号快捷登录」，
         把 wx.login 的新凭证和手机号凭证一起再交一次。天关按微信核验的手机号对上已有账号后绑定，不自动建号。
+        系统打开了「用密码绑定微信」时给出 WECHAT_BIND_REQUIRED：把新凭证连同天关账号（username）和密码再交一次；
+        再给出 WECHAT_PASSWORD_CHANGE_REQUIRED 时加上本人设的新密码（new_password）。
         准入照常检查，没有本系统准入的人拿不到会话。
         """
         code, phone_code = (code or "").strip(), (phone_code or "").strip()
+        username, password, new_password = (username or "").strip(), password or "", new_password or ""
         if not code or len(code) > 128 or len(phone_code) > 256:
             raise WechatLoginRefused("WECHAT_CODE_INVALID", "缺少微信登录凭证。")
+        if len(username) > 64 or len(password) > 128 or len(new_password) > 128:
+            raise WechatLoginRefused("LOGIN_FAILED", "账号或密码有误。")
         metadata = await self._provider.metadata()
         form = {"grant_type": WECHAT_GRANT, "code": code}
         if phone_code:
             form["phone_code"] = phone_code
+        if username or password:
+            form.update(username=username, password=password)
+            if new_password:
+                form["new_password"] = new_password
         try:
             response = await self._token_grant(metadata.token_endpoint, form)
         except httpx.HTTPError as exc:
@@ -402,18 +427,32 @@ class AuthFlow:
                 raise WechatLoginRefused(
                     body["tianguan_error"], body.get("error_description") or None, _identity(body)
                 )
-            log.warning("微信小程序登录时天关返回异常：HTTP %s %s", response.status_code, body.get("error"))
+            log.warning(
+                "微信小程序登录时统一认证返回异常：HTTP %s %s", response.status_code, body.get("error")
+            )
             raise WechatLoginRefused("LOGIN_FAILED")
         tokens = response.json()
         principal = await self._verifier.verify_access_token(tokens["access_token"])
-        return await self._establish_token(principal, tokens)
+        login = await self._establish_token(principal, tokens)
+        identity = _identity(tokens)
+        if identity is None:
+            return login
+        return replace(login, identity=WechatIdentity(identity.openid, identity.unionid))
 
     async def wechat_authenticate(
-        self, code: str | None, phone_code: str | None = None
+        self,
+        code: str | None,
+        phone_code: str | None = None,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        new_password: str | None = None,
     ) -> TokenLogin | UnregisteredWechat:
         """同 wechat_login；天关交还了未登记的微信身份时返回 UnregisteredWechat，不抛异常。"""
         try:
-            return await self.wechat_login(code, phone_code)
+            return await self.wechat_login(
+                code, phone_code, username=username, password=password, new_password=new_password
+            )
         except WechatLoginRefused as exc:
             if exc.identity is None:
                 raise
@@ -448,10 +487,10 @@ class AuthFlow:
             body = {}
         error, description = body.get("error"), body.get("error_description") or ""
         if error == "unauthorized_client":
-            log.warning("天关拒绝了嵌入登录：本系统还没有在天关管理台开通嵌入登录")
-            return LoginFailed("本系统还没有开通嵌入登录，请联系天关管理员。")
+            log.warning("统一认证拒绝了嵌入登录：本系统还没有在统一认证管理台开通嵌入登录")
+            return LoginFailed("本系统还没有开通嵌入登录，请联系统一认证管理员。")
         if error != "invalid_grant":
-            log.warning("嵌入登录时天关返回异常：HTTP %s %s", response.status_code, error)
+            log.warning("嵌入登录时统一认证返回异常：HTTP %s %s", response.status_code, error)
             return LoginFailed()
         return LoginFailed(PASSWORD_LOGIN_ERRORS.get(description, WRONG_PASSWORD))
 
@@ -618,7 +657,7 @@ class AuthFlow:
                 error = None
             if error == "invalid_grant":
                 raise _Rejected()
-        log.warning("刷新 Token 时天关返回异常：HTTP %s", response.status_code)
+        log.warning("刷新 Token 时统一认证返回异常：HTTP %s", response.status_code)
         raise _Unreachable()
 
     async def _save(self, key: str, data: dict[str, Any]) -> None:
@@ -659,7 +698,7 @@ class AuthFlow:
                 )
         except (httpx.HTTPError, TianguanUnavailable):
             # 本地会话已经清除；天关那边的登录状态会在闲置后自然失效。
-            log.warning("嵌入登录退出时没能通知天关，本地会话已清除")
+            log.warning("嵌入登录退出时没能通知统一认证，本地会话已清除")
 
     async def logout(self, session_id: str | None) -> str:
         """清除本地会话，返回接下来要跳转的地址（天关的登出页，或本站首页）。"""

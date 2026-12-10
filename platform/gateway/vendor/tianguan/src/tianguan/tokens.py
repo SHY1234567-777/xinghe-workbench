@@ -12,6 +12,9 @@ from .errors import DelegationNotAllowed, SystemAccessDenied, Unauthenticated
 from .principal import Principal
 from .provider import Provider
 
+DELEGATED_WRITE_SCOPE = "delegated:write"
+"""写入委派令牌 scope 里的声明（设计规范 v4.41 第 12.2 节）。"""
+
 # 只接受非对称签名算法。none 和 HS* 一律拒绝。
 ALLOWED_ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384")
 PRINCIPAL_TYPES = {"user": "USER", "service": "SERVICE"}
@@ -55,6 +58,8 @@ class TokenVerifier:
         if actor is not None and not _delegation_allowed(actor, allow_delegated):
             raise DelegationNotAllowed()
 
+        scope = claims.get("scope")
+        write = actor is not None and isinstance(scope, str) and DELEGATED_WRITE_SCOPE in scope.split()
         person_type = claims.get("person_type")
         return Principal(
             issuer=claims["iss"],
@@ -65,6 +70,7 @@ class TokenVerifier:
             client_id=claims.get("azp"),
             expires_at=int(claims["exp"]),
             actor=actor,
+            delegated_write=write,
         )
 
     async def verify_id_token(self, token: str, *, nonce: str) -> dict[str, Any]:

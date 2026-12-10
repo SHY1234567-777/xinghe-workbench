@@ -37,6 +37,11 @@ class Principal:
     """代办方的系统代码（令牌里的 act.sub）。不为 None 表示这是别的系统（如助手平台）代此人发来的请求，
     此人本人并不在场。只有声明了 allow_delegated 的接口才会收到这种主体。"""
 
+    delegated_write: bool = False
+    """True 表示这是写入委派令牌（scope 带 delegated:write，设计规范 v4.41 第 12.2 节）：目标系统另行允许了
+    代办方代用户修改，代办方也确认过此人同意这次修改。写接口只接受这种代办令牌，只读令牌来调写接口要拒绝。
+    本人的令牌上恒为 False。"""
+
     @property
     def is_delegated(self) -> bool:
         return self.actor is not None

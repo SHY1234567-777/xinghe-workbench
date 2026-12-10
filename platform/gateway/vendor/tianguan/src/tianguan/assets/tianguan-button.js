@@ -31,20 +31,19 @@
   "use strict";
   if (typeof window === "undefined" || !window.customElements || customElements.get("tianguan-button")) return;
 
-  const LOGO = `<svg class="logo" viewBox="6 6 52 52" aria-hidden="true" focusable="false">
-    <path class="l" d="M32 8A24 24 0 0 0 32 56V42H40V22H32Z" transform="translate(-1.4 0)"/>
-    <path class="r" d="M32 8A24 24 0 0 1 32 56V42H40V22H32Z" transform="translate(1.4 0)"/></svg>`;
+  const LOGO = `<svg class="logo" viewBox="0 0 230 230" aria-hidden="true" focusable="false">
+    <path class="l" d="M0 0H63.6L104.8 41.2A45 45 0 0 1 115 56.8A45 45 0 0 0 115 89.2A45 45 0 0 1 89.2 115A45 45 0 0 0 56.8 115A45 45 0 0 1 41.2 104.8L0 63.6Z"/><path class="r" d="M0 0H63.6L104.8 41.2A45 45 0 0 1 115 56.8A45 45 0 0 0 115 89.2A45 45 0 0 1 89.2 115A45 45 0 0 0 56.8 115A45 45 0 0 1 41.2 104.8L0 63.6Z" transform="rotate(90 115 115)"/><path class="l" d="M0 0H63.6L104.8 41.2A45 45 0 0 1 115 56.8A45 45 0 0 0 115 89.2A45 45 0 0 1 89.2 115A45 45 0 0 0 56.8 115A45 45 0 0 1 41.2 104.8L0 63.6Z" transform="rotate(180 115 115)"/><path class="r" d="M0 0H63.6L104.8 41.2A45 45 0 0 1 115 56.8A45 45 0 0 0 115 89.2A45 45 0 0 1 89.2 115A45 45 0 0 0 56.8 115A45 45 0 0 1 41.2 104.8L0 63.6Z" transform="rotate(270 115 115)"/></svg>`;
 
   const DARK = `
-  --solid-bg: #e8eef0; --solid-bg-hover: #ffffff; --solid-ink: #132133; --solid-logo-l: #132133; --solid-logo-r: #c23b2a;
-  --outline-bg: transparent; --outline-bg-hover: rgba(255,255,255,.06); --outline-line: #2f4256; --outline-ink: #e6ecef;
-  --outline-logo-l: #f6f9f9; --outline-logo-r: #e36a58; --focus: #7fa9d1;`;
+  --solid-bg: #f4f6fb; --solid-bg-hover: #ffffff; --solid-ink: #141a2e; --solid-logo-l: #172d78; --solid-logo-r: #f0b130;
+  --outline-bg: transparent; --outline-bg-hover: rgba(255,255,255,.06); --outline-line: #343c4d; --outline-ink: #e7e9ef;
+  --outline-logo-l: #f4f6fb; --outline-logo-r: #f0b130; --focus: #9db4f5;`;
 
   const CSS = `
 :host {
-  --solid-bg: #132133; --solid-bg-hover: #1c2e44; --solid-ink: #f6f9f9; --solid-logo-l: #f6f9f9; --solid-logo-r: #e36a58;
-  --outline-bg: #ffffff; --outline-bg-hover: #f4f6f7; --outline-line: #d0d7dc; --outline-ink: #16202a;
-  --outline-logo-l: #132133; --outline-logo-r: #c23b2a; --focus: #2f6290;
+  --solid-bg: #172d78; --solid-bg-hover: #0f1f57; --solid-ink: #ffffff; --solid-logo-l: #ffffff; --solid-logo-r: #f0b130;
+  --outline-bg: #ffffff; --outline-bg-hover: #f8f9fb; --outline-line: #d3d8e3; --outline-ink: #141a2e;
+  --outline-logo-l: #172d78; --outline-logo-r: #f0b130; --focus: #2f55c8;
   display: inline-block; vertical-align: middle; -webkit-tap-highlight-color: transparent;
 }
 :host([block]) { display: block; }
@@ -135,7 +134,7 @@ a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
       value ? this.setAttribute("return-to", value) : this.removeAttribute("return-to");
     }
     get label() {
-      return this.getAttribute("label") || "使用天关登录";
+      return this.getAttribute("label") || "使用统一认证登录";
     }
     set label(value) {
       value ? this.setAttribute("label", value) : this.removeAttribute("label");

@@ -24,9 +24,11 @@ from .errors import (
 )
 from .flow import TokenLogin, UnregisteredWechat
 from .principal import Principal
+from .tokens import DELEGATED_WRITE_SCOPE
 from .users import SyncReport, TianguanPhone, TianguanProfile, UserDirectory
 
 __all__ = [
+    "DELEGATED_WRITE_SCOPE",
     "CoreRejected",
     "DelegationNotAllowed",
     "DelegationRefused",
@@ -45,4 +47,4 @@ __all__ = [
     "WechatIdentity",
     "WechatLoginRefused",
 ]
-__version__ = "0.15.0"
+__version__ = "0.20.0"

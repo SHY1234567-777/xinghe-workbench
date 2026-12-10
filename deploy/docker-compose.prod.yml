@@ -133,6 +133,8 @@ services:
       CICI_PAGE_SYNC: ${CICI_PAGE_SYNC:-0}
       # 提醒 / 微信对话取数：容器内不能写 127.0.0.1，走网关服务名
       REMIND_DATA_API: http://gateway:8000/internal/workbench
+      # 星使推送：设为 1 才启用（星使平台审核通过后再开），否则退回 ClawBot 直连
+      XINGSHI_PUSH_ENABLED: ${XINGSHI_PUSH_ENABLED:-}
       REMIND_TICK_TOKEN: ${REMIND_TICK_TOKEN:-}
       REMIND_APP_URL: ${PUBLIC_BASE_URL:-}
       REMIND_DATA_DIR: /app/data

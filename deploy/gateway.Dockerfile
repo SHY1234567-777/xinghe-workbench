@@ -17,8 +17,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
     -i https://pypi.tuna.tsinghua.edu.cn/simple \
     --trusted-host pypi.tuna.tsinghua.edu.cn
 
-# SDK 从 vendor 装；星使的 pyproject 把天关钉在 0.10.x，我们用的是 0.14（同样支持委派验签），
-# 所以 --no-deps，由上面的 requirements.txt 统一管依赖版本。
+# SDK 从 vendor 装；星使连接器（0.4.0）依赖天关 0.20.x，天关也从 vendor 装。
+# --no-deps 是因为依赖版本统一由 requirements.txt + vendor 的 tianguan 管，避免 pip 另拉一份。
 COPY platform/gateway/vendor ./vendor
 # redis 这个 extra 是多实例部署必需的：TIANGUAN_SESSION_STORE=redis:// 时要用它
 RUN pip install --no-cache-dir -e "./vendor/tianguan[fastapi,redis]" \

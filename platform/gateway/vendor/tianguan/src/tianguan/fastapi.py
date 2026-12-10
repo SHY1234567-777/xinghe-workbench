@@ -97,7 +97,7 @@ class TianguanAuth:
             users = None
         elif users is None and (settings.redirect_uri or settings.token_sessions):
             raise ValueError(
-                "接入天关必须接上本系统的用户表：TianguanAuth(..., users=本系统的 UserDirectory)，见接入说明书第 8 节"
+                "接入统一认证必须接上本系统的用户表：TianguanAuth(..., users=本系统的 UserDirectory)，见接入说明书第 8 节"
             )
 
         self.settings = settings
@@ -170,7 +170,13 @@ class TianguanAuth:
         return dependency
 
     async def wechat_authenticate(
-        self, code: str | None, phone_code: str | None = None
+        self,
+        code: str | None,
+        phone_code: str | None = None,
+        *,
+        username: str | None = None,
+        password: str | None = None,
+        new_password: str | None = None,
     ) -> TokenLogin | UnregisteredWechat:
         """微信小程序登录，给自己写登录接口的后端用（同时服务内部人和外部访客的小程序）。
 
@@ -178,8 +184,11 @@ class TianguanAuth:
         "交还未登记的微信身份"、而这个人没有能用的天关账号时返回 UnregisteredWechat，由本系统自己给他账号。
         其他情况照 /auth/wechat 抛 WechatLoginRefused、SystemAccessDenied、TianguanUnavailable。
         UnregisteredWechat 里的手机号、openid 不要原样交给小程序。
+        用密码绑定微信时把小程序交来的 username、password、new_password 原样传进来，不要记进日志。
         """
-        return await self.flow.wechat_authenticate(code, phone_code)
+        return await self.flow.wechat_authenticate(
+            code, phone_code, username=username, password=password, new_password=new_password
+        )
 
     def token_response(self, login: TokenLogin) -> JSONResponse:
         """把 TokenLogin 写成和 /auth/token、/auth/wechat 相同的回答。"""
@@ -401,11 +410,20 @@ class TianguanAuth:
                         body = None
                     if not isinstance(body, dict) or not isinstance(body.get("code"), str):
                         raise WechatLoginRefused(
-                            "WECHAT_CODE_INVALID", '请求体要是 JSON：{"code": …, "phone_code": 可选}'
+                            "WECHAT_CODE_INVALID",
+                            '请求体要是 JSON：{"code": …, 可选 "phone_code" 或 "username"、"password"、"new_password"}',
                         )
-                    phone_code = body.get("phone_code")
+
+                    def text(name: str) -> str | None:
+                        value = body.get(name)
+                        return value if isinstance(value, str) else None
+
                     result = await self.flow.wechat_login(
-                        body["code"], phone_code if isinstance(phone_code, str) else None
+                        body["code"],
+                        text("phone_code"),
+                        username=text("username"),
+                        password=text("password"),
+                        new_password=text("new_password"),
                     )
                 except TianguanError as exc:
                     return _json_error(exc)

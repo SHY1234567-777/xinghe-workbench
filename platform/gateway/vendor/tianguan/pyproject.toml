@@ -1,6 +1,6 @@
 [project]
 name = "tianguan-sdk"
-version = "0.15.0"
+version = "0.20.0"
 description = "过所：天关的接入 SDK。业务系统用它完成登录、校验凭证和系统准入。"
 requires-python = ">=3.11"
 dependencies = [

@@ -37,6 +37,14 @@ CREATE TABLE IF NOT EXISTS app_config (
     value       TEXT NOT NULL,
     updated_at  TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS write_idempotency (
+    key         TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    status      INTEGER,
+    body        TEXT,
+    claimed_at  TEXT NOT NULL
+);
 """
 
 MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
@@ -59,6 +67,14 @@ CREATE TABLE IF NOT EXISTS app_config (
     key         text PRIMARY KEY,
     value       text NOT NULL,
     updated_at  text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS write_idempotency (
+    key         text PRIMARY KEY,
+    fingerprint text NOT NULL,
+    status      integer,
+    body        text,
+    claimed_at  text NOT NULL
 );
 """
 
@@ -195,6 +211,48 @@ def put_workbench_if_match(
         return None
     conn.commit()
     return at
+
+
+# ── 写幂等（星使 WriteOperation 去重用）─────────────────────
+
+
+def claim_idempotency(key: str, fingerprint: str) -> dict | None:
+    """原子地认领一个幂等键。
+
+    键是新的 → 记录 fingerprint，返回 None（表示「第一次，请执行」）。
+    键已存在 → 返回已存的结果 {"fingerprint","status","body"}。
+
+    用 INSERT ... ON CONFLICT 实现原子认领，SQLite 和 PG 都支持。
+    """
+    conn = db.connection()
+    conn.execute(
+        "INSERT INTO write_idempotency (key, fingerprint, status, body, claimed_at) "
+        "VALUES (?, ?, NULL, NULL, ?) "
+        "ON CONFLICT(key) DO NOTHING",
+        (key, fingerprint, now_iso()),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT fingerprint, status, body FROM write_idempotency WHERE key = ?", (key,)
+    ).fetchone()
+    if row is None:
+        return None
+    return {
+        "fingerprint": row["fingerprint"],
+        "status": row["status"],
+        "body": row["body"],
+    }
+
+
+def complete_idempotency(key: str, fingerprint: str, status: int, body: bytes | None) -> None:
+    """写完把结果存下（含失败结果）。重复调用同一键时据此重放，不二次执行。"""
+    conn = db.connection()
+    body_text = body.decode("utf-8", "replace") if isinstance(body, bytes) else (body or None)
+    conn.execute(
+        "UPDATE write_idempotency SET status = ?, body = ?, fingerprint = ? WHERE key = ?",
+        (status, body_text, fingerprint, key),
+    )
+    conn.commit()
 
 
 # ── 全局配置（管理员开关）────────────────────────────────────

@@ -123,7 +123,7 @@ class DelegationClient:
             raise TianguanUnavailable("换取委派令牌失败。请检查本系统的 Client 配置。")
         token = body.get("access_token")
         if not isinstance(token, str) or not token:
-            raise TianguanUnavailable("换取委派令牌失败：天关返回的内容无法识别。")
+            raise TianguanUnavailable("换取委派令牌失败：统一认证返回的内容无法识别。")
         try:
             lifetime = int(body.get("expires_in") or DELEGATION_MAX_LIFETIME)
         except (TypeError, ValueError):
@@ -229,12 +229,16 @@ class CoreClient:
         return await self._call("GET", "/api/v1/directory/changes", params=params)
 
     async def get_org_nodes(self, include_closed: bool = False) -> list[dict[str, Any]]:
-        """部门树，按树的顺序平铺。要有「部门与任职」数据权限。"""
+        """部门树，按树的顺序平铺。要有「部门与任职」数据权限。
+
+        每个节点有 external（在外部人员那棵树里，含外部人员根节点）和 category（所在外部人员类别的键，如
+        "learner"；公司组织的部门为 None）。判断内部、外部人员请看任职所在部门，不要用 person_type。
+        """
         params = {"include_closed": "true"} if include_closed else None
         return (await self._call("GET", "/api/v1/directory/org-nodes", params=params))["nodes"]
 
     async def get_engagements(self, subject: str) -> list[dict[str, Any]]:
-        """某人的有效任职。要有「部门与任职」数据权限。"""
+        """某人的有效任职。要有「部门与任职」数据权限。每条带所在部门的 external、category，含义同 get_org_nodes。"""
         path = f"/api/v1/directory/persons/{quote(subject, safe='')}/engagements"
         return (await self._call("GET", path))["engagements"]
 

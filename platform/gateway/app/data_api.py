@@ -38,6 +38,12 @@ class DbBody(BaseModel):
     limit: int = 0
 
 
+class PushBody(BaseModel):
+    subject: str = Field(max_length=256)
+    text: str = Field(max_length=1000)
+    idempotency_key: str = Field(default="", max_length=128)
+
+
 def build_router(require_user) -> APIRouter:
     router = APIRouter(prefix="/api", include_in_schema=False)
 
@@ -120,7 +126,7 @@ class InternalWriteBody(BaseModel):
     owner_name: str = ""
 
 
-def build_internal_router() -> APIRouter:
+def build_internal_router(auth=None) -> APIRouter:
     """给业务服务（5174）内部取数用，不走天关会话，靠共享口令。
 
     路径故意放在 /internal/ 下：入口服务和 nginx 都只转发 /auth /agent /api /asr /ai，
@@ -189,6 +195,22 @@ def build_internal_router() -> APIRouter:
             "ok": True,
             "reminder_enabled": store.get_config("wechat_reminder_enabled", "1") == "1",
         })
+
+    @router.post("/push")
+    async def internal_push(request: Request, body: PushBody) -> JSONResponse:
+        """星使推送：Node 调这里，网关用天关服务令牌经星使平台推给老师。
+
+        返回 {"ok": bool, ...}，失败由 Node 侧降级回 ClawBot。
+        """
+        if not check(request.headers.get("x-internal-token")):
+            return JSONResponse({"ok": False, "error": "FORBIDDEN"}, status_code=403)
+        if auth is None:
+            return JSONResponse({"ok": False, "error": "no_auth"}, status_code=503)
+        from . import xingshi
+
+        result = await xingshi.push_to_teacher(auth, body.subject, body.text, body.idempotency_key)
+        status = 200 if result.get("ok") else 502
+        return JSONResponse(result, status_code=status)
 
     @router.get("/resolve")
     async def internal_resolve(request: Request, key: str = "") -> JSONResponse:

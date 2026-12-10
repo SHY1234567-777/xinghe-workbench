@@ -8,7 +8,7 @@ from dataclasses import dataclass
 class TianguanError(Exception):
     status_code = 500
     code = "TIANGUAN_ERROR"
-    default_message = "天关 SDK 内部错误"
+    default_message = "统一认证 SDK 内部错误"
 
     def __init__(self, message: str | None = None):
         super().__init__(message or self.default_message)
@@ -65,7 +65,8 @@ class LoginFailed(TianguanError):
 
 @dataclass(frozen=True)
 class WechatIdentity:
-    """天关向微信核验过的身份。只在天关管理员为本系统打开"交还未登记的微信身份"时才有。"""
+    """天关向微信核验过的身份。只在天关管理员为本系统打开"交还微信身份"时才有：
+    被拒时（UnregisteredWechat）可能带手机号，登录成功时（TokenLogin.identity）只有 openid、unionid。"""
 
     openid: str
     unionid: str = ""
@@ -106,7 +107,7 @@ class DelegationRefused(TianguanError):
 
     status_code = 403
     code = "DELEGATION_REFUSED"
-    default_message = "天关拒绝了代用户访问。"
+    default_message = "统一认证拒绝了代用户访问。"
 
     def __init__(self, code: str, message: str | None = None):
         super().__init__(message)
@@ -121,7 +122,7 @@ class CoreRejected(TianguanError):
 
     status_code = 400
     code = "CORE_REJECTED"
-    default_message = "天关拒绝了这个请求。"
+    default_message = "统一认证拒绝了这个请求。"
 
     def __init__(self, status_code: int, code: str, message: str | None = None):
         super().__init__(message)
