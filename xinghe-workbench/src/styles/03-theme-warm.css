@@ -114,6 +114,15 @@
 .ev-n{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev-s{display:block;font-size:12px;opacity:.88}
 .ev.done{opacity:.68}
+/* 单次覆盖过的课：右上角加个角标色，让老师知道这节课是「单独改过」的 */
+.ev.ov{border-color:rgba(255,255,255,.95);box-shadow:0 0 0 1px rgba(255,255,255,.5) inset}
+.ev .ev-edit{
+  position:absolute;top:3px;right:3px;padding:1px 6px;font-size:11px;line-height:1.5;
+  border-radius:6px;background:rgba(0,0,0,.28);color:#fff;border:1px solid rgba(255,255,255,.55);
+  cursor:pointer;opacity:0;transition:opacity .12s;
+}
+.ev:hover .ev-edit{opacity:1}
+.ev .ev-edit:hover{background:rgba(0,0,0,.5)}
 /* 事件四色：鼠尾草系柔和色（同一色相家族，仅明度/色相微差） */
 .ev.c1,.ccompact.c1{background:linear-gradient(135deg,#7C9A6C,#5F7D52)}
 .ev.c2,.ccompact.c2{background:linear-gradient(135deg,#A8A25E,#8A844A)}

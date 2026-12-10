@@ -1,11 +1,27 @@
   /* ==================== 建班 / 加人 / 数据 弹层 ==================== */
+  /* 学期下拉选项：当前学期 + 下一个学期，带区间说明，让老师知道每个学期对应什么时间段。
+   * 默认选中第一个（当前学期）。 */
+  function termOptions(selected) {
+    var cur = DB.currentTerm();
+    var nxt = DB.nextTerm(cur);
+    var tags = [cur, nxt].filter(function (t) { return t; });
+    if (!tags.length) tags = ['2026秋', '2027春'];
+    var html = '';
+    tags.forEach(function (t) {
+      var rng = DB.termRange(t);
+      var label = rng ? (t + '（' + rng.start.replace(/-/g, '/') + ' ~ ' + rng.end.replace(/-/g, '/') + '）') : t;
+      html += '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + esc(label) + '</option>';
+    });
+    return html;
+  }
+
   /* 6 个弹层共用一个容器：只有全部关着才清空，否则互相误清 */
   function anyModalOpen() {
     return S.newClassOpen || S.newStuOpen || S.dataOpen || !!S.hoOpen ||
            S.impOpen || S.exportOpen || !!S.delStu || !!S.delCls || !!S.dateEdit ||
            !!S.schEdit || !!S.lessonRec || !!S.promo || !!S.planDraft ||
-           !!S.todoCell || !!S.eduOpen || !!S.cjOpen ||
-           !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open);
+           !!S.lessonEdit || !!S.lessonAdd || !!S.todoCell || !!S.eduOpen || !!S.cjOpen ||
+           !!(S.wkImp && S.wkImp.open) || !!(S.pfImp && S.pfImp.open) || !!S.termEdit;
   }
 
   function renderAllModals() {
@@ -15,11 +31,14 @@
     renderEduModal();
     renderDeleteModal();
     renderOpenDateModal();
+    renderTermModal();
     renderScheduleModal();
     renderLessonModal();
     renderPromoteModal();
     renderPlanModal();
     renderPlanEditPanel();
+    renderLessonEditModal();
+    renderLessonAddModal();
     renderWkModal();
     renderPfModal();
     renderHandoffModal();
@@ -31,12 +50,19 @@
   function renderEduModal() {
     var root = document.getElementById('modalRoot');
     if (!S.eduOpen) return;
+
+    /* 冲突确认态：有需要老师拍板的项时优先渲染确认列表 */
+    if (S.eduConflict) {
+      renderEduConflict(root);
+      return;
+    }
+
     var snap = (DB.getEduSnapshot().classes) || [];
     var syncAt = DB.getEduSnapshot().at || '';
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(720px,100%)">';
     h += '<div class="pm-head"><b>教务信息</b><span class="muted small">' +
-         (snap.length ? '从教务同步到 ' + snap.length + ' 个班' : '还没有同步过') +
+         (snap.length ? '已同步 ' + snap.length + ' 个班的课次' : '还没有同步过') +
          (syncAt ? ' · ' + syncAt : '') +
          '</span><span class="sp"></span>' +
          '<button class="btn-ghost" data-edusyncnow="1">' + (S.eduSyncing ? '同步中…' : '立即同步') + '</button>' +
@@ -44,37 +70,76 @@
     h += '<div class="fb-body" style="max-height:62vh;overflow:auto">';
 
     if (!snap.length) {
-      h += '<div class="empty" style="padding:28px 16px">还没有从教务同步过数据。<br>点右上角「立即同步」拉取班级上课次数、出勤和学生已上课次。</div>';
+      h += '<div class="empty" style="padding:28px 16px">还没有从教务同步过数据。<br>点右上角「立即同步」拉取班级和学生，并同步课次。</div>';
     } else {
       snap.forEach(function (c) {
-        var locked = DB.isClassLocked(c.classId);
-        h += '<div class="edu-cls' + (locked ? ' locked' : '') + '">';
+        h += '<div class="edu-cls">';
         h += '<div class="edu-cls-head">' +
              '<b>' + esc(c.name) + '</b>' +
-             (c.class_no ? '<span class="muted small">' + esc(c.class_no) + '</span>' : '') +
-             '<span class="muted small">上课 ' + (c.lesson_done == null ? '—' : c.lesson_done) +
-             (c.lesson_total != null ? ' / ' + c.lesson_total : '') + ' 次 · ' +
-             (c.student_count || 0) + ' 人</span>' +
-             (locked ? '<span class="edubadge">已锁定</span>' : '') +
+             '<span class="muted small">已上 ' + (c.lesson_done == null ? '—' : c.lesson_done) +
+             (c.lesson_total != null ? ' / ' + c.lesson_total : '') + ' 课</span>' +
              '</div>';
-        var stus = c.students || [];
-        if (stus.length) {
-          h += '<div class="edu-stu-list">';
-          stus.forEach(function (s) {
-            var sl = DB.isStudentLocked(s.studentId);
-            h += '<span class="edu-stu' + (sl ? ' locked' : '') + '">' + esc(s.name) +
-                 (s.my_done == null ? '' : ' · 已上 ' + s.my_done + ' 次') +
-                 (sl ? ' 🔒' : '') + '</span>';
-          });
-          h += '</div>';
-        } else {
-          h += '<div class="muted small" style="padding:4px 0 0">名单未匹配到本地学生（班级名或学生名对不上）</div>';
-        }
         h += '</div>';
       });
     }
-    h += '<div class="edu-hint">锁了锁的班级和学生，同步时保留本地值、不被教务覆盖。每个字段旁的锁图标就是开关。</div>';
+    h += '<div class="edu-hint">同步会拉取教务里你的班级和学生。班级名用开班日期（入班日期）自动命名；有同名或新增时，会先弹窗让你确认。</div>';
     h += '</div></div></div>';
+    root.innerHTML = h;
+  }
+
+  /* 冲突确认：列出教务与本地对不上的项，老师逐项决定导入还是跳过 */
+  function renderEduConflict(root) {
+    var cf = S.eduConflict;
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(680px,100%)">';
+    h += '<div class="pm-head"><b>同步需要确认</b><span class="muted small">这些改动不会自动覆盖，请确认怎么处理</span>' +
+         '<span class="sp"></span><button class="x" data-closeedu="1">×</button></div>';
+    h += '<div class="fb-body" style="max-height:62vh;overflow:auto">';
+    h += '<div class="edu-hint">每个重复的学生/班级都列出来了。默认「导入」，可单独改成「跳过」。</div>';
+
+    var hasItem = false;
+    /* 重复班级：同名/日期相近但 edu_class_id 没对上 → 关联（补锚点，不改名） */
+    (cf.duplicateClasses || []).forEach(function (d, i) {
+      hasItem = true;
+      var closeTxt = d.close ? '（日期很接近）' : '';
+      h += '<div class="edu-cf" data-cf="dc" data-i="' + i + '">' +
+           '<span class="edu-cf-txt">班级「' + esc(d.edu && d.edu.name || '') + '」和本地班「' + esc(d.local && d.local.name || '') + '」' + closeTxt + '是同一个吗？关联后只建立对应，不改名、不覆盖。</span>' +
+           '<span class="edu-cf-act"><button class="tinybtn on" data-cfset="import">关联</button>' +
+           '<button class="tinybtn" data-cfset="skip">跳过</button></span></div>';
+    });
+    /* 重复学生：同名但 edu_id 没对上 → 关联（补锚点，不覆盖学生信息） */
+    (cf.duplicateStudents || []).forEach(function (d, i) {
+      hasItem = true;
+      h += '<div class="edu-cf" data-cf="ds" data-i="' + i + '">' +
+           '<span class="edu-cf-txt">学生「' + esc(d.edu && d.edu.name || '') + '」本地已有同名，是同一个吗？关联后只建立对应，不覆盖已有信息。</span>' +
+           '<span class="edu-cf-act"><button class="tinybtn on" data-cfset="import">关联</button>' +
+           '<button class="tinybtn" data-cfset="skip">跳过</button></span></div>';
+    });
+    /* 新增班级 */
+    (cf.newClasses || []).forEach(function (ec, i) {
+      hasItem = true;
+      h += '<div class="edu-cf" data-cf="nc" data-i="' + i + '">' +
+           '<span class="edu-cf-txt">教务有本地没有的班级「' + esc(ec.name || '') + '」（' + ((ec.students || []).length) + ' 人），要导入吗？</span>' +
+           '<span class="edu-cf-act"><button class="tinybtn on" data-cfset="import">导入</button>' +
+           '<button class="tinybtn" data-cfset="skip">跳过</button></span></div>';
+    });
+    /* 新增学生 */
+    (cf.newStudents || []).forEach(function (d, i) {
+      hasItem = true;
+      h += '<div class="edu-cf" data-cf="ns" data-i="' + i + '">' +
+           '<span class="edu-cf-txt">教务有本地没有的学生「' + esc(d.edu && d.edu.name || '') + '」，要导入吗？</span>' +
+           '<span class="edu-cf-act"><button class="tinybtn on" data-cfset="import">导入</button>' +
+           '<button class="tinybtn" data-cfset="skip">跳过</button></span></div>';
+    });
+
+    if (!hasItem) {
+      h += '<div class="empty" style="padding:20px">没有需要确认的项。</div>';
+    }
+    h += '</div>';
+    h += '<div class="pm-foot">' +
+         '<button class="btn-ghost" data-closeedu="1">取消</button>' +
+         '<button class="btn-primary" data-educonfirm="1">确认</button></div>';
+    h += '</div></div>';
     root.innerHTML = h;
   }
 
@@ -148,9 +213,11 @@
          }).join('') +
          '</select>' +
          '<div class="hint" id="ncLevelHint">班名里写了「星二」「星3」会自动选上，认错了可以改</div></div></div>';
-    h += '<div class="fld"><label>计入本学期</label><div>' +
-         '<label style="display:flex;align-items:center;gap:7px;font-size:15px;color:var(--ink-2)">' +
-         '<input type="checkbox" id="ncInTerm" checked> 这个班的升学率算进首页学期总率</label></div></div>';
+    h += '<div class="fld"><label>所属学期</label><div>' +
+         '<select class="sel" id="ncTerm" style="width:100%">' +
+         termOptions(DB.currentTerm()) +
+         '</select>' +
+         '<div class="hint">这个班的升学率算进哪个学期；以后随时能在班级设置里改</div></div></div>';
     h += '<div class="fld"><label>班级状态</label><div>' +
          '<label style="display:flex;align-items:center;gap:7px;font-size:15px;color:var(--ink-2)">' +
          '<input type="checkbox" id="ncClosed"> 已结课（作业页不显示，班级数据保留）</label></div></div>';
@@ -236,6 +303,42 @@
     root.innerHTML = h;
   }
 
+  /* 改所属学期：老师可随时改这个班的升学率算进哪个学期。
+   * 选项 = 当前学期 + 下一个学期（带区间说明），另给「不算任何学期」的选项。 */
+  function renderTermModal() {
+    var root = document.getElementById('modalRoot');
+    if (!S.termEdit) { if (root && !anyModalOpen()) root.innerHTML = ''; return; }
+    var cur = DB.currentTerm();
+    var nxt = DB.nextTerm(cur);
+    var tags = [cur, nxt].filter(function (t) { return t; });
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(440px,100%)">';
+    h += '<div class="pm-head"><b>改所属学期</b>' +
+         '<span class="muted small">' + esc(S.termEditName || '') + '</span>' +
+         '<span class="sp"></span><button class="x" data-closeterm="1">×</button></div>';
+    h += '<div class="fb-body">';
+    h += '<div class="fld"><label>这个班的升学率算进哪个学期</label><div style="display:flex;flex-direction:column;gap:8px">';
+    tags.forEach(function (t) {
+      var rng = DB.termRange(t);
+      var on = (S.termEditVal === t);
+      h += '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid ' +
+           (on ? 'var(--brand)' : 'var(--line)') + ';border-radius:8px;cursor:pointer">' +
+           '<input type="radio" name="termPick" value="' + t + '"' + (on ? ' checked' : '') + '>' +
+           '<span>' + esc(t) + '（' + esc((rng.start || '').replace(/-/g, '/')) + ' ~ ' + esc((rng.end || '').replace(/-/g, '/')) + '）</span></label>';
+    });
+    h += '<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer">' +
+         '<input type="radio" name="termPick" value="none"' + (S.termEditVal === 'none' ? ' checked' : '') + '>' +
+         '<span class="muted">不算任何学期（这个班的升学率不进任何学期总率）</span></label>';
+    h += '<div class="hint">改了立即生效，学期升学率的分母会跟着变；随时可以再改。</div>';
+    h += '</div></div></div>';
+    h += '</div>';
+    h += '<div class="fb-foot"><span class="sp"></span>' +
+         '<button class="btn-ghost" data-closeterm="1">取消</button>' +
+         '<button class="btn-primary" data-saveterm="1">保存</button></div>';
+    h += '</div></div>';
+    root.innerHTML = h;
+  }
+
   /* 改课表：勾周几 + 时间 */
   function renderScheduleModal() {
     if (!S.schEdit) return;
@@ -295,6 +398,36 @@
              (nLea ? '（请假不计入出勤率）' : '')
            : '现在算全员到课') + '</div>';
     h += '</div></div>';
+
+    /* 每人原因（2026-12-07）：只给已标缺勤 / 请假的人显示，一次点击。
+     * 不填也能保存 —— 强制填会逼老师干脆不记这节课，数据反而更烂。
+     * 汇总页的「原因」列只认这里填的；老记录没有，显示「未填」。 */
+    var markedW = (r.absent || []).concat(r.leave || []);
+    if (markedW.length) {
+      var presetsW = ['生病', '临时有事', '加班', '出差', '忘记', '未说明'];
+      h += '<div class="fld"><label>为什么没来</label><div class="whybox">';
+      markedW.forEach(function (sid) {
+        var stW = (r.roster || []).filter(function (x) { return x.id === sid; })[0];
+        if (!stW) return;
+        var isOffW = (r.absent || []).indexOf(sid) >= 0;
+        var curW = (r.reasons || {})[sid] || '';
+        h += '<div class="whyrow" data-whyfor="' + sid + '" data-whyval="' +
+             esc(presetsW.indexOf(curW) >= 0 ? curW : '') + '">' +
+             '<span class="whyrow-n">' + esc(stW.name) +
+             '<i class="tag-ab">' + (isOffW ? '缺' : '假') + '</i></span>' +
+             '<span class="whychips">';
+        presetsW.forEach(function (p) {
+          h += '<button type="button" class="whychip' + (curW === p ? ' on' : '') + '" ' +
+               'data-lswhy="' + sid + '|' + p + '">' + p + '</button>';
+        });
+        h += '</span>' +
+             '<input type="text" class="whyin" data-lswhyin="' + sid + '" maxlength="40" ' +
+             'placeholder="其他原因（可不填）" value="' +
+             esc(curW && presetsW.indexOf(curW) < 0 ? curW : '') + '">' +
+             '</div>';
+      });
+      h += '</div><div class="hint">点一下就好，不填也能保存。汇总页的「原因」只认这里</div></div>';
+    }
     h += '<div class="fld"><label>备注</label><div>' +
          '<input type="text" id="lsNote" maxlength="60" placeholder="可不填，比如：补了上周落下的纠音" value="' + esc(r.note || '') + '"></div></div>';
     h += '</div>';
@@ -307,13 +440,19 @@
     root.innerHTML = h;
   }
 
-  /* 排课：一次给多个班设同一个课表 */
+  /* 排课：一次给多个班设同一个课表。
+   * 2026-12-08：从「单时间段」改成「多时间段」——每个时间段独立选周几 + 时间 + 时长，
+   * 这样周六周日可以不同时间，新增时间段也不会覆盖已排的课。 */
   function renderPlanModal() {
     if (!S.planDraft) return;
     var root = document.getElementById('modalRoot');
+    /* 重渲染前记下当前滚动位置，渲染完恢复，避免「点按钮弹回顶部」 */
+    var prevBody = root.querySelector('.formbox .fb-body');
+    var prevTop = prevBody ? prevBody.scrollTop : 0;
     var d = S.planDraft;
+    var slots = d.slots || [];
     var h = '';
-    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(480px,100%)">';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(520px,100%)">';
     h += '<div class="pm-head"><b>排课</b><span class="muted small">选班 + 选周几，一次排好</span>' +
          '<span class="sp"></span><button class="x" data-plancancel="1">×</button></div>';
     h += '<div class="fb-body">';
@@ -333,33 +472,141 @@
     }
     h += '</div></div>';
 
-    h += '<div class="fld"><label>每周哪几天</label><div>';
-    h += '<div class="daypick">';
-    for (var i = 1; i <= 7; i++) {
-      h += '<button type="button" class="daybtn' + (d.days.indexOf(i) >= 0 ? ' on' : '') +
-           '" data-planday="' + i + '">周' + WD_CN[i % 7] + '</button>';
-    }
-    h += '</div></div></div>';
-
-    h += '<div class="fld"><label>上课时间</label><div>' +
-         '<input type="time" id="planTime" value="' + esc(d.time || '19:00') + '">' +
-         '<div class="hint">一天都不勾 = 清空这些班的课表</div></div></div>';
-
-    var durs = [[60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [150, '2.5 小时'], [180, '3 小时']];
-    var curDur = d.duration || 120;
-    h += '<div class="fld"><label>每节多长</label><div>' +
-         '<div class="daypick">';
-    durs.forEach(function (pair) {
-      h += '<button type="button" class="daybtn' + (curDur === pair[0] ? ' on' : '') +
-           '" data-plandur="' + pair[0] + '">' + pair[1] + '</button>';
+    /* 时间段列表：每行一个时间段，可增删 */
+    h += '<div class="fld"><label>时间段</label><div>';
+    slots.forEach(function (slot, si) {
+      h += '<div class="planslot" data-planslot="' + si + '">';
+      h += '<div class="planslot-head"><span class="planslot-no">时间段 ' + (si + 1) + '</span>' +
+           (slots.length > 1
+             ? '<button type="button" class="planslot-del" data-planslotdel="' + si + '">删除</button>'
+             : '<span class="hint">至少保留一个时间段</span>') +
+           '</div>';
+      h += '<div class="planslot-days"><span class="planslot-lb">每周哪几天</span><div class="daypick">';
+      for (var i = 1; i <= 7; i++) {
+        var on = (slot.days || []).indexOf(i) >= 0;
+        h += '<button type="button" class="daybtn' + (on ? ' on' : '') + '" data-planslotday="' + si + '|' + i + '">周' + WD_CN[i % 7] + '</button>';
+      }
+      h += '</div></div>';
+      h += '<div class="planslot-row">' +
+           '<span class="planslot-lb">上课时间</span>' +
+           '<input type="time" class="planslot-time" data-planslottime="' + si + '" value="' + esc(slot.time || '19:00') + '">' +
+           '</div>';
+      var durs = [[60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [150, '2.5 小时'], [180, '3 小时']];
+      var curDur = slot.duration || 120;
+      h += '<div class="planslot-row"><span class="planslot-lb">每节多长</span><div class="daypick">';
+      durs.forEach(function (pair) {
+        h += '<button type="button" class="daybtn' + (curDur === pair[0] ? ' on' : '') +
+             '" data-planslotdur="' + si + '|' + pair[0] + '">' + pair[1] + '</button>';
+      });
+      h += '</div></div>';
+      h += '</div>';
     });
-    h += '</div><div class="hint">周视图里每节课按这个高度占位</div></div></div>';
+    h += '<button type="button" class="planslot-add" data-planslotadd="1">+ 加一个时间段</button>';
+    h += '<div class="hint">同一个班的周六、周日想不同时间，就加两行分别勾选。新增不会覆盖已排的课。</div>';
+    h += '</div></div>';
 
-    h += '<div class="promo-tip">保存后会覆盖选中班级原来的课表。以后每周自动出现在左侧，上完课点「记录」。</div>';
+    h += '<div class="promo-tip">这里排的是「每周重复」的课：选好班后会把该班已排的课回显出来，删掉某一行再保存 = 这条课以后每周都不再上。只想某一天加一节，用右上角「+ 加临时课」。</div>';
     h += '</div>';
     h += '<div class="fb-foot"><span class="sp"></span>' +
          '<button class="btn-ghost" data-plancancel="1">取消</button>' +
          '<button class="btn-primary" data-plansave="1">保存课表</button></div>';
+    h += '</div></div>';
+    root.innerHTML = h;
+    /* 恢复滚动位置，让老师继续在下方编辑，而不是被弹回顶部 */
+    var newBody = root.querySelector('.formbox .fb-body');
+    if (newBody && prevTop > 0) {
+      newBody.scrollTop = prevTop;
+    }
+  }
+
+  /* 编辑单节课（2026-12-08）：改这一节的时间/时长，或删掉这一节。
+   * 只影响这一周这一天，不碰每周重复规则（override 单次覆盖）。 */
+  function renderLessonEditModal() {
+    if (!S.lessonEdit) return;
+    var root = document.getElementById('modalRoot');
+    var le = S.lessonEdit;
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(420px,100%)">';
+    h += '<div class="pm-head"><b>编辑这节课</b><span class="muted small">' + esc(le.className) + ' · ' + esc(le.date) + '</span>' +
+         '<span class="sp"></span><button class="x" data-lessoneditcancel="1">×</button></div>';
+    h += '<div class="fb-body">';
+
+    h += '<div class="fld"><label>上课时间</label><div>' +
+         '<input type="time" id="leTime" value="' + esc(le.time || '19:00') + '">' +
+         '<div class="hint">只改这一周这一天，其它周的课不变</div></div></div>';
+
+    var durs = [[60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [150, '2.5 小时'], [180, '3 小时']];
+    var curDur = le.duration || 120;
+    h += '<div class="fld"><label>每节多长</label><div><div class="daypick">';
+    durs.forEach(function (pair) {
+      h += '<button type="button" class="daybtn' + (curDur === pair[0] ? ' on' : '') +
+           '" data-editldur="' + pair[0] + '">' + pair[1] + '</button>';
+    });
+    h += '</div></div></div>';
+
+    h += '<div class="promo-tip">' + (le.isExtra
+      ? '这是一节临时加的课，改的是这一天的这一节。'
+      : (le.isOverride
+        ? '这节课之前单独改过，再改就覆盖上次的单次改动。'
+        : '现在改的只影响这一周这一天，以后每周还是按原规则上课。')) + '</div>';
+
+    h += '</div>';
+    h += '<div class="fb-foot"><span class="sp"></span>';
+    if (!le.isExtra) {
+      h += '<button class="btn-ghost" data-editldel="1" style="margin-right:auto;color:#c0392b">删掉这一节</button>';
+    } else {
+      h += '<button class="btn-ghost" data-editldel="1" style="margin-right:auto;color:#c0392b">删除这节课</button>';
+    }
+    h += '<button class="btn-ghost" data-lessoneditcancel="1">取消</button>' +
+         '<button class="btn-primary" data-editlsave="1">保存</button></div>';
+    h += '</div></div>';
+    root.innerHTML = h;
+  }
+
+  /* 加临时课（2026-12-08）：给某一天单独加一节临时课，不写进每周重复规则。 */
+  function renderLessonAddModal() {
+    if (!S.lessonAdd) return;
+    var root = document.getElementById('modalRoot');
+    var la = S.lessonAdd;
+    var h = '';
+    h += '<div class="pmask" data-mask="1"><div class="formbox" style="width:min(420px,100%)">';
+    h += '<div class="pm-head"><b>加临时课</b><span class="muted small">只在这一天，不写进每周课表</span>' +
+         '<span class="sp"></span><button class="x" data-lessonaddcancel="1">×</button></div>';
+    h += '<div class="fb-body">';
+
+    h += '<div class="fld"><label>哪个班</label><div>';
+    if (!la.classList.length) {
+      h += '<div class="hint">还没有班级</div>';
+    } else {
+      h += '<select id="laClass">' +
+           la.classList.map(function (c) {
+             return '<option value="' + c.id + '"' + (c.id === la.classId ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+           }).join('') + '</select>';
+    }
+    h += '</div></div>';
+
+    h += '<div class="fld"><label>哪天</label><div>' +
+         '<input type="date" id="laDate" value="' + esc(la.date || DB.today()) + '">' +
+         '</div></div>';
+
+    h += '<div class="fld"><label>上课时间</label><div>' +
+         '<input type="time" id="laTime" value="' + esc(la.time || '19:00') + '">' +
+         '</div></div>';
+
+    var durs = [[60, '1 小时'], [90, '1.5 小时'], [120, '2 小时'], [150, '2.5 小时'], [180, '3 小时']];
+    var curDur = la.duration || 120;
+    h += '<div class="fld"><label>每节多长</label><div><div class="daypick">';
+    durs.forEach(function (pair) {
+      h += '<button type="button" class="daybtn' + (curDur === pair[0] ? ' on' : '') +
+           '" data-lessonadddur="' + pair[0] + '">' + pair[1] + '</button>';
+    });
+    h += '</div></div></div>';
+
+    h += '<div class="promo-tip">临时课只在这一天出现，不影响每周重复的课表。以后要删掉，点这节课的「改」按钮删除。</div>';
+    h += '</div>';
+    h += '<div class="fb-foot"><span class="sp"></span>' +
+         '<button class="btn-ghost" data-lessonaddcancel="1">取消</button>' +
+         '<button class="btn-primary" data-lessonaddsave="1">加这节课</button></div>';
     h += '</div></div>';
     root.innerHTML = h;
   }
@@ -458,18 +705,14 @@
       h += '<div class="fld"><label>中文名</label><div><input type="text" id="nsName" placeholder="必填"></div></div>';
       h += '<div class="fld"><label>英文名</label><div><input type="text" id="nsEn" placeholder="可不填"></div></div>';
       h += '<div class="fld"><label>当前阶段</label><div><select id="nsStatus">' +
-           DB.STATUSES.map(function (st) {
+           DB.STATUSES.filter(function (st) { return st.id !== 3 && st.id !== 2; }).map(function (st) {
              return '<option value="' + st.id + '"' + (st.id === 9 ? ' selected' : '') + '>' + esc(st.name) + '</option>';
            }).join('') + '</select>' +
-           '<div class="hint">新学生默认「一咨·父母不知道」。阶段只能选一个，二咨/三咨往前推进时再改</div></div></div>';
+           '<div class="hint">新学生默认「一咨·父母不知道」。「三咨·单报 / 连报」不在这一栏选 —— 下面勾「已报级别」会自动判定。</div></div></div>';
       h += '<div class="fld"><label>标记</label><div class="nsflags">' +
            '<label class="ck"><input type="checkbox" id="nsMJ"> 市场连报<span>市场部成交时已连报，不进有效人数</span></label>' +
            '<label class="ck"><input type="checkbox" id="nsMK"> 创客<span>纯标签，不影响统计</span></label>' +
            '</div></div>';
-      h += '<div class="fld"><label>已报级别</label><div><select id="nsLevel">' +
-           ['星一', '双连报', '三连报', '未报名'].map(function (x) {
-             return '<option value="' + x + '">' + x + '</option>';
-           }).join('') + '</select></div></div>';
     } else {
       h += '<div class="fld" style="grid-template-columns:1fr"><div>' +
            '<textarea id="nsBatch" placeholder="一行一个，或者一行两个（从接龙表直接复制就是这种）：&#10;张欣怡 Echo&#10;刘嘉豪&#10;曲措 心茹&#10;建豪  唐博"></textarea>' +
@@ -477,11 +720,21 @@
            '所有人默认「一咨·父母不知道」，市场连报/创客默认否，建完可以在班级页逐个改。</div>' +
            '<div class="ns-preview" id="nsPreview">识别结果会显示在这里</div>' +
            '</div></div>';
-      h += '<div class="fld"><label>已报级别</label><div><select id="nsLevel2">' +
-           ['星一', '双连报', '三连报', '未报名'].map(function (x) {
-             return '<option value="' + x + '">' + x + '</option>';
-           }).join('') + '</select></div></div>';
     }
+
+    /* 已报级别（2026-12-10）：星一/星二/星三 可多选，单报/连报由数据层自动判。
+     * 默认勾上本班的级别 —— 加到星一班的人至少报了星一，老师只需补勾往后的。 */
+    var curCls = classes.filter(function (c) { return c.id === cur; })[0] || {};
+    var defStar = DB.classStarIndex(curCls.level);
+    if (defStar < 0) defStar = DB.classStarIndex(curCls.name);
+    var defLv = defStar >= 0 ? DB.STAR_LEVELS[defStar] : '';
+    h += '<div class="fld"><label>已报级别</label><div><div class="nslvs">' +
+         DB.STAR_LEVELS.map(function (x) {
+           return '<label class="ck"><input type="checkbox" data-nslv="' + x + '"' +
+                  (x === defLv ? ' checked' : '') + '> ' + x + '</label>';
+         }).join('') +
+         '</div><div class="hint">勾这个学生<b>已经交钱报名</b>的级别，可多选；单报还是连报不用自己选，系统按班级自动判：' +
+         '星一班勾「星二」＝单报，勾「星二+星三」＝连报；星二班勾「星三」＝单报。</div></div></div>';
 
     h += '</div>';
     h += '<div class="fb-foot"><span class="note">' +
@@ -497,6 +750,20 @@
       nb.addEventListener('input', updateNsPreview);
       updateNsPreview();
       nb.focus();
+    }
+    /* 换班时把「已报级别」的默认勾选跟着换成本班级别（不动已填的名字，不重绘） */
+    var nsSel = document.getElementById('nsClass');
+    if (nsSel) {
+      nsSel.addEventListener('change', function () {
+        S.newStuClass = nsSel.value;
+        var c2 = classes.filter(function (c) { return c.id === nsSel.value; })[0] || {};
+        var s2 = DB.classStarIndex(c2.level);
+        if (s2 < 0) s2 = DB.classStarIndex(c2.name);
+        var want = s2 >= 0 ? DB.STAR_LEVELS[s2] : '';
+        document.querySelectorAll('[data-nslv]').forEach(function (el) {
+          el.checked = (el.getAttribute('data-nslv') === want);
+        });
+      });
     }
   }
 
@@ -635,14 +902,8 @@
          '<input class="dtext" id="teacherNameInput" type="text" maxlength="12" placeholder="比如 林老师" value="' +
          esc(S.teacherName || '') + '" data-tname="1"></div>';
 
-    /* ---- 我的模板：老师把自己发出去的周自评/信息表/接龙表模板存进来，AI 解读后抓取时按它智能核对 ---- */
-    h += '<div style="margin:6px 0 2px;font-weight:700;font-size:15px">我的模板</div>';
-    h += '<div class="muted small" style="margin:0 0 8px">' +
-         '把你发给孩子的那三张表（周自评 / 信息表 / 作业接龙）的模板贴进来，AI 会读懂并记住。' +
-         '之后抓取时打开「AI 智能核对」，就会按你的模板自动对齐，不用再手动改。没存就还是用默认规则。</div>';
-    h += renderTemplateCards();
-
-    /* 校区：受控列表（管理员在「管理后台 → PK配置」维护），老师只能从列表选。
+    /* 校区：紧跟在「老师姓名」下面，老师一打开就看到，避免忘记填。
+     * 受控列表（管理员在「管理后台 → PK配置」维护），老师只能从列表选。
      * 不要退回内置常量：管理员删空之后常量会让删掉的校区「复活」。 */
     var campusNow = readCampus();
     var campusOpts = S.campusOptions || [];
@@ -654,6 +915,13 @@
            return '<option value="' + esc(c) + '"' + (c === campusNow ? ' selected' : '') + '>' + esc(c) + '</option>';
          }).join('') +
          '</select></div>';
+
+    /* ---- 我的模板：老师把自己发出去的周自评/信息表/接龙表模板存进来，AI 解读后抓取时按它智能核对 ---- */
+    h += '<div style="margin:6px 0 2px;font-weight:700;font-size:15px">我的模板</div>';
+    h += '<div class="muted small" style="margin:0 0 8px">' +
+         '把你发给孩子的那三张表（周自评 / 信息表 / 作业接龙）的模板贴进来，AI 会读懂并记住。' +
+         '之后抓取时打开「AI 智能核对」，就会按你的模板自动对齐，不用再手动改。没存就还是用默认规则。</div>';
+    h += renderTemplateCards();
 
     /* 管理员：片区 / 校区管理（就地展开，异步填充） */
     if (S.isAdmin) {

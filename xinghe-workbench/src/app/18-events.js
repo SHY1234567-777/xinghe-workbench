@@ -4,6 +4,15 @@
     var t = e.target;
     if (!t || !t.hasAttribute) return;
 
+    /* 排课时间段的时间：改完立即写回状态，否则点时长/周几按钮重渲染会把时间重置 */
+    if (t.hasAttribute('data-planslottime')) {
+      var pSi = parseInt(t.getAttribute('data-planslottime'), 10);
+      if (S.planDraft && S.planDraft.slots && S.planDraft.slots[pSi]) {
+        S.planDraft.slots[pSi].time = t.value || '19:00';
+      }
+      return;
+    }
+
     /* 班级规划事项：类型切换显示/隐藏结束日期 */
     if (t.id === 'peKind') {
       var peRow = document.getElementById('peEndRow');
@@ -150,23 +159,6 @@
 
   document.addEventListener('click', async function (e) {
     var t = e.target;
-
-    /* 教务锁：点班级锁 / 学生锁，切换锁定状态，重画当前视图 */
-    var edulockBtn = t.closest && t.closest('[data-edulock-cls], [data-edulock-stu]');
-    if (edulockBtn) {
-      var clsLockId = edulockBtn.getAttribute('data-edulock-cls');
-      var stuLockId = edulockBtn.getAttribute('data-edulock-stu');
-      if (clsLockId) {
-        await DB.toggleClassLock(clsLockId);
-        toast(DB.isClassLocked(clsLockId) ? '已锁定：同步教务不再覆盖这个班' : '已解锁：同步教务会覆盖这个班');
-        renderClass(clsLockId);
-      } else if (stuLockId) {
-        await DB.toggleStudentLock(stuLockId);
-        toast(DB.isStudentLocked(stuLockId) ? '已锁定：同步教务不再覆盖这个学生' : '已解锁：同步教务会覆盖这个学生');
-        refreshRoster();
-      }
-      return;
-    }
 
     /* 从其它表自动补全：程序先抽候选，AI 对着原文核对一遍，只补认可的 */
     if (t.closest && t.closest('[data-afauto]')) {
@@ -696,6 +688,28 @@
     }
     if (t.closest && t.closest('[data-reportcopy]')) { copyReportText(); return; }
 
+    /* ---------- 出勤汇总（2026-12-07） ---------- */
+    var attRangeEl = t.closest && t.closest('[data-attrange]');
+    if (attRangeEl) {
+      S.attRange = attRangeEl.getAttribute('data-attrange');
+      S.attOpenAll = false;
+      await renderAttendance();
+      return;
+    }
+    var attClsEl = t.closest && t.closest('[data-attclass]');
+    if (attClsEl) {
+      S.attClass = attClsEl.getAttribute('data-attclass') || '';
+      S.attOpenAll = false;
+      await renderAttendance();
+      return;
+    }
+    if (t.closest && t.closest('[data-attmore]')) {
+      S.attOpenAll = !S.attOpenAll;
+      await renderAttendance();
+      return;
+    }
+    if (t.closest && t.closest('[data-attcopy]')) { copyAttendanceText(); return; }
+
     /* 统一导航：先拦掉 a 的默认行为，再主动渲染 */
     var navEl = t.closest('[data-nav]');
     if (navEl) {
@@ -738,7 +752,8 @@
     if (t.closest('[data-docreateclass]')) {
       var cname = (document.getElementById('ncName').value || '').trim();
       var cdate = document.getElementById('ncDate').value;
-      var cterm = document.getElementById('ncInTerm').checked;
+      var ncTermEl = document.getElementById('ncTerm');
+      var cterm = ncTermEl ? ncTermEl.value : '';
       var ncc = document.getElementById('ncClosed');
       var cclosed = !!(ncc && ncc.checked);
       var cnote = document.getElementById('ncNote').value;
@@ -770,7 +785,7 @@
         document.getElementById('ncDate').focus();
         return;
       }
-      var cr = await DB.createClass({ name: cname, openDate: cdate, level: clevel, inTerm: cterm, closed: cclosed, note: cnote, plan: cplan });
+      var cr = await DB.createClass({ name: cname, openDate: cdate, level: clevel, termId: cterm, closed: cclosed, note: cnote, plan: cplan });
       if (!cr.ok) { toast(cr.error || '建班失败'); return; }
       S.newClassOpen = false;
       var cidNew2 = cr.class.id;
@@ -805,30 +820,35 @@
     }
     if (t.closest('[data-docreatestu]')) {
       var nsCid = document.getElementById('nsClass').value;
+      /* 已报级别（2026-12-10）：勾选框，可能一个都不勾（未报名） */
+      var nsLvs = [];
+      document.querySelectorAll('[data-nslv]').forEach(function (el) {
+        if (el.checked) nsLvs.push(el.getAttribute('data-nslv'));
+      });
       if (S.newStuMode === 'batch') {
         var raw = document.getElementById('nsBatch').value || '';
-        var lv2 = document.getElementById('nsLevel2').value;
         var parsed2 = DB.parseStudentBatch(raw);
         if (!parsed2.rows.length) { toast('先粘贴名单'); return; }
         var rows2 = parsed2.rows.map(function (r) {
-          return { name: r.name, enName: r.enName, enrollLevel: lv2 };
+          return { name: r.name, enName: r.enName, enrollLevels: nsLvs };
         });
         var bres = await DB.createStudents(rows2, nsCid);
         S.newStuOpen = false;
         S.stuClass = nsCid;
         await go('#/students');
-        toast('已添加 ' + bres.added + ' 人' + (bres.failed.length ? '，' + bres.failed.length + ' 个失败' : ''));
+        var kindTip = DB.enrollKindLabel(DB.enrollKindOf(nsLvs, DB.classStarIndex((S.newStuClasses.filter(function (c) { return c.id === nsCid; })[0] || {}).level)));
+        toast('已添加 ' + bres.added + ' 人（已报 ' + (DB.enrollLevelsLabel(nsLvs) || '未勾选') + ' → ' + kindTip + '）' +
+          (bres.failed.length ? '，' + bres.failed.length + ' 个失败' : ''));
         return;
       }
       var nsName = document.getElementById('nsName').value;
       var nsEn = document.getElementById('nsEn').value;
       var nsSt = +document.getElementById('nsStatus').value;
-      var nsLv = document.getElementById('nsLevel').value;
       var nsMJ = !!(document.getElementById('nsMJ') || {}).checked;
       var nsMK = !!(document.getElementById('nsMK') || {}).checked;
       var sres = await DB.createStudent({
         classId: nsCid, name: nsName, enName: nsEn, statusId: nsSt,
-        enrollLevel: nsLv, marketJoint: nsMJ, maker: nsMK
+        enrollLevels: nsLvs, marketJoint: nsMJ, maker: nsMK
       });
       if (!sres.ok) { toast(sres.error || '添加失败'); return; }
       S.newStuOpen = false;
@@ -862,6 +882,34 @@
       S.dateEditName = od.getAttribute('data-odname') || '';
       S.dateEditDate = od.getAttribute('data-oddate') || '';
       renderAllModals();
+      return;
+    }
+    /* 改所属学期 */
+    var et = t.closest('[data-editterm]');
+    if (et) {
+      S.delStu = null; S.delCls = null;
+      S.termEdit = et.getAttribute('data-editterm');
+      S.termEditName = S.termEditName || '';
+      var clsInfo = await DB.getClass(S.termEdit);
+      S.termEditVal = clsInfo ? clsInfo.termId : '';
+      renderAllModals();
+      return;
+    }
+    if (t.closest('[data-closeterm]')) {
+      S.termEdit = null;
+      renderAllModals();
+      return;
+    }
+    if (t.closest('[data-saveterm]')) {
+      var picked = document.querySelector('input[name="termPick"]:checked');
+      if (!picked) { toast('选一个学期'); return; }
+      var tv = picked.value;   /* '2026秋' / '2026春' / 'none' */
+      var rtt = await DB.updateClass(S.termEdit, { termId: tv });
+      if (!rtt.ok) { toast(rtt.error || '改学期失败'); return; }
+      S.termEdit = null;
+      renderAllModals();
+      await go(S.currentHash || '#/');
+      toast('已更新所属学期');
       return;
     }
     var tgc = t.closest('[data-toggleclosed]');
@@ -899,10 +947,11 @@
     if (esch) {
       var cidS = esch.getAttribute('data-editsch');
       var cS = await DB.getClass(cidS);
+      var cSRules = DB.normSchedule(cS && cS.schedule);
       S.schEdit = cidS;
       S.schDraft = {
-        days: (cS && cS.schedule && cS.schedule.days) ? cS.schedule.days.slice() : [],
-        time: (cS && cS.schedule && cS.schedule.time) || '19:00'
+        days: cSRules.length ? cSRules[0].days.slice() : [],
+        time: cSRules.length ? cSRules[0].time : '19:00'
       };
       renderAllModals();
       return;
@@ -949,7 +998,7 @@
         classId: cidL,
         className: (cL && cL.name) || '',
         date: nextL ? nextL.date : DB.today(),
-        time: (cL && cL.schedule && cL.schedule.time) || '',
+        time: (cL && cL.schedule) ? (DB.normSchedule(cL.schedule)[0] || {}).time || '' : '',
         absent: [], leave: [], note: '', isExisting: false,
         roster: rosterL.map(function (x) { return { id: x.id, name: x.name }; })
       };
@@ -967,6 +1016,26 @@
       renderAllModals();
       return;
     }
+    /* 每人原因（2026-12-07）：点一下就好，只改这一行的按钮态。
+     * 不整块重渲染 —— 重渲染会把输入框焦点和已经打的字一起冲掉。 */
+    if (t.hasAttribute('data-lswhy')) {
+      var wParts = String(t.getAttribute('data-lswhy')).split('|');
+      var wSid = wParts[0], wVal = wParts.slice(1).join('|');
+      if (S.lessonRec) {
+        S.lessonRec.reasons = S.lessonRec.reasons || {};
+        S.lessonRec.reasons[wSid] = wVal;
+        var wRow = t.closest('[data-whyfor]');
+        if (wRow) {
+          wRow.setAttribute('data-whyval', wVal);
+          Array.prototype.forEach.call(wRow.querySelectorAll('[data-lswhy]'), function (b) {
+            b.className = 'whychip' + (b === t ? ' on' : '');
+          });
+          var wIn = wRow.querySelector('[data-lswhyin]');
+          if (wIn) wIn.value = '';
+        }
+      }
+      return;
+    }
     if (t.hasAttribute('data-absence')) {
       var aidL = t.getAttribute('data-absence');
       var dEl = document.getElementById('lsDate'), tEl = document.getElementById('lsTime'), nEl = document.getElementById('lsNote');
@@ -974,6 +1043,8 @@
         if (dEl && dEl.value) S.lessonRec.date = dEl.value;
         if (tEl) S.lessonRec.time = tEl.value;
         if (nEl) S.lessonRec.note = nEl.value;
+        /* 重渲染前先把「为什么没来」读回内存，否则老师刚选的 / 刚打的字会丢 */
+        readLessonWhy();
         /* 三态循环（2026-12-06）：到课 → 缺勤 → 请假 → 到课。
          * 第一下仍是「缺勤」，保住原来只点一下的习惯；点错了再点两下回来。 */
         var recL2 = S.lessonRec;
@@ -1001,11 +1072,13 @@
       var dS = document.getElementById('lsDate'), tS = document.getElementById('lsTime'), nS = document.getElementById('lsNote');
       var nAbs = S.lessonRec ? S.lessonRec.absent.length : 0;
       var nLv = S.lessonRec ? (S.lessonRec.leave || []).length : 0;
+      readLessonWhy();
       var rLs = await DB.saveLesson(S.lessonRec.classId, {
         date: dS ? dS.value : S.lessonRec.date,
         time: tS ? tS.value : S.lessonRec.time,
         absent: S.lessonRec.absent,
         leave: S.lessonRec.leave || [],
+        reasons: S.lessonRec.reasons || {},
         note: nS ? nS.value : ''
       });
       if (!rLs.ok) { toast(rLs.error || '保存失败'); return; }
@@ -1207,6 +1280,105 @@
       return;
     }
       /* closest：周视图里点的是课程块里的文字，属性在父块上 */
+      /* 「+ 加临时课」：打开加临时课弹窗 */
+      if (t.closest('[data-lessonadd]')) {
+        var csLa = await DB.listClasses();
+        var openLa = csLa.filter(function (c) { return !c.closed; });
+        if (!openLa.length) { toast('先建一个班'); return; }
+        S.lessonAdd = {
+          classId: openLa[0].id, date: DB.today(), time: '19:00', duration: 120,
+          classList: openLa.map(function (c) { return { id: c.id, name: c.name }; })
+        };
+        renderAllModals();
+        return;
+      }
+      if (t.closest('[data-lessonaddcancel]')) { S.lessonAdd = null; renderAllModals(); return; }
+      if (t.hasAttribute('data-lessonadddur')) {
+        if (S.lessonAdd) S.lessonAdd.duration = parseInt(t.getAttribute('data-lessonadddur'), 10) || 120;
+        renderAllModals();
+        return;
+      }
+      if (t.closest('[data-lessonaddsave]')) {
+        if (!S.lessonAdd) return;
+        var laClsId = (document.getElementById('laClass') || {}).value || S.lessonAdd.classId;
+        var laDate = (document.getElementById('laDate') || {}).value;
+        var laTime = (document.getElementById('laTime') || {}).value || '19:00';
+        if (!laDate) { toast('先选哪天'); return; }
+        var laDur = S.lessonAdd.duration || 120;
+        var rLa = await DB.setClassOverride(laClsId, laDate, {
+          ruleKey: 'extra', time: laTime, duration: laDur
+        });
+        if (!rLa.ok) { toast(rLa.error || '加课失败'); return; }
+        S.lessonAdd = null;
+        renderAllModals();
+        /* 跳到这一节所在的那一周，让老师立刻看到 */
+        S.schFrom = DB.weekStart(laDate);
+        await renderSchedule();
+        toast('已在这一天加了一节临时课');
+        return;
+      }
+      /* 点「改」按钮：编辑这一节课（只影响这一周这一天），优先级高于「记录」 */
+      var ledEl = t.closest('[data-lessonedit]');
+      if (ledEl) {
+        var le = ledEl.getAttribute('data-lessonedit').split('|');
+        var leClassId = le[0], leDate = le[1], leRuleKey = le[2] || 'extra';
+        var leCls = await DB.getClass(leClassId);
+        /* 回显当前这节课的时间/时长（如果已有 override 就用覆盖值，否则用规则默认） */
+        var leTime = '19:00', leDur = 120, leIsOv = false;
+        var ovsLe = await DB.classOverridesOf(leClassId);
+        var ovLe = ovsLe[leDate + '|' + leRuleKey];
+        if (ovLe && !ovLe.deleted) { leTime = ovLe.time; leDur = ovLe.duration; leIsOv = true; }
+        else if (leRuleKey !== 'extra') {
+          var rulesLe = DB.normSchedule(leCls && leCls.schedule);
+          rulesLe.forEach(function (r) {
+            if (DB.ruleFingerprint(r) === leRuleKey) { leTime = r.time; leDur = r.duration; }
+          });
+        }
+        S.lessonEdit = {
+          classId: leClassId, className: (leCls && leCls.name) || '',
+          date: leDate, ruleKey: leRuleKey, time: leTime, duration: leDur,
+          isOverride: leIsOv, isExtra: leRuleKey === 'extra'
+        };
+        renderAllModals();
+        return;
+      }
+      /* 编辑这节课弹窗内的交互 */
+      if (t.closest('[data-lessoneditcancel]')) { S.lessonEdit = null; renderAllModals(); return; }
+      if (t.hasAttribute('data-editldur')) {
+        if (S.lessonEdit) S.lessonEdit.duration = parseInt(t.getAttribute('data-editldur'), 10) || 120;
+        renderAllModals();
+        return;
+      }
+      if (t.closest('[data-editlsave]')) {
+        if (!S.lessonEdit) return;
+        var leT = (document.getElementById('leTime') || {}).value || S.lessonEdit.time;
+        var leD = S.lessonEdit.duration || 120;
+        var rLe = await DB.setClassOverride(S.lessonEdit.classId, S.lessonEdit.date, {
+          ruleKey: S.lessonEdit.ruleKey, time: leT, duration: leD
+        });
+        if (!rLe.ok) { toast(rLe.error || '保存失败'); return; }
+        S.lessonEdit = null;
+        renderAllModals();
+        await renderSchedule();
+        toast('这节课已改（只影响这一周这一天）');
+        return;
+      }
+      if (t.closest('[data-editldel]')) {
+        if (!S.lessonEdit) return;
+        var isExtraDel = S.lessonEdit.isExtra;
+        if (!window.confirm(isExtraDel
+          ? '确定删除这一天的这节临时课？'
+          : '确定删掉这一周这一天的这节课吗？其它周的课不受影响。')) return;
+        var rDel = await DB.setClassOverride(S.lessonEdit.classId, S.lessonEdit.date, {
+          ruleKey: S.lessonEdit.ruleKey, deleted: true
+        });
+        if (!rDel.ok) { toast(rDel.error || '删除失败'); return; }
+        S.lessonEdit = null;
+        renderAllModals();
+        await renderSchedule();
+        toast('这一节已删（只影响这一周这一天）');
+        return;
+      }
       var recEl = t.closest('[data-schrec]');
       if (recEl) {
         var pr = recEl.getAttribute('data-schrec').split('|');
@@ -1216,8 +1388,8 @@
       S.lessonRec = {
         classId: cidP, className: (cPr && cPr.name) || '',
         date: dateP,
-        time: (cPr && cPr.schedule && cPr.schedule.time) || '',
-        absent: [], leave: [], note: '', isExisting: false,
+        time: (cPr && cPr.schedule) ? (DB.normSchedule(cPr.schedule)[0] || {}).time || '' : '',
+        absent: [], leave: [], reasons: {}, note: '', isExisting: false,
         roster: rosterPr.map(function (x) { return { id: x.id, name: x.name }; })
       };
       var lsPr = await DB.listLessons(cidP);
@@ -1225,6 +1397,8 @@
       if (samePr) {
         S.lessonRec.absent = samePr.absent.slice();
         S.lessonRec.leave = (samePr.leave || []).slice();
+        /* 每人原因（2026-12-07）：老记录没有这个字段，给空对象即可 */
+        S.lessonRec.reasons = JSON.parse(JSON.stringify(samePr.reasons || {}));
         S.lessonRec.note = samePr.note || '';
         S.lessonRec.time = samePr.time || S.lessonRec.time;
         S.lessonRec.isExisting = true;
@@ -1240,7 +1414,7 @@
       var dsIso = parseInt(slotEl.getAttribute('data-iso'), 10) || 1;
       var csDs = await DB.listClasses();
       S.planDraft = {
-        classes: [], days: [dsIso], time: '19:00', duration: 120,
+        classes: [], slots: [{ days: [dsIso], time: '19:00', duration: 120 }],
         classList: csDs.map(function (c) { return { id: c.id, name: c.name, hasSch: !!c.schedule }; })
       };
       renderAllModals();
@@ -1252,7 +1426,7 @@
     if (t.closest('[data-schplan]')) {
       var csPl = await DB.listClasses();
       S.planDraft = {
-        classes: [], days: [], time: '19:00', duration: 120,
+        classes: [], slots: [{ days: [], time: '19:00', duration: 120 }],
         classList: csPl.map(function (c) { return { id: c.id, name: c.name, hasSch: !!c.schedule }; })
       };
       renderAllModals();
@@ -1273,25 +1447,57 @@
     if (t.hasAttribute('data-planclass')) {
       var pcid = t.getAttribute('data-planclass');
       var iC = S.planDraft.classes.indexOf(pcid);
-      if (iC >= 0) S.planDraft.classes.splice(iC, 1); else S.planDraft.classes.push(pcid);
-      renderAllModals();
-      return;
-    }
-    if (t.hasAttribute('data-planday')) {
-      var pdy = parseInt(t.getAttribute('data-planday'), 10);
-      var ptEl = document.getElementById('planTime');
-      if (ptEl && S.planDraft) S.planDraft.time = ptEl.value;
-      var iD = S.planDraft.days.indexOf(pdy);
-      if (iD >= 0) S.planDraft.days.splice(iD, 1); else S.planDraft.days.push(pdy);
-      renderAllModals();
-      return;
-    }
-    if (t.hasAttribute('data-plandur')) {
-      if (S.planDraft) {
-        S.planDraft.duration = parseInt(t.getAttribute('data-plandur'), 10) || 120;
-        var ptEl3 = document.getElementById('planTime');
-        if (ptEl3) S.planDraft.time = ptEl3.value;
+      var wasOn = iC >= 0;
+      if (wasOn) S.planDraft.classes.splice(iC, 1); else S.planDraft.classes.push(pcid);
+      /* 选中第一个班时，把该班已保存的每周规则回显进时间段列表，
+       * 老师能直接看到并删掉多余的行（删了保存 = 这条规则以后每周都不再出现）。
+       * 只有一个班被选中时才回显，避免多班混排时把 A 班的规则塞给 B。 */
+      if (!wasOn && S.planDraft.classes.length === 1) {
+        var pcCls = await DB.getClass(pcid);
+        var pcRules = DB.normSchedule(pcCls && pcCls.schedule);
+        if (pcRules.length) {
+          S.planDraft.slots = pcRules.map(function (r) {
+            return { days: (r.days || []).slice(), time: r.time || '19:00', duration: r.duration || 120 };
+          });
+        }
+      } else if (wasOn && S.planDraft.classes.length === 0) {
+        /* 全取消了就回到空白初始态 */
+        S.planDraft.slots = [{ days: [], time: '19:00', duration: 120 }];
       }
+      renderAllModals();
+      return;
+    }
+    /* 时间段内勾选周几：data-planslotday="slotIndex|weekday" */
+    if (t.hasAttribute('data-planslotday')) {
+      var pDay = t.getAttribute('data-planslotday').split('|');
+      var pSi = parseInt(pDay[0], 10);
+      var pWd = parseInt(pDay[1], 10);
+      var pSlot = S.planDraft.slots[pSi];
+      if (pSlot) {
+        var iDay = pSlot.days.indexOf(pWd);
+        if (iDay >= 0) pSlot.days.splice(iDay, 1); else pSlot.days.push(pWd);
+        pSlot.days.sort(function (a, b) { return a - b; });
+      }
+      renderAllModals();
+      return;
+    }
+    if (t.hasAttribute('data-planslotdur')) {
+      var pDur = t.getAttribute('data-planslotdur').split('|');
+      var pSi2 = parseInt(pDur[0], 10);
+      var pVal = parseInt(pDur[1], 10) || 120;
+      var pSlot2 = S.planDraft.slots[pSi2];
+      if (pSlot2) pSlot2.duration = pVal;
+      renderAllModals();
+      return;
+    }
+    if (t.hasAttribute('data-planslotadd')) {
+      S.planDraft.slots.push({ days: [], time: '19:00', duration: 120 });
+      renderAllModals();
+      return;
+    }
+    if (t.hasAttribute('data-planslotdel')) {
+      var pSi3 = parseInt(t.getAttribute('data-planslotdel'), 10);
+      if (S.planDraft.slots.length > 1) S.planDraft.slots.splice(pSi3, 1);
       renderAllModals();
       return;
     }
@@ -1304,20 +1510,50 @@
       var pdS = S.planDraft;
       if (!pdS) return;
       if (!pdS.classes.length) { toast('先选至少一个班'); return; }
-      var ptEl2 = document.getElementById('planTime');
-      var tval = ptEl2 ? ptEl2.value : '19:00';
-      var dv = parseInt(pdS.duration, 10) || 120;
+      /* 收集所有时间段里填了时间的规则；某时间段一个天都没勾就跳过。
+       * time 直接从 DOM 读（input type=time 的 change 不经过 click 委托），
+       * 保证老师改完时间点保存能拿到最新值。 */
+      var slots2 = (pdS.slots || []).map(function (s, si) {
+        var timeInp = document.querySelector('[data-planslottime="' + si + '"]');
+        var tm = timeInp && timeInp.value ? timeInp.value : (s.time || '19:00');
+        return { days: (s.days || []).slice(), time: tm, duration: s.duration || 120 };
+      });
+      var hasAnyDay = slots2.some(function (s) { return s.days.length > 0; });
+      if (!hasAnyDay) { toast('至少给一个时间段勾选上课的日子'); return; }
       var okN = 0, errMsg = '';
+      /* 单班编辑 vs 多班共排，两种保存语义：
+       *  - 只选了一个班、且回显了它原本的每周规则 → 老师是在「编辑」这个班，
+       *    以弹窗里的行结果为准整体替换（删掉的行以后每周都不再出现）。
+       *  - 多班一起选，或单班但原来没规则 → 「新增排课」，追加合并，不清旧。 */
+      var singleEdit = pdS.classes.length === 1;
       for (var qi = 0; qi < pdS.classes.length; qi++) {
-        var rr2 = await DB.setClassSchedule(pdS.classes[qi], { days: pdS.days, time: tval, duration: dv });
+        var cid0 = pdS.classes[qi];
+        var cur0 = await DB.getClass(cid0);
+        var curRules = DB.normSchedule(cur0 && cur0.schedule);
+        var merged;
+        if (singleEdit && curRules.length) {
+          /* 编辑模式：以弹窗内回显+改动的行结果为准，整体替换 */
+          merged = slots2.filter(function (s) { return s.days.length > 0; })
+            .map(function (s) { return { days: s.days, time: s.time, duration: s.duration }; });
+        } else {
+          /* 新增模式：现有规则 + 去重后追加新规则 */
+          merged = curRules.slice();
+          var key0 = {};
+          merged.forEach(function (r) { key0[r.days.join(',') + '|' + r.time + '|' + r.duration] = 1; });
+          slots2.forEach(function (s) {
+            if (!s.days.length) return;
+            var k = s.days.join(',') + '|' + s.time + '|' + s.duration;
+            if (!key0[k]) { merged.push({ days: s.days, time: s.time, duration: s.duration }); key0[k] = 1; }
+          });
+        }
+        var rr2 = await DB.setClassSchedule(cid0, { rules: merged });
         if (rr2.ok) okN += 1; else errMsg = rr2.error || '保存失败';
       }
       if (!okN) { toast(errMsg); return; }
-      var hadDays = pdS.days.length;
       S.planDraft = null;
       renderAllModals();
       await renderSchedule();
-      toast(hadDays ? ('已给 ' + okN + ' 个班排好课') : ('已清空 ' + okN + ' 个班的课表'));
+      toast('已给 ' + okN + ' 个班排好课');
       return;
     }
     if (t.closest('[data-canceldelete]')) {
@@ -1355,12 +1591,21 @@
       return;
     }
     if (t.closest('[data-closeedu]')) {
-      S.eduOpen = false;
+      S.eduOpen = false; S.eduConflict = null;
       renderAllModals();
       return;
     }
     if (t.closest('[data-edusyncnow]')) {
       await doEduSync();
+      return;
+    }
+    if (t.closest('[data-educonfirm]')) {
+      await confirmEduConflict();
+      return;
+    }
+    var cfset = t.closest('[data-cfset]');
+    if (cfset) {
+      await toggleEduConflict(cfset);
       return;
     }
     if (t.closest('[data-armclear]')) {
@@ -2229,40 +2474,18 @@
     /* ---- 录音 / 聊天 ---- */
     /* ---- 录音 → 卡片（规则见 src/data/13-logrec.js） ---- */
     if (t.closest('[data-recai]')) {
-      /* 有没有卡决定默认走哪条路：没卡=第一次建档，有卡=后续跟进 */
-      var rn0 = await DB.listRecords(sid);
-      var vn0 = rn0.filter(function (x) { return x.type === 'voice'; }).length;
       S.recAi = true; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false; S.recAiMsg = '';
-      S.recAiMode = vn0 ? 'follow' : 'first';
-      S.recAiRound = vn0 + 1;
       S.recAiDate = DB.today();
-      S.recAiTitle = recAiTitleFor(S.recAiMode, vn0 + 1);
+      S.recAiTitle = recAiTitleFor();
       S.recForm = false; S.editLogId = null;
       await renderStudent(sid);
       var ra0 = document.getElementById('recAiRaw');
       if (ra0) ra0.focus();
       return;
     }
-    if (t.closest('[data-recaimode]')) {
-      var m0 = t.closest('[data-recaimode]').getAttribute('data-recaimode') === 'follow' ? 'follow' : 'first';
-      if (m0 === S.recAiMode) return;
-      if (S.recAiBody && !confirm('切换模式会清掉已经生成的内容，继续吗？')) return;
-      /* 重绘会从 state 取值，先把老师在框里改过的字收回 state */
-      var raN = document.getElementById('recAiRaw');
-      var tiN = document.getElementById('recAiTitle');
-      var daN = document.getElementById('recAiDate');
-      if (raN) S.recAiRaw = raN.value;
-      if (daN) S.recAiDate = daN.value;
-      S.recAiMode = m0;
-      /* 标题跟着模式换：两种卡的标题含义完全不同，留着旧的更误导 */
-      S.recAiTitle = recAiTitleFor(m0, S.recAiRound || 1);
-      S.recAiBody = ''; S.recAiError = ''; S.recAiMsg = '';
-      await renderStudent(sid);
-      return;
-    }
     if (t.closest('[data-recaicancel]')) {
       S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
-      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
+      S.recAiMsg = ''; S.recAiTitle = '';
       await renderStudent(sid);
       return;
     }
@@ -2275,16 +2498,13 @@
       var titleEl = document.getElementById('recAiTitle');
       S.recAiRaw = rawTxt;
       S.recAiDate = (dateEl && dateEl.value) || DB.today();
-      S.recAiTitle = (titleEl && titleEl.value) || recAiTitleFor(S.recAiMode, S.recAiRound || 1);
+      S.recAiTitle = (titleEl && titleEl.value) || recAiTitleFor();
       S.recAiBusy = true; S.recAiError = '';
       await renderStudent(sid);
 
-      /* 跟进模式要拿上一次的卡做对比，建档模式不需要 */
-      var info1 = S.recAiMode === 'follow' ? await logRoundInfo(sid) : { round: 1, prev: '' };
+      var info1 = await logRoundInfo(sid);
       S.recAiRound = info1.round;
       var gen = await aiGenLogCard(rawTxt, {
-        mode: S.recAiMode,
-        round: S.recAiMode === 'follow' ? Math.max(2, info1.round) : 1,
         prev: info1.prev,
         date: S.recAiDate
       });
@@ -2296,7 +2516,7 @@
       }
       S.recAiBody = gen.body;
       await renderStudent(sid);
-      toast(S.recAiMode === 'follow' ? '已分析完，检查一遍再保存' : '已生成，检查一遍再保存');
+      toast('已分析完，检查一遍再保存');
       return;
     }
     if (t.closest('[data-recaisave]')) {
@@ -2306,12 +2526,12 @@
       var aiSave = await DB.addRecord(sid, {
         type: 'voice',
         date: S.recAiDate || DB.today(),
-        title: S.recAiTitle || recAiTitleFor(S.recAiMode, S.recAiRound || 1),
+        title: S.recAiTitle || recAiTitleFor(),
         body: bodyTxt
       });
       if (!aiSave.ok) { toast(aiSave.error || '保存失败'); return; }
       S.recAi = false; S.recAiRaw = ''; S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
-      S.recAiMsg = ''; S.recAiMode = ''; S.recAiTitle = '';
+      S.recAiMsg = ''; S.recAiTitle = '';
       await renderStudent(sid);
       toast('已存进录音信息表');
       return;
@@ -2544,11 +2764,54 @@
       await renderStudent(sid);
       return;
     }
+    /* 已报级别（2026-12-10）：点一下勾/取消，单报连报由数据层自动判。
+     * 归期：面板上已选学期就用它，没选就默认本学期（升学率按学期归口，缺归期会掉报表）。 */
+    var setlvl = t.closest('[data-setlvl]');
+    if (setlvl && sid) {
+      var lvName = setlvl.getAttribute('data-setlvl');
+      var lvNow = [];
+      document.querySelectorAll('[data-setlvl].on').forEach(function (b) {
+        lvNow.push(b.getAttribute('data-setlvl'));
+      });
+      var had = lvNow.indexOf(lvName) >= 0;
+      lvNow = had ? lvNow.filter(function (x) { return x !== lvName; }) : lvNow.concat([lvName]);
+      var ptBtn2 = document.querySelector('[data-promterm].on');
+      var ptm2 = ptBtn2 ? ptBtn2.getAttribute('data-promterm') : '';
+      var patEl2 = document.getElementById('promAt');
+      var pat2 = patEl2 ? patEl2.value : '';
+      var lres = await DB.setEnrollLevels(sid, lvNow, { promotedTerm: ptm2, promotedAt: pat2 });
+      if (!lres.ok) { toast(lres.error || '改不了'); return; }
+      S.promotingTo = null;
+      await renderStudent(sid);
+      if (lres.kind) {
+        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') +
+          ' → 自动判定为「' + (lres.kind === 2 ? '连报' : '单报') + '·' + (lres.promotedTerm || '') + '」');
+      } else {
+        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') + '（还没往后续报，阶段不变）');
+      }
+      return;
+    }
     var setst = t.closest('[data-setst]');
     if (setst && sid) {
       var to = +setst.getAttribute('data-setst');
-      var res = await DB.setStatus(sid, to);
+      var pat = '', ptm = '';
+      if (to === 3 || to === 2) {
+        /* 单报/连报：读取面板里已填的升学时间 */
+        var ptBtn = document.querySelector('[data-promterm].on');
+        ptm = ptBtn ? ptBtn.getAttribute('data-promterm') : '';
+        var patEl = document.getElementById('promAt');
+        pat = patEl ? patEl.value : '';
+        if (!ptm && !pat) {
+          /* 还没填 → 展开升学时间区，让老师先填，不写库 */
+          S.promotingTo = to;
+          await renderStudent(sid);
+          toast('请先选「升学时间」（本学期/下学期），或填具体日期');
+          return;
+        }
+      }
+      var res = await DB.setStatus(sid, to, undefined, pat, ptm);
       if (!res.ok) { toast(res.error || '改不了'); return; }
+      S.promotingTo = null;
       /* 立即生效但保持面板展开，改完点「确认改动」才收起 */
       await renderStudent(sid);
       var back = res.fromId;
@@ -2557,6 +2820,24 @@
         await renderStudent(sid);
         toast('已撤销，时间线保留两条');
       });
+      return;
+    }
+    var promTermBtn = t.closest('[data-promterm]');
+    if (promTermBtn) {
+      /* 点学期快捷按钮：先只切换选中态；已经是单报/连报的人顺手把归期落库，
+       * 否则老师选了学期却什么都没发生（2026-12-10 已报级别改造一起修掉）。 */
+      var tg = promTermBtn.getAttribute('data-promterm');
+      document.querySelectorAll('[data-promterm]').forEach(function (b) {
+        b.classList.toggle('on', b === promTermBtn);
+      });
+      if (sid) {
+        var sd = await DB.getStudent(sid);
+        if (sd && (sd.statusId === 2 || sd.statusId === 3)) {
+          var patEl3 = document.getElementById('promAt');
+          var pr = await DB.setPromotedTerm(sid, tg, patEl3 ? patEl3.value : '');
+          if (pr.ok) toast('升学归期已改为 ' + pr.promotedTerm);
+        }
+      }
       return;
     }
     if (t.closest('[data-done]') && sid) {
@@ -2733,6 +3014,27 @@
       return;
     }
 
+    /* 点「已报级别」（2026-12-10）：只改暂存，确认改动才落库并重排 */
+    var lvb = t.closest('[data-lvl]');
+    if (lvb) {
+      var lvSid = lvb.getAttribute('data-sid');
+      var lvName2 = lvb.getAttribute('data-lvl');
+      var pl = await ensurePendingEdit(lvSid);
+      if (!pl) return;
+      var has2 = pl.levels.indexOf(lvName2) >= 0;
+      pl.levels = has2 ? pl.levels.filter(function (x) { return x !== lvName2; })
+                       : pl.levels.concat([lvName2]);
+      /* 只留一条 enroll op：连点三下不该在时间线里堆三条 */
+      pl.ops = pl.ops.filter(function (o) { return o.kind !== 'enroll'; });
+      pl.ops.push({ kind: 'enroll', levels: pl.levels.slice() });
+      S.scrollY = window.scrollY;
+      await refreshRoster();
+      var kk2 = DB.enrollKindOf(pl.levels, pl.classStar);
+      toast('已报级别：' + (DB.enrollLevelsLabel(pl.levels) || '未勾选') +
+        ' → ' + DB.enrollKindLabel(kk2) + '，点确认改动才生效');
+      return;
+    }
+
     /* 点状态按钮：只改暂存值，名单不重排；点「确认改动」才写库并重排 */
     var st = t.closest('[data-act="set"]');
     if (st) {
@@ -2891,6 +3193,25 @@
       if (S.impRows[ri2]) S.impRows[ri2].reason = t.value;
       return;
     }
+    /* 课次弹层的「其他原因」（2026-12-07）：边打边记，手输优先于预设 */
+    if (t.hasAttribute('data-lswhyin')) {
+      var wSid2 = t.getAttribute('data-lswhyin');
+      if (S.lessonRec) {
+        S.lessonRec.reasons = S.lessonRec.reasons || {};
+        var wv = String(t.value || '').trim();
+        if (wv) S.lessonRec.reasons[wSid2] = wv;
+        else delete S.lessonRec.reasons[wSid2];
+        /* 手输 = 放弃预设，把那一行的选中态摘掉，别让人以为还选了「生病」 */
+        var wRow2 = t.closest('[data-whyfor]');
+        if (wRow2) {
+          wRow2.removeAttribute('data-whyval');
+          Array.prototype.forEach.call(wRow2.querySelectorAll('[data-lswhy]'), function (b) {
+            b.className = 'whychip';
+          });
+        }
+      }
+      return;
+    }
     /* 作业页原因框：边打边更新内存和格子标记 */
     if (t.hasAttribute('data-why')) {
       var wid = t.getAttribute('data-why');
@@ -2977,7 +3298,8 @@
   }
 
   /* 教务信息：打开查询窗口（查看上次同步结果），并可一键同步。
-   * doEduSync = 真正调教务拉数据的动作；打开窗口只是查询，不强制同步。 */
+   * doEduSync = 真正调教务拉数据的动作；打开窗口只是查询，不强制同步。
+   * 同步结果若带冲突（同名/新增），弹确认窗让老师拍板；无冲突直接落库。 */
   async function doEduSync() {
     if (S.eduSyncing) return;
     S.eduSyncing = true;
@@ -2985,9 +3307,110 @@
     if (btn) btn.textContent = '同步中…';
     var res = await DB.eduSyncAll();
     S.eduSyncing = false;
-    toast(res.message || (res.ok ? '已同步' : '同步失败'), null, res.ok ? '' : 'err');
+    if (!res || !res.ok) {
+      toast((res && res.message) || '同步失败', null, 'err');
+      renderEduModal();
+      return;
+    }
+    /* 首次空库：eduSyncAll 内部已全量落库，直接提示 + 刷新 */
+    if (res.mode === 'full') {
+      toast(res.message || '已同步');
+      S.eduConflict = null;
+      renderEduModal();
+      if (S.currentHash && S.currentHash.indexOf('#/class/') === 0) {
+        renderClass(S.currentHash.replace('#/class/', ''));
+      } else if (S.currentHash && S.currentHash.indexOf('#/students') === 0) {
+        renderStudents(true);
+      } else {
+        route(S.currentHash || '#/');
+      }
+      return;
+    }
+    /* 轻同步：有冲突先弹确认窗，无冲突直接落库 */
+    if (res.hasConflict) {
+      S.eduConflict = {
+        eduClasses: res.eduClasses,
+        duplicateClasses: res.conflicts.duplicateClasses,
+        duplicateStudents: res.conflicts.duplicateStudents,
+        newClasses: res.conflicts.newClasses,
+        newStudents: res.conflicts.newStudents
+      };
+      renderEduModal();
+      return;
+    }
+    /* 无冲突：轻同步直接执行（只更新课次快照，名字没变） */
+    var r2 = await DB.eduImportResolve({ mode: 'light', classActions: {}, studentActions: [], eduClasses: res.eduClasses });
+    toast((r2 && r2.message) || '已同步');
+    S.eduConflict = null;
     renderEduModal();
-    /* 刷新当前视图，让三个字段显示新值 */
+    if (S.currentHash && S.currentHash.indexOf('#/class/') === 0) {
+      renderClass(S.currentHash.replace('#/class/', ''));
+    } else if (S.currentHash && S.currentHash.indexOf('#/students') === 0) {
+      renderStudents(true);
+    }
+  }
+
+  /* 冲突确认弹窗：切换某项的「导入/跳过」 */
+  async function toggleEduConflict(el) {
+    var wrap = el.closest('[data-cf]');
+    if (!wrap) return;
+    var act = el.getAttribute('data-cfset');
+    wrap.querySelectorAll('[data-cfset]').forEach(function (b) { b.classList.remove('on'); });
+    el.classList.add('on');
+    var cf = S.eduConflict;
+    if (!cf) return;
+    var kind = wrap.getAttribute('data-cf');
+    var i = parseInt(wrap.getAttribute('data-i'), 10);
+    if (kind === 'dc' && cf.duplicateClasses) cf.duplicateClasses[i]._action = act;
+    else if (kind === 'ds' && cf.duplicateStudents) cf.duplicateStudents[i]._action = act;
+    else if (kind === 'nc' && cf.newClasses) cf.newClasses[i]._action = act;
+    else if (kind === 'ns' && cf.newStudents) cf.newStudents[i]._action = act;
+  }
+
+  /* 冲突确认「确认」：按老师的选择组装 decisions 并落库 */
+  async function confirmEduConflict() {
+    var cf = S.eduConflict;
+    if (!cf) return;
+    var classActions = {};
+    var studentActions = [];
+
+    /* 重复班级：导入=补 edu_class_id 锚点 + 班级级信息（不改名、不新建，拉取不覆盖老师班名）；跳过=不动 */
+    (cf.duplicateClasses || []).forEach(function (d) {
+      var act = d._action || 'import';
+      if (act === 'skip') return;
+      var ec = d.edu;
+      if (ec && ec.id) {
+        classActions[ec.id] = { action: 'link', localId: d.local.id, edu: ec };
+      }
+    });
+    /* 重复学生：导入=补 edu_id 合并；跳过=不动 */
+    (cf.duplicateStudents || []).forEach(function (d) {
+      var act = d._action || 'import';
+      if (act === 'skip') return;
+      studentActions.push({ action: 'merge', localId: d.local.id, eduId: d.edu.id, classId: d.classId });
+    });
+    /* 新增班级 */
+    (cf.newClasses || []).forEach(function (ec) {
+      var act = ec._action || 'import';
+      if (act === 'skip') return;
+      classActions[ec.id] = { action: 'import', edu: ec };
+    });
+    /* 新增学生 */
+    (cf.newStudents || []).forEach(function (d) {
+      var act = d._action || 'import';
+      if (act === 'skip') return;
+      studentActions.push({ action: 'import', classId: d.classId, edu: d.edu });
+    });
+
+    var r = await DB.eduImportResolve({
+      mode: 'light',
+      classActions: classActions,
+      studentActions: studentActions,
+      eduClasses: cf.eduClasses
+    });
+    toast((r && r.message) || '同步完成');
+    S.eduConflict = null;
+    renderEduModal();
     if (S.currentHash && S.currentHash.indexOf('#/class/') === 0) {
       renderClass(S.currentHash.replace('#/class/', ''));
     } else if (S.currentHash && S.currentHash.indexOf('#/students') === 0) {
@@ -2997,10 +3420,12 @@
 
   var btnEduSyncEl = document.getElementById('btnEduSync');
   if (btnEduSyncEl) {
-    btnEduSyncEl.addEventListener('click', function () {
-      /* 打开教务信息查询窗口（先看上次结果，需要刷新就点窗口里的「立即同步」） */
+    btnEduSyncEl.addEventListener('click', async function () {
+      /* 点「教务信息」直接同步：一步到位，不再先弹「还没同步过」的中间窗。
+       * 同步后按结果自动弹确认窗（有差异）或 toast（无差异/首次导入）。 */
       S.eduOpen = true;
       renderEduModal();
+      await doEduSync();
     });
   }
 

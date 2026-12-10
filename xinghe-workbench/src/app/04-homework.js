@@ -16,10 +16,14 @@
   }
   function mdLabel(d) { return d.slice(5).replace('-', '/'); }
   function wdLabel(d) { return '周' + WD_CN[DB.weekday(d)]; }
-  /* 课表文案：{days:[1,4], time:'19:00'} → 周一、周四 19:00 */
+  /* 课表文案：单对象 {days:[1,4], time:'19:00'} → 周一、周四 19:00；
+   * 数组 [{days,time,duration},...] → 各条规则用「；」拼接 */
   function scheduleText(sc) {
-    if (!sc || !sc.days || !sc.days.length) return '未排课';
-    return sc.days.map(function (d) { return '周' + WD_CN[d % 7]; }).join('、') + ' ' + (sc.time || '');
+    var rules = DB.normSchedule(sc);
+    if (!rules.length) return '未排课';
+    return rules.map(function (r) {
+      return r.days.map(function (d) { return '周' + WD_CN[d % 7]; }).join('、') + ' ' + (r.time || '');
+    }).join('；');
   }
 
   function hwAbsentList() {

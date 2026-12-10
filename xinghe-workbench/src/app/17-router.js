@@ -41,7 +41,8 @@
       test: /^#\/(teach|schedule|show)/,
       tabs: [
         { h: '#/teach', n: '排课与课次' },
-        { h: '#/teach/show', n: '课堂展示' }
+        { h: '#/teach/show', n: '课堂展示' },
+        { h: '#/teach/attendance', n: '出勤汇总' }
       ]
     },
     {
@@ -156,6 +157,8 @@
       await renderTodo();
     } else if (hash === '#/schedule' || hash === '#/schedule/') {
       await renderSchedule();
+    } else if (hash === '#/teach/attendance' || hash === '#/teach/attendance/') {
+      await renderAttendance();
     } else if (hash === '#/homework' || hash === '#/homework/') {
       await renderHomework();
     } else if (hash === '#/students' || hash === '#/students/') {

@@ -97,53 +97,45 @@
          rep.next.hwCount + ' 人 · 课堂展示还差 ' + rep.next.showPending + ' 人次</div>';
 
     /* ================= 升学达成 =================
-     * 原来是首页最大的那张卡。它是月度指标，不该占首屏，
-     * 搬到这里和「这周教学怎么样」放一起看，才成完整复盘。 */
+     * 重构（2026-12-09）：学期升学率按「学生升学时间」归学期，跨班聚合。
+     * 班级升学率在班级详情页单独看，这里展示学期维度。 */
     try {
-    if (!S.month) S.month = 'all';
-    var cutoff = cutoffOf(S.month);
-    var sem = await DB.getSemester(cutoff);
+    var termMetrics = await DB.getTermMetrics();
     var allCls = await DB.listClasses();
-    var months = monthList(allCls);
-    var gapPt = Math.abs(sem.gapRate || 0) * 100;
+    var curTag = DB.currentTerm();
 
     h += '<div class="sec-head" style="margin-top:26px"><h2>升学达成</h2>' +
-         '<span class="note">' + (S.month === 'all'
-           ? '当前实时口径 · 分母开班时锁定，不随退款 / 延期变化'
-           : monthLabel(S.month) + ' 快照（目标升学率与升学页共用，当前进度按这个月算）') + '</span></div>';
+         '<span class="note">按学生升学时间归学期 · 分母 = 计入该学期的班总人数（均剔市场连报）</span></div>';
 
-    h += '<div class="monthbar"><span class="lbl">口径</span>' +
-         '<button class="pill' + (S.month === 'all' ? ' on' : '') + '" data-month="all">全部</button>' +
-         months.map(function (ym) {
-           return '<button class="pill' + (S.month === ym ? ' on' : '') + '" data-month="' + ym + '">' + monthLabel(ym) + '</button>';
-         }).join('') +
-         '<span class="cfg">目标升学率 <input id="targetRate" type="number" min="0" max="100" step="1" value="' +
-         (sem.hasTarget ? Math.round(sem.targetRate * 100) : '') + '">%</span></div>';
-
-    if (sem.hasTarget) {
-      h += '<div class="ptarget"><div class="pt-txt">本学期目标 <b>' + pct(sem.targetRate) + '</b>，当前 <b>' + pct(sem.rate) + '</b>' +
-           (sem.met
-             ? '，已达标 · 超出 <b>' + gapPt.toFixed(2) + '</b> 个百分点（目标需 ' + sem.targetCount + ' 人）'
-             : '，还差 <b>' + sem.gapCount + '</b> 人（' + gapPt.toFixed(2) + ' 个百分点 · 目标需 ' + sem.targetCount + ' 人）') + '</div>' +
-           '<div class="pt-bar"><i style="width:' + Math.min(100, Math.round(sem.progress * 100)) + '%"></i></div></div>';
+    if (!termMetrics.length) {
+      h += '<div class="ptarget"><div class="pt-txt">还没有任何升学数据。学生在档案页改成「单报/连报」时填升学时间，这里就会按学期汇总。</div></div>';
     } else {
-      h += '<div class="ptarget"><div class="pt-txt">还没设目标。在上面的「目标升学率」填一个数，这里就会算还差多少。</div></div>';
+      termMetrics.forEach(function (tm, i) {
+        var isCur = (tm.term === curTag);
+        h += '<div class="ptarget" style="' + (isCur ? 'border-left:3px solid var(--brand)' : 'opacity:.92') + '">';
+        h += '<div class="pt-top"><div class="pt-txt">' +
+             '<b>' + esc(tm.term) + '</b>' +
+             '<span class="muted small">（' + esc((tm.start || '').replace(/-/g, '/')) + ' ~ ' + esc((tm.end || '').replace(/-/g, '/')) + '）</span>' +
+             (isCur ? ' <span class="tag">当前学期</span>' : '') +
+             '</div></div>';
+        h += '<div class="kpis">';
+        h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + tm.den + '</div></div>';
+        h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(tm.rate) + '</div></div>';
+        h += '<div class="kpi"><div class="k">已升学</div><div class="v num">' + tm.enrolled + '</div></div>';
+        h += '<div class="kpi"><div class="k">单报 / 连报</div><div class="v num">' + tm.single + ' / ' + tm.joint + '</div></div>';
+        h += '<div class="kpi"><div class="k">班级数</div><div class="v num">' + tm.classes + '</div></div>';
+        h += '</div>';
+        h += '<div class="pt-bar"><i style="width:' + Math.min(100, Math.round(tm.rate * 100)) + '%"></i></div>';
+        h += '</div>';
+      });
     }
 
-    h += '<div class="kpis">';
-    h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + sem.den + '</div></div>';
-    h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(sem.rate) + '</div></div>';
-    h += '<div class="kpi"><div class="k">已升学</div><div class="v num">' + sem.enrolled + '</div></div>';
-    h += '<div class="kpi"><div class="k">单报 / 连报</div><div class="v num">' + sem.single + ' / ' + sem.joint + '</div></div>';
-    h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + sem.refund + '</div></div>';
-    h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + sem.postpone + '</div></div>';
-    h += '</div>';
-
-    h += '<div class="termsw"><span class="lbl">本学期统计范围</span>';
+    h += '<div class="termsw"><span class="lbl">班级归属学期</span>';
     allCls.forEach(function (c) {
-      h += '<button class="sw' + (c.inTerm ? ' on' : '') + '" data-term="' + c.id + '"><i></i>' + esc(c.name) + '</button>';
+      h += '<button class="sw" data-termcls="' + c.id + '" title="在班级设置里改所属学期">' +
+           esc(c.name) + ' · ' + esc(c.termId || '未设') + '</button>';
     });
-    h += '<span>· 点一下切换是否计入学期总率</span></div>';
+    h += '<span>· 班级归哪个学期，在班级设置里改</span></div>';
     } catch (eSem) {
       /* 升学块单独兜底：它挂了不该把上面的教学数据一起拖黑 */
       h += '<div class="ptarget"><div class="pt-txt">升学数据暂时读不出来（' +

@@ -239,21 +239,13 @@
            '<button class="s" data-savelog="' + type + '">保存</button></div></div>';
     }
 
-    /* 录音 → 卡片。两种模式：
-     *   首次建档：按《录音信息表_识别与生成规则》抽 21 个固定字段，排成 28 行；
-     *   后续跟进：第 2 次起不再重复填表，AI 自己判断这次该写什么，并和上一次的卡对比。
+    /* 录音 → 卡片。统一走动态主题卡：AI 按这次录音内容自己决定写哪些字段，
+     * 困难/卡点优先，不再区分首次建档 / 后续跟进。
      * 生成结果落在可编辑文本框里，老师确认/改完再保存，AI 不直接写库。 */
     if (type === 'voice' && S.recAi) {
-      var mode = S.recAiMode === 'follow' ? 'follow' : 'first';
-      var round = 1;
-      recs.forEach(function (r) { if (r.type === 'voice') round += 1; });
       h += '<div class="recform">' +
            '<div class="rf-modes">' +
-           '<button type="button" class="rf-mode' + (mode === 'first' ? ' on' : '') + '" data-recaimode="first">首次建档</button>' +
-           '<button type="button" class="rf-mode' + (mode === 'follow' ? ' on' : '') + '" data-recaimode="follow">后续跟进</button>' +
-           '<span class="tip">' + (mode === 'follow'
-             ? '第 ' + round + ' 次 · AI 自己决定这次写什么，并和上一次的卡对比'
-             : '按 21 个固定字段抽，第一次录音用这个') + '</span>' +
+           '<span class="tip">AI 按这次录音自动整理：困难卡点优先，聊到什么写什么</span>' +
            '</div>' +
            '<div class="rf-row">' +
            '<input type="date" id="recAiDate" value="' + esc(S.recAiDate || DB.today()) + '">' +
@@ -269,7 +261,7 @@
            '</div>' +
            '<div class="rf-ops"><button class="c" data-recaicancel="1">取消</button>' +
            '<button class="s" data-recaigen="1"' + (S.recAiBusy ? ' disabled style="opacity:.6"' : '') + '>' +
-           (S.recAiBusy ? '识别中…' : (mode === 'follow' ? '分析并生成' : '识别并生成')) + '</button></div>' +
+           (S.recAiBusy ? '识别中…' : '分析并生成') + '</button></div>' +
            (S.recAiError ? '<div class="tip" style="color:#c0392b;padding:6px 2px">' + esc(S.recAiError) + '</div>' : '') +
            (S.recAiBody
              ? '<div class="rf-row" style="margin-top:6px"><span class="tip">生成结果可直接修改，保存的就是下面这段</span></div>' +
@@ -405,10 +397,10 @@
   }
 
   function recAiTitleFor(mode, round) {
-    return mode === 'follow' ? ('第 ' + round + ' 次录音跟进') : '星一方法测试录音信息归纳';
+    return '学生录音信息归纳';
   }
 
-  /* 上传/拖入录音 → 转写 → 按当前模式生成。
+  /* 上传/拖入录音 → 转写 → 生成动态主题卡。
    * 转写复用课堂展示那套（decodeToPcm + transcribePcm），不动展示页状态；
    * 转写完自动接着识别，老师不用再点一次按钮。失败就停在原地面板里给提示。 */
   async function recAiFromAudio(file, sid) {
@@ -417,9 +409,7 @@
     S.recAi = true; S.recAiBusy = true; S.recAiError = ''; S.recAiBody = '';
     S.recAiDate = S.recAiDate || DB.today();
     S.recAiRound = info.round;
-    /* 第一次录音默认建档，第 2 次起默认跟进。老师点过模式就以老师选的为准。 */
-    if (!S.recAiMode) S.recAiMode = info.round > 1 ? 'follow' : 'first';
-    if (!S.recAiTitle) S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
+    if (!S.recAiTitle) S.recAiTitle = recAiTitleFor();
     S.recAiMsg = '正在读音频…';
     await renderStudent(sid);
 
@@ -437,12 +427,10 @@
     }
 
     S.recAiRaw = tr.text;
-    S.recAiMsg = tr.msg + '，正在' + (S.recAiMode === 'follow' ? '分析这次录音' : '生成卡片') + '…';
+    S.recAiMsg = tr.msg + '，正在分析这次录音…';
     await renderStudent(sid);
 
     var gen = await aiGenLogCard(tr.text, {
-      mode: S.recAiMode,
-      round: S.recAiMode === 'follow' ? Math.max(2, info.round) : 1,
       prev: info.prev,
       date: S.recAiDate
     });
@@ -572,13 +560,12 @@
     if (tab === 'voice') {
       var info = await logRoundInfo(sid);
       S.recAi = true;
-      S.recAiMode = S.recAiMode || (info.round > 1 ? 'follow' : 'first');
       S.recAiRound = info.round;
       S.recAiDate = S.recAiDate || DB.today();
-      S.recAiTitle = recAiTitleFor(S.recAiMode, info.round);
+      S.recAiTitle = recAiTitleFor();
       S.recAiRaw = txt;
       S.recAiBody = ''; S.recAiError = ''; S.recAiBusy = false;
-      S.recAiMsg = '已读入 ' + txt.length + ' 字，点「' + (S.recAiMode === 'follow' ? '分析并生成' : '识别并生成') + '」';
+      S.recAiMsg = '已读入 ' + txt.length + ' 字，点「分析并生成」';
       await renderStudent(sid);
       toast('转写稿已读进来');
       return;
@@ -738,7 +725,7 @@
       '学校 ' + (d.profile.school ? esc(d.profile.school) : '未填'),
       '专业 ' + (d.profile.major ? esc(d.profile.major) : '未填'),
       '年级 ' + (d.profile.grade ? esc(d.profile.grade) : '未填'),
-      '已报 ' + (d.enrollLevel ? esc(d.enrollLevel) : '未填')
+      '已报 ' + (d.enrollLevels && d.enrollLevels.length ? esc(DB.enrollLevelsLabel(d.enrollLevels)) : '未填')
     ];
     h += '<span class="tag">' + headTags.join(' · ') + '</span>';
     if (d.crossClass) h += '<span class="revtag">业绩归属 <b>' + esc(d.revenueClassName) + '</b></span>';
@@ -804,6 +791,22 @@
       var dfl = d.flags || {};
       h += '<div class="panel" style="background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;border-left:3px solid var(--brand)">';
       DB.STAGE_GROUPS.forEach(function (g) {
+        /* 三咨组（2026-12-10）：不让人直接点「单报 / 连报」了，
+         * 改成勾「已报级别」星一/星二/星三，单报还是连报由数据层自动判。
+         * 老师只需要回答「这个学生交钱报了哪几级」，不用自己换算。 */
+        if (g.name === '三咨') {
+          var lvSel = d.enrollLevels || [];
+          var dk = d.enrollKind || DB.enrollKindOf(lvSel, d.classStar);
+          h += '<div class="prow"><span class="plabel">已报级别</span>';
+          DB.STAR_LEVELS.forEach(function (x) {
+            var on = lvSel.indexOf(x) >= 0;
+            h += '<button class="fb' + (on ? ' on' : '') + '" data-setlvl="' + x + '"' +
+                 ' title="勾上表示这个学生已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+          });
+          h += '<span class="lvlkind' + (dk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(dk) + '</span>';
+          h += '</div>';
+          return;
+        }
         h += '<div class="prow"><span class="plabel">' + esc(g.name) + '</span>';
         DB.STATUSES.forEach(function (st) {
           if (st.group !== g.name) return;
@@ -824,7 +827,28 @@
         var on = !!dfl[f.key];
         h += '<button class="fb' + (on ? ' on' : '') + '" data-setflag="' + f.key + '" data-val="' + (on ? '0' : '1') + '" title="' + esc(f.hint) + '">' + esc(f.name) + (on ? ' ✓' : '') + '</button>';
       });
-      h += '</div><div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点一下即选中，改完点「确认改动」才收起；记录写进「状态时间线」，不可删改。</div>' +
+      h += '</div>';
+      /* 升学时间：单报/连报必须填。快捷归期 + 具体日期选填。
+       * 当老师正要点单报/连报（S.promotingTo），或当前已是单报/连报时展开。 */
+      var isEnroll = (d.statusId === 3 || d.statusId === 2);
+      var wantPromote = (S.promotingTo === 3 || S.promotingTo === 2);
+      if (isEnroll || wantPromote) {
+        var curTerm = DB.currentTerm();
+        var nextTerm = DB.nextTerm(curTerm);
+        var selTerm = d.promotedTerm || curTerm;
+        h += '<div class="prow prom-row" style="align-items:flex-start"><span class="plabel">升学时间</span><div style="display:flex;flex-direction:column;gap:6px;flex:1">';
+        h += '<div style="display:flex;gap:6px;flex-wrap:wrap">';
+        [curTerm, nextTerm].forEach(function (tg) {
+          var rng = DB.termRange(tg);
+          var on = (selTerm === tg);
+          h += '<button class="fb' + (on ? ' on' : '') + '" data-promterm="' + tg + '" title="' + (rng ? esc(rng.start) + ' ~ ' + esc(rng.end) : '') + '">' + tg + (on ? ' ✓' : '') + '</button>';
+        });
+        h += '</div>';
+        h += '<input type="date" id="promAt" value="' + esc(d.promotedAt || '') + '" style="max-width:180px" title="具体日期选填">';
+        h += '<div class="hint">选「' + curTerm + '」或「' + nextTerm + '」快捷归期即可；要精确就再选日期。</div>';
+        h += '</div></div>';
+      }
+      h += '<div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点一下即选中，改完点「确认改动」才收起；记录写进「状态时间线」，不可删改。</div>' +
            '<div class="pdone"><button class="btn-main" data-done="1">确认改动</button></div></div>';
     }
 

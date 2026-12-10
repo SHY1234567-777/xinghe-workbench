@@ -571,10 +571,12 @@
       var perWeek = 0, clsRows = [];
       allC.forEach(function (c) {
         if (tc && c.id !== tc.id) return;
-        var sc = c.schedule || {};
-        var ds = Array.isArray(sc.days) ? sc.days : [];
+        var sc = DB.normSchedule(c.schedule);
+        var ds = [];
+        sc.forEach(function (r) { r.days.forEach(function (d) { if (ds.indexOf(d) < 0) ds.push(d); }); });
         perWeek += ds.length;
-        clsRows.push({ className: c.name, days: ds.map(function (d) { return isoName[d] || ('周' + d); }), time: sc.time || '', duration: sc.duration || 0, openDate: c.openDate || c.open_date || '' });
+        var times = sc.map(function (r) { return r.time + '(' + (r.duration || 120) + '分)'; });
+        clsRows.push({ className: c.name, days: ds.map(function (d) { return isoName[d] || ('周' + d); }), time: times.join('、') || '', duration: 0, openDate: c.openDate || c.open_date || '' });
       });
       var wk = await DB.weekSchedule(args.weekStart);
       var wls = [];
@@ -1189,21 +1191,15 @@
   }
 
   /* 录音转写 → 卡片：走同一条 /ai 通道，但不带工具，只要一段 JSON。
-   * 两种模式共用这条通道，只是提示词和渲染不同：
-   *   mode='first'（默认）第一次建档，21 个固定字段 → 28 行定长模板；
-   *   mode='follow'        第 2 次起，AI 自由分析 → 跟进卡骨架。
-   * 规则与模板全部在 src/data/13-logrec.js，这里只负责网络和解析。
-   * 解析失败绝不写库，交回界面让老师重试。 */
+   * 统一走动态主题卡（不再分首次建档/后续跟进），规则在 src/data/13-logrec.js，
+   * 这里只负责网络和解析。解析失败绝不写库，交回界面让老师重试。 */
   async function aiGenLogCard(rawText, opts) {
     opts = opts || {};
-    var follow = opts.mode === 'follow';
-    var round = parseInt(opts.round, 10) || 2;
-    var parts = [follow ? LOGREC_FOLLOW_PROMPT : LOGREC_PROMPT];
-    if (follow) {
-      parts.push('', '这是这个学生的第 ' + round + ' 次录音。');
-      /* 上一次的卡是「画像变化」唯一的对照物。没有它，AI 只能写这次看到什么，
-       * 写不出「从什么变成什么」。截断到 3000 字，一张卡正常 600-900 字。 */
-      if (opts.prev) parts.push('', '【上一次的卡】', String(opts.prev).slice(0, 3000));
+    var parts = [LOGREC_PROMPT];
+    /* 上一次的卡作参考，让 AI 能写出「这次和上次有什么变化」。没有也不影响。 */
+    if (opts.prev) {
+      parts.push('', '【上一次的卡（供对照，只写这次和上次不一样的地方）】',
+        String(opts.prev).slice(0, 3000));
     }
     parts.push('', '【录音转写原文】', String(rawText || '').slice(0, 12000));
 
@@ -1229,8 +1225,7 @@
     if (!j.ok) return { ok: false, message: String(j.message || 'AI 调用失败') };
     var content = String((j.message && j.message.content) || '');
     var data = logrecParseJSON(content);
-    if (!data) return { ok: false, message: 'AI 没按格式返回，再点一次「识别并生成」' };
-    if (follow) return { ok: true, fields: data, body: logrecRenderFollow(data, { round: round, date: opts.date }) };
+    if (!data) return { ok: false, message: 'AI 没按格式返回，再点一次「分析并生成」' };
     return { ok: true, fields: data, body: logrecRender(data) };
   }
 

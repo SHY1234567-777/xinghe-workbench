@@ -486,6 +486,26 @@
     _handoffTimer = setInterval(run, 20000);
   }
 
+  /* 首次登录自动同步教务：老师刚进工作台还没有班级时，自动从教务拉班级 + 学生导入。
+   * 只在「本地没有任何班级」时触发一次；已有班级的老师不打扰（他要点按钮才同步）。 */
+  var _firstEduSynced = false;
+  async function scheduleFirstEduSync() {
+    if (_firstEduSynced) return;
+    _firstEduSynced = true;
+    try {
+      var cls = await DB.listClasses();
+      if (cls && cls.length) return;   /* 已有班级，不自动导入 */
+      var r = await DB.eduSyncAll();
+      if (r && r.ok && r.mode === 'full') {
+        toast(r.message || '已从教务导入班级和学生');
+        var h = S.currentHash || '';
+        if (h === '#/' || h === '') route(h);   /* 刷新首页，让新导入的班级显示出来 */
+      } else if (r && !r.ok) {
+        /* 教务暂时拉不到（没准入 / 网络）不打扰，老师之后点「教务信息」按钮再试 */
+      }
+    } catch (e) { /* 首次同步失败静默，不打断老师 */ }
+  }
+
   /* 进到工作台后，后台把当天数据推一份给微信提醒服务（30 分钟最多一次）。
    * 只排一次，避免来回导航反复排。 */
   var _remindSyncQueued = false;
@@ -565,6 +585,7 @@
             route();
             scheduleRemindSync();
     scheduleHandoffSync();
+            scheduleFirstEduSync();
             return;
           }
         }
@@ -580,6 +601,7 @@
     route();
     scheduleRemindSync();
     scheduleHandoffSync();
+    scheduleFirstEduSync();
   }
 
   /* 配色主题已于 2026-11-15 收敛为唯一主题（06-skin.css，鼠尾草×米白），

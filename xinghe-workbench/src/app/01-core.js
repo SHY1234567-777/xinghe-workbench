@@ -22,6 +22,8 @@
            impBeforeOpen: false, impOpenDate: '',
            delStu: null, delCls: null, dateEdit: null, dateEditName: '', dateEditDate: '',
            schEdit: null, schDraft: null, lessonRec: null, promo: null, schFrom: null, planDraft: null,
+           /* 出勤汇总（2026-12-07）：范围 / 只看某班 / 明细是否全展开 */
+           attRange: 'week', attClass: '', attOpenAll: false, attData: null,
            schScale: 'week',   /* 排课页尺度：week=周视图 / term=全程（月历） */
            plMonth: null,      /* 全程月历显示哪个月：'YYYY-MM'，null=今天所在月 */
            planEdit: null,     /* 事项编辑面板：{classId, itemId} 或 {classId, isNew} */
@@ -103,13 +105,22 @@
       var v = {};
       for (var k in s) v[k] = s[k];
       var info = DB.statusById(p.statusId) || DB.statusById(9);
-      v.statusId = p.statusId;
+      /* 暂存里动过「已报级别」：名单上的阶段标签也跟着显示自动判定结果，
+       * 不然老师勾了星二，行里还写着「父母知道」，会以为没生效。 */
+      var pendingEnroll = p.ops.some(function (o) { return o.kind === 'enroll'; });
+      if (pendingEnroll) {
+        var ek = DB.enrollKindOf(p.levels, p.classStar);
+        if (ek.statusId) info = DB.statusById(ek.statusId) || info;
+      }
+      v.statusId = info.id;
       v.statusKey = info.key;
       v.statusName = info.name;
       v.statusShort = info.short;
       v.statusOrder = info.order;
       v.flags = p.flags;
       v.note = p.note;
+      v.enrollLevels = p.levels;
+      v.enrollKind = DB.enrollKindOf(p.levels, p.classStar);
       v.new2Status = p.new2.status;
       v.new2Star = p.new2.star;
       v.new2Teacher = p.new2.teacher;
@@ -161,6 +172,9 @@
       origNote: s.note || '',
       new2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
       origNew2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
+      levels: (s.enrollLevels || []).slice(),
+      origLevels: (s.enrollLevels || []).slice(),
+      classStar: typeof s.classStar === 'number' ? s.classStar : -1,
       ops: []
     };
     return S.pendingEdit;
@@ -171,13 +185,24 @@
   async function applyPendingEdit() {
     var p = S.pendingEdit;
     if (!p) return true;
+    var enrollOp = null;
     for (var i = 0; i < p.ops.length; i++) {
       var op = p.ops[i];
+      /* 已报级别放最后执行：它会按级别重算单报/连报，
+       * 先跑的话可能被后面的阶段点击覆盖掉。 */
+      if (op.kind === 'enroll') { enrollOp = op; continue; }
       var r = null;
       if (op.kind === 'status') r = await DB.setStatus(p.sid, op.to, '改状态面板确认');
       else if (op.kind === 'flag') r = await DB.setFlag(p.sid, op.key, op.val, '改状态面板确认');
       else if (op.kind === 'new2') r = await DB.setNew2(p.sid, p.new2.status, p.new2.star, p.new2.teacher, '改状态面板确认');
       if (r && r.ok === false) { toast(r.error || '保存失败'); return false; }
+    }
+    if (enrollOp) {
+      var er = await DB.setEnrollLevels(p.sid, enrollOp.levels, {
+        reason: '改状态面板确认',
+        promotedTerm: DB.currentTerm()
+      });
+      if (er && er.ok === false) { toast(er.error || '已报级别保存失败'); return false; }
     }
     if (p.note !== p.origNote) {
       var nr = await DB.setStudentNote(p.sid, p.note);
@@ -271,28 +296,11 @@
       var open = S.openPanel === s.id;
       var urgent = isUrgentStu(s);
       var allowN2 = !!showNew2 && (showNew2 === 'row' ? !!s.classClosed : true);
-      /* 教务已上课次：未同步 null；锁上显示本地反推值（缺勤少的课次） */
-      var eduDone = DB.studentEduDone(s.id);
-      var stuLocked = DB.isStudentLocked(s.id);
-      var doneVal = null;
-      if (eduDone && !stuLocked) doneVal = eduDone.my_done;
-      /* 已上标签：有值显示数字；没同步显示「已上 —」占位，让老师知道这个字段存在 */
-      var doneTag;
-      if (doneVal != null) {
-        doneTag = '<span class="xedu" title="教务：已上 ' + doneVal + ' 次">已上 ' + doneVal + ' 次</span>';
-      } else if (stuLocked) {
-        doneTag = '<span class="xedu locked" title="已锁定，同步不覆盖">已上 · 本地</span>';
-      } else {
-        doneTag = '<span class="xedu none" title="点「教务信息」从教务拉取">已上 —</span>';
-      }
       t += '<tr data-sid="' + s.id + '"' + (urgent ? ' class="urgent"' : '') + '>';
       t += '<td><div class="stu-namewrap">' +
            '<a class="rname" href="#/student/' + s.id + '" data-nav="#/student/' + s.id + '"><span class="nm">' + esc(s.name) + '</span><em>' + esc(s.enName) + '</em>' +
            (s.crossClass ? '<span class="xclass">业绩归 ' + esc(s.revenueClassName) + '</span>' : '') +
-           doneTag +
-           '</a>' +
-           '<button class="edulock' + (stuLocked ? ' locked' : '') + '" data-edulock-stu="' + s.id + '" title="' + (stuLocked ? '已锁定：同步教务不会覆盖这个学生' : '点此锁定，让同步跳过这个学生') + '">' +
-           lockSvg(stuLocked) + '</button></div></td>';
+           '</a></div></td>';
       t += '<td class="fcell">' + flagTags(s.flags) + '</td>';
       t += '<td class="stcell">' + stPill(s) +
            (pendingOf(s.id) && pendingOf(s.id).ops.length
@@ -318,6 +326,21 @@
         var fl = s.flags || {};
         t += '<tr class="panel-row"><td colspan="' + cols + '"><div class="panel">';
         DB.STAGE_GROUPS.forEach(function (g) {
+          /* 三咨组（2026-12-10）：改成勾「已报级别」，单报/连报自动判。 */
+          if (g.name === '三咨') {
+            var lvS = (pendingOf(s.id) ? pendingOf(s.id).levels : s.enrollLevels) || [];
+            var st2c = pendingOf(s.id) ? pendingOf(s.id).classStar : s.classStar;
+            var kk = DB.enrollKindOf(lvS, typeof st2c === 'number' ? st2c : -1);
+            t += '<div class="prow"><span class="plabel">已报级别</span>';
+            DB.STAR_LEVELS.forEach(function (x) {
+              var on = lvS.indexOf(x) >= 0;
+              t += '<button class="fb' + (on ? ' on' : '') + '" data-lvl="' + x + '" data-sid="' + s.id + '"' +
+                   ' title="勾上表示已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+            });
+            t += '<span class="lvlkind' + (kk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(kk) + '</span>';
+            t += '</div>';
+            return;
+          }
           t += '<div class="prow"><span class="plabel">' + esc(g.name) + '</span>';
           DB.STATUSES.forEach(function (st) {
             if (st.group !== g.name) return;

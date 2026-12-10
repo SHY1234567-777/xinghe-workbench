@@ -318,9 +318,22 @@
     h += '<div class="hclasses">';
     classes.forEach(function (c) {
       var cls_lessons = todayLessons.filter(function (l) { return l.classId === c.id; });
+      /* 教务课次快照：已上 N / M 课（未同步则不显示） */
+      var eduProg = DB.classEduProgress(c.id);
+      var eduTxt = '';
+      if (eduProg && eduProg.lesson_done != null) {
+        eduTxt = '已上 ' + eduProg.lesson_done + (eduProg.lesson_total != null ? ' / ' + eduProg.lesson_total : '') + ' 课';
+      }
+      /* 教务班级级信息：班号 · 线上/线下 · 校区（有才显示，不硬塞占位） */
+      var metaParts = [];
+      if (c.edu_class_no) metaParts.push(esc(c.edu_class_no));
+      if (c.edu_type) metaParts.push(c.edu_type === 'online' ? '线上' : '线下');
+      if (c.campus) metaParts.push(esc(c.campus));
+      var metaTxt = metaParts.join(' · ');
       h += '<button class="hclass' + (c.closed ? ' closed' : '') + '" data-nav="#/class/' + c.id + '">' +
-           '<span class="hcl-n">' + esc(c.name) + (c.closed ? '<em class="hcl-closed">已结课</em>' : '') + '</span>' +
-           '<span class="hcl-m num">' + (+c.total || 0) + ' 人 · 已升 ' + (+c.enrolled || 0) + ' 人</span>' +
+           '<span class="hcl-n">' + esc(c.name) + (c.closed ? '<em class="hcl-closed">已结课</em>' : '') +
+           (metaTxt ? '<em class="hcl-meta">' + metaTxt + '</em>' : '') + '</span>' +
+           '<span class="hcl-m num">' + (+c.total || 0) + ' 人 · 已升 ' + (+c.enrolled || 0) + ' 人' + (eduTxt ? ' · ' + eduTxt : '') + '</span>' +
            '<span class="hcl-t' + (cls_lessons.length ? ' on' : '') + '">' +
            (c.closed ? '数据保留 · 不排新课' : (cls_lessons.length ? '今天 ' + esc(cls_lessons[0].time || '') + ' 有课' : '今天没课')) + '</span>' +
            '</button>';

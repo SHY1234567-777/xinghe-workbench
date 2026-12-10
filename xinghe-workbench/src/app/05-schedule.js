@@ -306,9 +306,9 @@
     var allCls = await DB.listClasses();
     var hasLessonIso = {};
     allCls.forEach(function (c) {
-      if (c.schedule && c.schedule.days) {
-        c.schedule.days.forEach(function (n) { hasLessonIso[n] = 1; });
-      }
+      DB.normSchedule(c.schedule).forEach(function (r) {
+        r.days.forEach(function (n) { hasLessonIso[n] = 1; });
+      });
     });
     h += '<div class="lcard mcal"><h3>' + mm + ' 月 ' + yy + '</h3>';
     h += '<div class="mcgrid"><span class="mch">一</span><span class="mch">二</span><span class="mch">三</span>' +
@@ -373,10 +373,20 @@
                  '<span class="sl-name">' + esc(l.className) + '</span>' +
                  '<span class="sl-st' + (l.recorded ? ' ok' : '') + '">' +
                  attendText(l, '<b>', '</b>') + '</span>' +
+                 '<button class="sl-edit" data-lessonedit="' + l.classId + '|' + d.date + '|' + (l.ruleKey || 'extra') + '" title="改时间/删这一节">改</button>' +
                  '<button class="sl-btn' + (l.recorded ? '' : ' primary') + '" data-schrec="' + l.classId + '|' + d.date + '">' +
                  (l.recorded ? '改记录' : '记录') + '</button></div>';
-            var abTxt = (l.absentNames || []).join('、');
-            var lvTxt = (l.leaveNames || []).join('、');
+            /* 缺勤 / 请假名单后面跟一句原因（2026-12-07）。
+             * 没填原因的就只显示名字，不写「未填」——列表里太吵。 */
+            function withWhy(list, names) {
+              var dts = list && list.length ? list : null;
+              if (!dts) return (names || []).join('、');
+              return dts.map(function (p) {
+                return p.name + (p.reason ? '（' + p.reason + '）' : '');
+              }).join('、');
+            }
+            var abTxt = withWhy(l.absentDetail, l.absentNames);
+            var lvTxt = withWhy(l.leaveDetail, l.leaveNames);
             if (l.recorded && (abTxt || lvTxt || l.note)) {
               h += '<div class="sd-ab">' +
                    (abTxt ? '缺勤：' + esc(abTxt) : '') +
@@ -397,6 +407,7 @@
            '<button class="wkbtn' + (isThis ? ' on' : '') + '" data-schweek="0">本周</button>' +
            '<button class="wknavb" data-schweek="1" title="下一周">›</button>' +
            '<span class="sp"></span>' +
+           '<button class="btn-ghost" data-lessonadd="1" title="给某一天单独加一节临时课">+ 加临时课</button>' +
            '<span class="wklegend">点空白格可以快速排课</span></div>';
 
       /* 空周：不画时间轴，直接给空状态（省地方） */
@@ -442,12 +453,13 @@
           if (hgt < 34) hgt = 34;
           var maxTop = (END_H - START_H) * HOUR_H - hgt;
           if (top > maxTop) top = maxTop;
-          h += '<div class="ev c' + evColor(l.classId) + (l.recorded ? ' done' : '') + '" ' +
+          h += '<div class="ev c' + evColor(l.classId) + (l.recorded ? ' done' : '') + (l.isOverride ? ' ov' : '') + '" ' +
                'style="top:' + top.toFixed(1) + 'px;height:' + hgt.toFixed(1) + 'px" ' +
                'data-schrec="' + l.classId + '|' + d.date + '" title="点一下记录这节课">' +
                '<span class="ev-t num">' + esc(l.time || '—') + (endHM(l) ? '–' + endHM(l) : '') + '</span>' +
                '<span class="ev-n">' + esc(l.className) + '</span>' +
                '<span class="ev-s">' + (l.recorded ? attendText(l) : '还没记') + '</span>' +
+               '<button class="ev-edit" data-lessonedit="' + l.classId + '|' + d.date + '|' + (l.ruleKey || 'extra') + '" title="改这节课的时间 / 删掉这一节">改</button>' +
                '</div>';
         });
         h += '</div>';
@@ -528,7 +540,7 @@
     h += '<div class="pagehead"><div class="ph-txt"><h1>班级作业</h1>' +
          '<p class="ph-sub">' + esc(week.className) + ' · 本周 ' +
          week.weekStart.slice(5).replace('-', '/') + ' – ' + mdLabel(week.weekEnd) +
-         ' · 应交 <b>' + day.total + '</b> 人（市场连报不计）</p></div></div>';
+         ' · 应交 <b>' + day.total + '</b> 人（退款延期不计）</p></div></div>';
 
     /* ---- 班级切换（带应交人数，跟状态筛选的人数口径一致） ---- */
     var hwCounts = {};
