@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "xingshi-connector"
-version = "0.1.0"
-description = "星使 HTTP 只读连接器 SDK，适用于 FastAPI"
+version = "0.4.0"
+description = "星使 HTTP 连接器 SDK（查询、回执确认写入、主动推送），适用于 FastAPI"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["tianguan-sdk[fastapi]>=0.10,<0.11", "google-re2>=1.1,<2"]
+dependencies = ["tianguan-sdk[fastapi]>=0.20,<0.21", "google-re2>=1.1,<2"]
 
 [project.optional-dependencies]
 test = ["pytest>=8", "ruff>=0.9"]

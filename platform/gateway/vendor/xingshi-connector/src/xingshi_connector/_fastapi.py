@@ -7,6 +7,7 @@ import copy
 import hashlib
 import json
 import logging
+import math
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import asdict, dataclass
 from enum import StrEnum
@@ -20,7 +21,8 @@ from tianguan.fastapi import Principal, TianguanAuth
 from tianguan.flow import TOKEN_PREFIX
 
 from . import _protocol as protocol
-from ._protocol import Limits, Skill, json_body
+from ._idempotency import Idempotency, Outcome
+from ._protocol import Limits, Push, Skill, json_body
 from ._schema import Schema, compile_schema
 
 Scope = TypeVar("Scope")
@@ -39,6 +41,8 @@ class Code(StrEnum):
     RATE_LIMITED = "rate_limited"
     UNAVAILABLE = "unavailable"
     RESULT_TOO_LARGE = "result_too_large"
+    CONFLICT = "conflict"
+    """The data changed since the person last saw it. Write operations only."""
 
 
 _STATUS = {
@@ -49,6 +53,7 @@ _STATUS = {
     Code.RATE_LIMITED: 429,
     Code.UNAVAILABLE: 503,
     Code.RESULT_TOO_LARGE: 413,
+    Code.CONFLICT: 409,
 }
 
 
@@ -64,6 +69,10 @@ class ConnectorError(Exception):
 
 def _unavailable() -> ConnectorError:
     return ConnectorError(Code.UNAVAILABLE, "连接器暂时不可用，请稍后再试。")
+
+
+def _uncertain() -> ConnectorError:
+    return ConnectorError(Code.UNAVAILABLE, "修改超时或出错，结果不确定，请到系统里查看。")
 
 
 @dataclass(frozen=True)
@@ -95,6 +104,42 @@ class Operation(Generic[Scope]):
 
 
 @dataclass(frozen=True)
+class WriteRequest(Generic[Scope]):
+    """A confirmed write: validated arguments, the effective local scope and the idempotency key.
+
+    The SDK has already deduplicated the key through Config.idempotency before calling write."""
+
+    scope: Scope
+    arguments: dict[str, Any]
+    idempotency_key: str
+
+
+@dataclass(frozen=True)
+class WriteResult:
+    """What a write returns. summary is one line (at most 200 characters) shown to the person."""
+
+    result: Any = None
+    summary: str = ""
+
+
+@dataclass(frozen=True)
+class WriteOperation(Generic[Scope]):
+    """A write. 星使 shows the person a receipt built from receipt (a one-line template such as
+    "把 {date} 的班次改为 {shift}") and every argument, and calls write only after the person
+    replied 确认. write must still check the person's own write permission within the scope and
+    should raise ConnectorError(Code.CONFLICT, …) when the data changed in the meantime.
+    irreversible marks operations that cannot be undone; the receipt flags them."""
+
+    name: str
+    permission: str
+    input_schema: dict[str, Any]
+    write: Callable[[WriteRequest[Scope]], Awaitable[WriteResult]]
+    description: str = ""
+    receipt: str = ""
+    irreversible: bool = False
+
+
+@dataclass(frozen=True)
 class Config(Generic[Scope]):
     """One release of a connector. The system code comes from the provided TianguanAuth."""
 
@@ -109,16 +154,23 @@ class Config(Generic[Scope]):
     limits: Limits = Limits()
     skill: Skill | None = None
     scope_epoch: bool = False
+    push: Push | None = None
     actor: str = _DEFAULT_ACTOR
     allow_http: bool = False
     logger: logging.Logger | None = None
+    writes: Sequence[WriteOperation[Scope]] = ()
+    """At most 10 write operations. They require idempotency."""
+    idempotency: Idempotency | None = None
+    """Stores the outcome of every write by its key, so a repeated call returns the first outcome.
+    Use a shared durable store in production; MemoryIdempotency only suits tests and development."""
 
 
 @dataclass(frozen=True)
 class _Operation(Generic[Scope]):
     schema: Schema
     permission: str
-    query: Callable[[QueryRequest[Scope]], Awaitable[Any]]
+    query: Callable[[QueryRequest[Scope]], Awaitable[Any]] | None = None
+    write: Callable[[WriteRequest[Scope]], Awaitable[WriteResult]] | None = None
 
 
 @dataclass
@@ -126,6 +178,16 @@ class _Invocation:
     call_id: str
     operation: str = ""
     scope_epoch: str = ""
+    write: bool = False
+    claim_key: str = ""
+    fingerprint: str = ""
+    replay: Outcome | None = None
+
+
+def _scoped_key(principal: Principal, operation: str, key: str) -> str:
+    """Keeps one person's keys apart from another's and from other operations."""
+    raw = "\x00".join((principal.issuer, principal.subject, operation, key))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -175,6 +237,8 @@ class Connector(Generic[Scope]):
             raise ValueError("必须设置 TianguanAuth 和本地权限校验")
         if type(config.allow_http) is not bool or type(config.scope_epoch) is not bool:
             raise ValueError("allow_http 和 scope_epoch 必须是布尔值")
+        if config.push is not None and not isinstance(config.push, Push):
+            raise ValueError("push 必须是 Push")
         if not config.actor or config.actor.strip() != config.actor:
             raise ValueError("必须填写无首尾空白的代办方代码")
         self._auth = auth
@@ -183,6 +247,9 @@ class Connector(Generic[Scope]):
         self._scope_epoch = config.scope_epoch
         self._limits = config.limits
         self._logger = config.logger
+        self._idempotency = config.idempotency
+        if config.writes and config.idempotency is None:
+            raise ValueError("有写操作时必须配置 idempotency（按幂等键去重）")
         self._manifest_path = protocol.route_path(config.manifest_path)
         self._invoke_path = protocol.url_path(config.endpoint, config.allow_http)
         self._skill_path: str | None = None
@@ -209,9 +276,11 @@ class Connector(Generic[Scope]):
             or not protocol.plain_text(config.description, 2000)
         ):
             raise ValueError("标题或描述格式不对")
-        if not 1 <= len(config.operations) <= 40:
+        if not 1 <= len(config.operations) + len(config.writes) <= 40:
             raise ValueError("清单须有 1–40 个操作")
-        operations = self._register_operations(config.operations)
+        if len(config.writes) > protocol.MAX_WRITE_OPERATIONS:
+            raise ValueError(f"写操作最多 {protocol.MAX_WRITE_OPERATIONS} 个")
+        operations = self._register_operations(config.operations, config.writes)
         manifest = dict(
             system_code=system,
             version=config.version,
@@ -223,6 +292,8 @@ class Connector(Generic[Scope]):
             limits=asdict(self._limits),
             scope_epoch=self._scope_epoch,
         )
+        if config.push is not None:
+            manifest["push"] = {"description": config.push.description}
         paths = [self._manifest_path, self._invoke_path]
         if config.skill is not None:
             self._skill = bytes(config.skill.archive)
@@ -237,26 +308,60 @@ class Connector(Generic[Scope]):
             raise ValueError("清单超过 256 KiB")
         return body
 
-    def _register_operations(self, operations: Sequence[Operation[Scope]]) -> list[dict[str, Any]]:
+    def _register_operations(
+        self, operations: Sequence[Operation[Scope]], writes: Sequence[WriteOperation[Scope]]
+    ) -> list[dict[str, Any]]:
         wire = []
         shared: dict[str, Any] = {}
-        for op in operations:
+        for op in [*operations, *writes]:
+            is_write = isinstance(op, WriteOperation)
+            handler = op.write if is_write else op.query
             if not protocol.OPERATION.fullmatch(op.name) or len(op.name) > 64 or op.name in self._operations:
                 raise ValueError(f"操作名 {op.name!r} 不合法或重复")
-            if not op.permission.strip() or not callable(op.query):
-                raise ValueError(f"操作 {op.name!r} 须声明权限与查询处理器")
+            if not op.permission.strip() or not callable(handler):
+                raise ValueError(f"操作 {op.name!r} 须声明权限与处理器")
             if not isinstance(op.description, str) or len(op.description) > 2000:
                 raise ValueError(f"操作 {op.name!r} 的描述过长或格式不对")
             schema = compile_schema(copy.deepcopy(op.input_schema))
             for name, prop in schema.properties.items():
                 if shared.setdefault(name, prop.wire) != prop.wire:
                     raise ValueError(f"同名参数 {name!r} 在不同操作中的 schema 不一致")
-            self._operations[op.name] = _Operation(schema, op.permission, op.query)
-            item = {"name": op.name, "read_only": True, "input_schema": schema.wire}
+            item: dict[str, Any] = {"name": op.name, "read_only": not is_write, "input_schema": schema.wire}
             if op.description:
                 item["description"] = op.description
+            if is_write:
+                self._check_write(op, schema)
+                if op.receipt:
+                    item["receipt"] = op.receipt
+                if op.irreversible:
+                    item["irreversible"] = True
+                self._operations[op.name] = _Operation(schema, op.permission, write=op.write)
+            else:
+                self._operations[op.name] = _Operation(schema, op.permission, query=op.query)
             wire.append(item)
         return wire
+
+    @staticmethod
+    def _check_write(op: WriteOperation[Scope], schema: Schema) -> None:
+        if type(op.irreversible) is not bool or not isinstance(op.receipt, str):
+            raise ValueError(f"写操作 {op.name!r} 的 receipt 或 irreversible 格式不对")
+        if not op.receipt and not op.description.strip():
+            raise ValueError(f"写操作 {op.name!r} 要写 receipt 或 description，回执单上要用")
+        if op.receipt:
+            try:
+                protocol.check_receipt(op.receipt, schema.properties)
+            except ValueError as exc:
+                raise ValueError(f"写操作 {op.name!r}：{exc}") from exc
+        for name, prop in schema.properties.items():
+            leaf = prop.items.wire if prop.items is not None else prop.wire
+            if (
+                leaf["type"] == "string"
+                and not leaf.get("enum")
+                and leaf.get("maxLength", math.inf) > protocol.MAX_WRITE_TEXT
+            ):
+                raise ValueError(
+                    f"写操作 {op.name!r} 的参数 {name}：自由文本的 maxLength 最多 {protocol.MAX_WRITE_TEXT}"
+                )
 
     def install(self, app: FastAPI | APIRouter) -> None:
         """Register routes on a FastAPI app or router. Install Auth separately for browser login."""
@@ -303,6 +408,12 @@ class Connector(Generic[Scope]):
         if operation is None:
             raise ConnectorError(Code.INVALID_ARGUMENT, "未知的操作。")
         call.operation = name
+        if operation.write is not None:
+            call.write = True
+            if not principal.delegated_write:
+                raise ConnectorError(Code.FORBIDDEN, "修改要用写入委派令牌。")
+            if not call.call_id:
+                raise ConnectorError(Code.INVALID_ARGUMENT, "修改必须带 Idempotency-Key。")
         if not operation.schema.accepts(params):
             raise ConnectorError(Code.INVALID_ARGUMENT, "查询参数不符合操作定义。")
         authorization = await self._authorize(principal, operation.permission)
@@ -310,11 +421,46 @@ class Connector(Generic[Scope]):
             if not protocol.SCOPE_EPOCH.fullmatch(authorization.scope_epoch):
                 raise _unavailable()
             call.scope_epoch = authorization.scope_epoch
+        if operation.write is not None:
+            return await self._write(principal, operation, authorization.scope, params, call)
         result = await operation.query(QueryRequest(authorization.scope, params, call.call_id))
         body = json_body({"result": result})
         if len(body) > self._limits.max_result_bytes:
             raise ConnectorError(Code.RESULT_TOO_LARGE, "查询结果太大，请缩小范围或减少条数。")
         return body
+
+    async def _write(
+        self,
+        principal: Principal,
+        operation: _Operation[Scope],
+        scope: Scope,
+        params: dict[str, Any],
+        call: _Invocation,
+    ) -> bytes:
+        assert self._idempotency is not None and operation.write is not None
+        key = _scoped_key(principal, call.operation, call.call_id)
+        canonical = json.dumps(params, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        fingerprint = hashlib.sha256(f"{call.operation}\x00{canonical}".encode()).hexdigest()
+        previous = await self._idempotency.claim(key, fingerprint)
+        if previous is not None:
+            if previous.fingerprint != fingerprint:
+                raise ConnectorError(Code.INVALID_ARGUMENT, "这个 Idempotency-Key 已经用于另一次修改。")
+            if previous.body is None:
+                raise ConnectorError(Code.UNAVAILABLE, "同一次修改正在处理或结果不确定，请到系统里查看。")
+            call.replay = previous
+            return previous.body
+        call.claim_key, call.fingerprint = key, fingerprint
+        outcome = await operation.write(WriteRequest(scope, params, call.call_id))
+        if not isinstance(outcome, WriteResult):
+            raise _unavailable()
+        summary = protocol.summary_line(outcome.summary)
+        body: dict[str, Any] = {"result": outcome.result}
+        if summary:
+            body["summary"] = summary
+        encoded = json_body(body)
+        if len(encoded) > self._limits.max_result_bytes:
+            encoded = json_body({"result": None, **({"summary": summary} if summary else {})})
+        return encoded
 
     def _error_body(self, failure: ConnectorError) -> bytes:
         details = {"code": failure.code, "message": failure.message or "查询无法完成。"}
@@ -341,9 +487,12 @@ class Connector(Generic[Scope]):
                 raise failure
             async with asyncio.timeout(timeout):
                 body = await self._execute(request, call)
-            if monotonic() - started >= timeout:
-                raise _unavailable()
-            if self._scope_epoch:
+            if call.replay is not None:
+                status, code = call.replay.status, "replayed"
+                headers["Idempotent-Replayed"] = "true"
+            elif monotonic() - started >= timeout:
+                raise _uncertain() if call.claim_key else _unavailable()
+            elif self._scope_epoch and not call.write:
                 headers["X-Scope-Epoch"] = call.scope_epoch
         except ConnectorError as exc:
             status, code = exc.status, exc.code
@@ -351,9 +500,21 @@ class Connector(Generic[Scope]):
                 headers["WWW-Authenticate"] = "Bearer"
             body = self._error_body(exc)
         except Exception:
-            failure = _unavailable()
+            failure = _uncertain() if call.claim_key else _unavailable()
             status, code = failure.status, failure.code
             body = self._error_body(failure)
+        if call.claim_key:
+            # Save every outcome after the claim, failures included: the write may have
+            # happened, so a repeated call must not run it again.
+            try:
+                await asyncio.shield(
+                    self._idempotency.complete(call.claim_key, Outcome(call.fingerprint, status, body))
+                )
+            except Exception:
+                if self._logger is not None:
+                    self._logger.error(
+                        "写操作结果没有存下", extra=dict(call_id=call.call_id, operation=call.operation)
+                    )
         if self._logger is not None:
             self._logger.info(
                 "连接器调用",

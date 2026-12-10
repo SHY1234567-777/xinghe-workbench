@@ -51,6 +51,46 @@ class Limits:
             raise ValueError("max_result_bytes 必须介于 1 KiB 和 8 MiB")
 
 
+MAX_PUSH_DESCRIPTION = 200
+MAX_WRITE_OPERATIONS = 10
+MAX_WRITE_TEXT = 500
+MAX_RECEIPT_TEMPLATE = 100
+MAX_SUMMARY = 200
+_PLACEHOLDER = re.compile(r"\{([a-z][a-z0-9_]{0,63})\}")
+
+
+def check_receipt(template: str, properties: Any) -> None:
+    """A receipt is one line and may only reference this operation's arguments as {name}."""
+    if not plain_text(template, MAX_RECEIPT_TEMPLATE) or "\n" in template:
+        raise ValueError(f"receipt 要一行，最多 {MAX_RECEIPT_TEMPLATE} 个字")
+    for name in _PLACEHOLDER.findall(template):
+        if name not in properties:
+            raise ValueError(f"receipt 引用了不存在的参数 {name}")
+    rest = _PLACEHOLDER.sub("", template)
+    if "{" in rest or "}" in rest:
+        raise ValueError("receipt 里的花括号只能用来引用参数")
+
+
+def summary_line(value: Any) -> str:
+    """One line of at most 200 characters for the person to read."""
+    if not isinstance(value, str):
+        return ""
+    cleaned = "".join(" " if unicodedata.category(c) == "Cc" or c in "\u2028\u2029" else c for c in value)
+    line = " ".join(cleaned.split())
+    return line if len(line) <= MAX_SUMMARY else line[: MAX_SUMMARY - 1] + "…"
+
+
+@dataclass(frozen=True)
+class Push:
+    """Declares reminders sent through 星使. The reviewer and each person see the description."""
+
+    description: str
+
+    def __post_init__(self) -> None:
+        if not plain_text(self.description, MAX_PUSH_DESCRIPTION) or "\n" in self.description:
+            raise ValueError(f"推送说明不能为空，一行，最多 {MAX_PUSH_DESCRIPTION} 个字")
+
+
 @dataclass(frozen=True)
 class Skill:
     """An optional tar.gz archive exposed at the path component of url."""
