@@ -96,3 +96,14 @@ output/
 design/
 xinghe-workbench/_backup-theme-*/
 xinghe-workbench/星禾工作台-新版预览*.html
+
+# ---------- 10. Office 与演示工具的临时产物 ----------
+# WPS/Office 打开文件时生成的锁文件，含真实用户名，绝不能入库
+~$*
+# .slidep 是 .slide 生成工具的中间指令流，可重建
+.slidep/
+
+# ---------- 11. 汇报稿（二进制，本地留档即可） ----------
+# 汇报 PPT 体积大且每次都是重新生成，进仓库只会让 clone 越来越慢
+星禾教师工作台_AI部汇报_*.pptx
+星禾教师工作台_AI科技风格模板_*/
