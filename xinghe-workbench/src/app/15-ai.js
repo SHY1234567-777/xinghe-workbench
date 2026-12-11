@@ -34,7 +34,8 @@
   var AI_WRITE = { fillStudentInfo: 1, fillHomework: 1, saveWeeklyBatch: 1, createTask: 1 };
 
   function aiState() {
-    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, busy: false };
+    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
+    if (!Array.isArray(S.aiChat.pendingImages)) S.aiChat.pendingImages = [];
     return S.aiChat;
   }
 
@@ -163,8 +164,8 @@
     else aiVoiceStart();
   }
 
-  /* ===== 发图片：读图识别（晨讲表截图等） =====
-   * 图片转 base64 → 后端视觉模型读成文字 → 文字交给 DeepSeek 走现有「识别→确认写入」流程。 */
+  /* ===== 添加图片到待发送内容 =====
+   * 先保留图片，让老师补充问题或操作要求，再由发送动作统一处理。 */
   var AI_IMG_INPUT = null;
 
   function aiImgClick() {
@@ -174,6 +175,7 @@
       AI_IMG_INPUT = document.createElement('input');
       AI_IMG_INPUT.type = 'file';
       AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.multiple = true;
       AI_IMG_INPUT.style.display = 'none';
       document.body.appendChild(AI_IMG_INPUT);
       AI_IMG_INPUT.addEventListener('change', aiImgSelected);
@@ -183,55 +185,49 @@
   }
 
   async function aiImgSelected(e) {
-    var f = e.target && e.target.files && e.target.files[0];
-    if (!f) return;
+    var files = e.target && e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+    if (!files.length) return;
     var st = aiState();
     if (st.busy) return;
-    /* 图片大小上限 6MB（后端同限），超了直接拒，别让老师等半天再报错 */
-    if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再发（6MB 以内）'); return; }
-    st.busy = true;
-    st.views.push({ role: 'user', text: '[图片] ' + (f.name || '未命名图片') });
-    aiStartProgress('正在读图识别…');
-    await renderAi();
-    try {
-      var dataUrl = await readFileAsDataUrl(f);
-      var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
-      var mime = m ? m[1] : 'image/png';
-      var b64 = dataUrl.replace(/^data:image\/[a-z+]+;base64,/, '');
-      var base = AI_CHAT_ENDPOINT;
-      var url = base + '/vision' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
-      var res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
-        body: JSON.stringify({ image: dataUrl, mime: mime })
-      });
-      var j = null;
-      try { j = await res.json(); } catch (err) { j = null; }
-      if (!j || !j.ok) {
-        st.views.push({ role: 'error', text: '读图没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
-      } else {
-        var txt = String(j.text || '').trim();
-        if (!txt || txt.indexOf('未识别到表格') >= 0) {
-          st.views.push({ role: 'error', text: '没从图片里认出表格。可以换个清晰点的截图，或直接把表格文字粘贴进来。' });
-        } else {
-          /* 读出的表格文字交给 DeepSeek：让它按姓名匹配学生、把「晨讲」填进档案。
-           * 走现有 confirm 流程，老师确认才落库。 */
-          var instruct = '下面是从晨讲表图片里读出来的内容，每一行是「姓名｜学校｜专业｜晨讲讲师名」。' +
-            '请先用 searchStudents / listClasses 确认这些学生在哪个班，然后调用 fillStudentInfo 把「晨讲」字段填进对应学生的档案（fields 里只用 chenjiang 这个键）。' +
-            '对不上的学生（姓名或学校专业对不上的）列出来告诉我，不要硬填。\n\n【表格内容】\n' + txt;
-          st.msgs.push({ role: 'user', content: instruct });
-          st.views.push({ role: 'note', text: '已读图，识别出 ' + txt.split('\n').filter(function (l) { return l.trim(); }).length + ' 行，正在对应学生…' });
-        }
-      }
-    } catch (err) {
-      st.views.push({ role: 'error', text: '读图失败：' + String(err && err.message || err) });
+    files.forEach(function (f) {
+      if (!f) return;
+      if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再添加（6MB 以内）'); return; }
+      st.pendingImages.push(f);
+    });
+    if (st.pendingImages.length) {
+      var input = document.getElementById('aiInput');
+      if (input) st.inputDraft = input.value;
+      await renderAi();
+      var nextInput = document.getElementById('aiInput');
+      if (nextInput) nextInput.focus();
     }
-    aiStopProgress();
-    st.busy = false;
-    await renderAi();
-    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
-      await aiRunLoop();
-    }
+  }
+
+  async function aiReadImage(file, instruction) {
+    var dataUrl = await readFileAsDataUrl(file);
+    var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
+    var mime = m ? m[1] : 'image/png';
+    var base = AI_CHAT_ENDPOINT;
+    var url = base + '/vision' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+      body: JSON.stringify({ image: dataUrl, mime: mime, prompt: instruction || '' })
+    });
+    var j = null;
+    try { j = await res.json(); } catch (err) { j = null; }
+    if (!j || !j.ok) throw new Error(String((j && j.message) || ('HTTP ' + res.status)));
+    var text = String(j.text || '').trim();
+    if (!text || (!instruction && text.indexOf('未识别到表格') >= 0)) throw new Error('没从图片里认出表格，请换一张清晰的表格图片。');
+    return text;
+  }
+
+  function aiRemovePendingImage(index) {
+    var st = aiState();
+    st.pendingImages.splice(index, 1);
+    var input = document.getElementById('aiInput');
+    if (input) st.inputDraft = input.value;
+    renderAi();
   }
 
   function readFileAsDataUrl(file) {
@@ -336,6 +332,7 @@
       AI_IMG_INPUT = document.createElement('input');
       AI_IMG_INPUT.type = 'file';
       AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.multiple = true;
       AI_IMG_INPUT.style.display = 'none';
       document.body.appendChild(AI_IMG_INPUT);
       AI_IMG_INPUT.addEventListener('change', aiImgSelected);
@@ -866,6 +863,8 @@
 
   async function renderAi() {
     var st = aiState();
+    var currentInput = document.getElementById('aiInput');
+    if (currentInput) st.inputDraft = currentInput.value;
     var view = document.getElementById('view');
     var audit = [], settings = null;
     try { audit = await DB.listAiAudit(20); } catch (e) { audit = []; }
@@ -908,9 +907,18 @@
     }
     h += '</div>';
 
-    h += '<div class="ai-inputbar"><textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）"></textarea>' +
+    h += '<div class="ai-inputbar"><div class="ai-composer">';
+    if (st.pendingImages.length) {
+      h += '<div class="ai-attachments" aria-label="待发送图片">';
+      st.pendingImages.forEach(function (file, index) {
+        h += '<span class="ai-attachment" title="' + esc(file.name || '图片') + '">🖼 ' + esc(file.name || '图片') +
+          '<button type="button" data-ai-remove-image="' + index + '" aria-label="移除图片">×</button></span>';
+      });
+      h += '</div>';
+    }
+    h += '<textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）">' + esc(st.inputDraft || '') + '</textarea></div>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
-      '<button class="ai-mic" data-ai-img="1" title="发图片（晨讲表截图等，AI 读图识别）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
+      '<button class="ai-mic" data-ai-img="1" title="添加图片，写好要求后再发送"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
       '<button class="ai-mic" data-ai-file="1" title="发文件（Excel/Word/CSV/TXT/MD，AI 读内容）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h6l4 4v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9 2.5v4h4"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
@@ -1085,10 +1093,41 @@
     var el = document.getElementById('aiInput');
     if (!el) return;
     var text = String(el.value || '').trim();
-    if (!text) return;
+    if (!text && !st.pendingImages.length) return;
+    var images = st.pendingImages.slice();
+    st.pendingImages = [];
+    st.inputDraft = '';
     el.value = '';
-    st.msgs.push({ role: 'user', content: text });
-    st.views.push({ role: 'user', text: text });
+    if (images.length) {
+      st.busy = true;
+      aiStartProgress('正在读图片…');
+      await renderAi();
+      var recognized = [];
+      var failed = [];
+      for (var i = 0; i < images.length; i++) {
+        aiStage('正在读图片 ' + (i + 1) + '/' + images.length + '…');
+        try {
+          var imageText = await aiReadImage(images[i], text);
+          recognized.push('【' + (images[i].name || '图片') + '】\n' + imageText);
+        } catch (imageError) {
+          failed.push((images[i].name || '图片') + '：' + String(imageError && imageError.message || imageError));
+        }
+      }
+      aiStopProgress();
+      st.busy = false;
+      if (failed.length) st.views.push({ role: 'error', text: '部分图片没读成功：' + failed.join('；') });
+      if (!recognized.length) {
+        await renderAi();
+        return;
+      }
+      var prompt = text || '请识别图片内容并告诉我重点。';
+      prompt += '\n\n【图片识别内容】\n' + recognized.join('\n\n');
+      st.msgs.push({ role: 'user', content: prompt });
+      st.views.push({ role: 'user', text: (text ? text + '\n\n' : '') + '已附图片：' + images.map(function (f) { return f.name || '图片'; }).join('、') });
+    } else {
+      st.msgs.push({ role: 'user', content: text });
+      st.views.push({ role: 'user', text: text });
+    }
     await aiRunLoop();
   }
 
@@ -1186,7 +1225,7 @@
   }
 
   function aiNewChat() {
-    S.aiChat = { msgs: [], views: [], pending: null, busy: false };
+    S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
     renderAi();
   }
 

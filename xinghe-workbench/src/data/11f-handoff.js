@@ -154,6 +154,11 @@
         initial_status: st.initial_status,
         current_status: st.current_status,
         enroll_level: String(st.enroll_level || ''),
+        enroll_levels: levelsOfStudent(st),
+        consult3_statuses: consult3Of(st),
+        star3_prepaid: star3Prepaid(st, { level: 'star' + (classStarOf(st) + 1) }),
+        source_level: 'star' + (classStarOf(st) + 1),
+        promoted_term: st.promoted_term || '', promoted_at: st.promoted_at || '',
         market_joint: !!st.market_joint,
         maker: !!st.maker,
         growth_confirmed: !!st.growth_confirmed
@@ -193,7 +198,7 @@
       revenue_class_id: cls.id,
       revenue_teacher_id: String(row.to_uid || ''),
       enroll_level: String(src.enroll_level || '星一'),
-      initial_status: init,
+      initial_status: cur,
       current_status: cur,
       market_joint: !!src.market_joint,
       maker: !!src.maker,
@@ -208,6 +213,11 @@
       from_teacher: String(row.from_teacher || ''),
       transferred_in: true
     };
+    stu.enroll_levels = Array.isArray(src.enroll_levels) ? src.enroll_levels.slice() : levelsFromLegacyLabel(src.enroll_level);
+    if (Array.isArray(src.consult3_statuses)) stu.consult3_statuses = src.consult3_statuses.slice();
+    stu.promoted_term = src.promoted_term || ''; stu.promoted_at = src.promoted_at || '';
+    if (typeof src.star3_prepaid === 'boolean') stu.star3_prepaid = src.star3_prepaid;
+    enterPromotionClass(stu, { level: src.source_level || 'star1' }, cls);
     db.students.push(stu);
     db.profiles = db.profiles || {};
     db.handoffs = db.handoffs || {};

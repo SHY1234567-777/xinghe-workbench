@@ -56,9 +56,14 @@
 
     var h = '';
     h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a> <span class="crumb-sep">›</span> <span class="crumb-cur">班级</span></div>';
-    h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +
-         '<span class="tag tag-cls">班级</span>' +
+    h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +         '<span class="tag tag-cls">班级</span>' +
          '<span class="tag">' + esc(info.note || '') + '</span>' +
+         '<label class="class-level-edit" title="星级决定这个班使用的升学待办清单">班级星级' +
+         '<select class="sel" data-classlevelchange="' + info.id + '">' +
+         '<option value="">未设置</option>' +
+         (DB.TODO_LEVELS || []).map(function (lv) {
+           return '<option value="' + lv.id + '"' + (lv.id === info.level ? ' selected' : '') + '>' + esc(lv.name) + '</option>';
+         }).join('') + '</select></label>' +
          (info.closed ? '<span class="tag closed">已结课 · 数据保留</span>' : '') +
          (info.closed ? '<span class="tag">已开班 <b>' + n2Started + '</b> · 未开班 <b>' + (list.length - n2Started) + '</b></span>' : '') +
          '<span class="muted small num">' + info.openDate.replace(/-/g, '/') + ' 开班 · 总 ' + info.total + ' 人' +
@@ -74,15 +79,24 @@
          '<button class="btn-ghost" data-hoopen="1" title="挑几个学生复制到目标老师的班级（原班保留）">交接学生</button>' +
          '<button class="btn-ghost danger" data-delcls="' + info.id + '">删除班级</button></div>';
 
-    /* 指标条 */
+    /* 按本班级别解释升学结果。 */
     h += '<div class="kpis kpis-edu">';
-    h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + info.den + '<small> / ' + info.total + ' 人</small></div></div>';
-    h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
-    h += '<div class="kpi"><div class="k">单报</div><div class="v num">' + info.single + '</div></div>';
-    h += '<div class="kpi"><div class="k">连报</div><div class="v num">' + info.joint + '</div></div>';
-    h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '<small> ' + pct(info.refundRate) + '</small></div></div>';
-    h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div>';
-    h += '</div>';
+    if (!info.eligible) {
+      h += '<div class="kpi"><div class="k">星三班</div><div class="v">不计算升学率</div></div>';
+    } else {
+      h += '<div class="kpi den"><div class="k">应升人数</div><div class="v num">' + info.den + '<small> / 总 ' + info.total + ' 人</small></div></div>';
+      h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
+      h += '<div class="kpi"><div class="k">没报</div><div class="v num">' + info.unenrolled + '</div></div>';
+      h += '<div class="kpi"><div class="k">' + (info.promotionLevel === 'star2' ? '星二→星三单报' : '星一→星二单报') + '</div><div class="v num">' + info.single + '<small> ' + pct(info.singleRate) + '</small></div></div>';
+      if (info.promotionLevel !== 'star2') h += '<div class="kpi"><div class="k">星二＋星三连报</div><div class="v num">' + info.joint + '<small> ' + pct(info.jointRate) + '</small></div></div>';
+      else h += '<div class="kpi"><div class="k">星一已提前报名</div><div class="v num">' + info.prepaid + '<small> 不计应升</small></div></div>';
+    }
+    h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '</div></div>';
+    h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div></div>';
+    h += '<p class="muted small">' + (!info.eligible ? '星三班不参与升学统计和 PK 排名。' : info.promotionLevel === 'star2'
+      ? '星二升学率 = 本级新增星三单报人数 ÷ 应升人数。星一已提前报星三和市场连报者不计分子、分母。'
+      : '星一升学率 = 单报率 + 连报率。已报星二和已报星三同时勾选，或勾选连报，都按连报计一人。') + '</p>';
+    if (info.incomplete) h += '<p class="muted small">有 ' + info.incomplete + ' 人仅勾选已报星三，暂未计升学，请核对是否也已报星二。</p>';
 
     /* 分布条：8 个阶段 + 2 个标记。
      * 阶段和标记是两套口径，可以叠加筛选（先筛阶段再筛标记）。 */

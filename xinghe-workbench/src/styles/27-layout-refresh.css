@@ -97,17 +97,32 @@ body.login-mode .topbar{display:none}
 
 /* ---------- 3. 我的班级：行式布局（桌面端；窄屏保持卡片网格） ---------- */
 @media (min-width:1001px){
-  .hclasses{display:flex;flex-direction:column;gap:10px}
+  .hclasses{display:flex;flex-direction:column;gap:12px}
   .hclass{
-    flex-direction:row;align-items:center;gap:18px;
-    padding:13px 18px;border-radius:8px;min-width:0;
+    display:grid;grid-template-columns:minmax(230px,1.1fr) minmax(340px,1.45fr) minmax(190px,.8fr) 12px;
+    align-items:center;column-gap:26px;
+    padding:18px 24px;border-radius:12px;min-width:0;min-height:88px;
   }
-  .hcl-n{width:150px;flex:none}
-  .hcl-m{flex:1;min-width:0}
-  .hcl-t{margin-left:auto;flex:none}
+  .hcl-id{display:flex;flex-direction:column;gap:7px;min-width:0}
+  .hcl-title{display:flex;align-items:center;gap:9px;min-width:0;flex-wrap:wrap}
+  .hcl-n{font-size:19px;line-height:1.25}
+  .hcl-star{font-style:normal;font-size:13px;font-weight:700;line-height:1;padding:6px 10px;border-radius:999px;color:var(--brand-deep);background:rgba(var(--brand-rgb),.1);white-space:nowrap}
+  .hcl-closed{font-size:12px;padding:4px 8px}
+  .hcl-meta{font-size:13px;line-height:1.35;white-space:normal;color:var(--ink-4)}
+  .hcl-m{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;font-size:14px;line-height:1.45;min-width:0}
+  .hcl-m span{white-space:nowrap}
+  .hcl-m b{font-size:17px;color:var(--ink);font-weight:700}
+  .hclass.closed .hcl-m b{color:var(--ink-3)}
+  .hcl-t{justify-self:end;text-align:right;font-size:14px;line-height:1.4;white-space:normal;max-width:210px}
   /* 概念图：行尾有“›”箭头提示可点 */
-  .hclass::after{content:"›";margin-left:14px;color:var(--ink-3);font-size:16px;flex:none}
+  .hclass::after{content:"›";margin-left:0;color:var(--ink-3);font-size:20px;justify-self:end}
   .hclass:hover{transform:none}
+}
+
+@media (min-width:1001px) and (max-width:1280px){
+  .hclass{grid-template-columns:minmax(190px,.9fr) minmax(290px,1.35fr) minmax(160px,.75fr) 10px;column-gap:16px;padding:16px 18px}
+  .hcl-m{gap:6px 12px;font-size:13px}
+  .hcl-m b{font-size:15px}
 }
 
 /* ---------- 4. 侧栏品牌区：标题 + 绿色短线 + 副标题（概念图样式） ---------- */
@@ -122,6 +137,8 @@ body.login-mode .topbar{display:none}
   font-size:10.5px;font-weight:500;color:var(--ink-3);
   letter-spacing:1.5px;white-space:nowrap;
 }
+.class-level-edit{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.class-level-edit .sel{height:30px;padding:0 9px;font-size:14px;min-width:76px}
 @media (max-width:1000px){
   .brand-sub{display:none}
   #brandName::after{display:none}

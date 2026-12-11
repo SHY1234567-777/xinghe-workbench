@@ -708,6 +708,7 @@
       return;
     }
     var w = S.wkImp;
+    var dupBest = {};
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="impmodal">';
     h += '<div class="pm-head"><b>从微信拉周自评</b>' +
@@ -774,7 +775,7 @@
         h += '<div class="imp-sum" style="margin-top:10px">' +
              '<span>拉到 <b>' + rows.length + '</b> 条周自评</span>' +
              '<span>已对应 <b>' + selN + '</b> 人</span>' +
-             (noN ? '<span class="m">⚠ <b style="color:var(--warn)">' + noN + '</b> 条认不出是谁（发送者备注里没有学生名字），手动指定或取消勾选</span>' : '') +
+             (noN ? '<span class="m">⚠ <b style="color:var(--warn)">' + noN + '</b> 条暂未匹配到学生（已检查表单姓名、微信备注和会话名），手动指定或取消勾选</span>' : '') +
              '</div>';
         /* 换过班之后花名册是本班的：直接告诉老师谁没交 */
         if (w.classId && w.classId !== 'all' && w.roster && w.roster.length) {
@@ -794,7 +795,6 @@
              '</div>';
         h += '<div class="imp-warn" style="background:#fffaf0;border-color:#f0dfc0">⚠ 日期默认按「消息发出的那天」算。学生标题里写的周数（第 N 周）只做参考，实际周次以你上面选的为准（不选就按写入顺序自动排）。</div>';
         /* 同一个学生同一天发了几条 → 提前标出哪条会被写入（字段最全、打平取发得晚的），跟落库规则一致 */
-        var dupBest = {};
         (function () {
           var g = {};
           rows.forEach(function (r, i) {
@@ -847,7 +847,7 @@
       h += wxNotReadyHtml(w.status, 'data-wkrefresh', 'data-wkopen', w.error);
     }
     h += '</div>';
-    var rows2 = (S.wkImp.rows || []).filter(function (r, i) {
+    var rows2 = (w.status && w.status.authorized ? (w.rows || []) : []).filter(function (r, i) {
       return r.taken && r.studentId && dupBest[i];
     });
     h += '<div class="imp-foot">' +

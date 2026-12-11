@@ -56,6 +56,19 @@
     return out;
   }
 
+  /* 班级所属学期：认新标签和旧有效标签；旧占位值（如 t1）按开班日期回退。
+   * 旧开关仍用于识别历史上明确移出学期的班；none 是明确排除标记。 */
+  function classTermOf(cls) {
+    var tag = String((cls && cls.term_id) || '').trim();
+    if (tag === 'none') return 'none';
+    if (/^\d{4}(春|秋)$/.test(String(tag || ''))) return String(tag);
+    var oldTag = String((cls && cls.term) || '').trim();
+    if (oldTag === 'none') return 'none';
+    if (/^\d{4}(春|秋)$/.test(oldTag)) return oldTag;
+    if (cls && cls.in_term === false) return 'none';
+    return termOf(cls && cls.open_date) || termOf(cls && cls.start_date) || '';
+  }
+
   /* 一条日志 → 人话。阶段日志显示状态名，标记日志显示「市场连报 否 → 是」。 */
   function logText(l) {
     var dim = l.dim || 'stage';
@@ -72,7 +85,7 @@
     if (dim !== 'stage') {
       var f = null;
       for (var i = 0; i < FLAGS.length; i++) if (FLAGS[i].key === dim) f = FLAGS[i];
-      var nm = f ? f.name : dim;
+      var nm = f ? f.name : (dim === 'star3_prepaid' ? '星一已提前报星三' : dim);
       return {
         dim: dim,
         from: nm + ' ' + (l.from_status ? '是' : '否'),
@@ -82,8 +95,8 @@
     }
     return {
       dim: 'stage',
-      from: stageOf(l.from_status).name,
-      to: stageOf(l.to_status).name,
+      from: l.from_consult3 && l.from_consult3.length ? '三咨·' + l.from_consult3.join('、') : stageOf(l.from_status).name,
+      to: l.to_consult3 && l.to_consult3.length ? '三咨·' + l.to_consult3.join('、') : stageOf(l.to_status).name,
       at: l.changed_at
     };
   }
@@ -91,145 +104,205 @@
   function groupLogs() {
     ensure();
     var map = {};
-    db.status_logs.forEach(function (l) {
+    var order = {};
+    db.status_logs.forEach(function (l, index) {
+      order[l.id] = index;
       (map[l.student_id] || (map[l.student_id] = [])).push(l);
     });
     Object.keys(map).forEach(function (k) {
-      map[k].sort(function (a, b) { return a.changed_at < b.changed_at ? -1 : 1; });
+      map[k].sort(function (a, b) {
+        if (a.changed_at !== b.changed_at) return a.changed_at < b.changed_at ? -1 : 1;
+        return (order[a.id] || 0) - (order[b.id] || 0);
+      });
     });
     return map;
   }
 
-  /* 单班指标。
-   * den 用锁定的 effective_count，绝不重算。
-   * enrolled / single / joint 按 revenue_class_id 统计（业绩归属）。
-   * 退款 / 延期 / 市场连报 / 创客 按 class_id 统计（人确实在这个班）。 */
+  /* 转出快照只在原记录已离开业绩班时补计，跨老师交接原班保留的人不重复计数。 */
+  function promotionRecords(cls, students, cutoff) {
+    var rows = [], seen = {};
+    (students || []).forEach(function (s) {
+      if ((s.revenue_class_id || s.class_id) !== cls.id) return;
+      rows.push(s); seen[s.id] = true;
+    });
+    (cls.transfers_out || []).forEach(function (t) {
+      if (seen[t.studentId] || (t.at && cutoff && t.at > cutoff)) return;
+      seen[t.studentId] = true;
+      var copy = Object.assign({}, t, { id: t.studentId, current_status: t.status, initial_status: t.status, snapshot: true });
+      if (+t.status === 1) copy.market_joint = true;
+      rows.push(copy);
+    });
+    return rows;
+  }
+  function promotionAt(s, cls, logsByStudent, cutoff) {
+    var copy = Object.assign({}, s);
+    if (!s.snapshot) {
+      copy.current_status = statusAt(s, logsByStudent, cutoff);
+      var studentLogs = logsByStudent[s.id] || [];
+      var prepaidLogs = studentLogs.filter(function (l) { return l.dim === 'star3_prepaid'; });
+      var prepaidAtCutoff = prepaidLogs.filter(function (l) { return l.changed_at <= cutoff; });
+      if (prepaidAtCutoff.length) copy.star3_prepaid = !!prepaidAtCutoff[prepaidAtCutoff.length - 1].to_status;
+      else if (prepaidLogs.length) delete copy.star3_prepaid;
+      var relevant = studentLogs.filter(function (l) { return (l.dim || 'stage') === 'stage'; });
+      var past = relevant.filter(function (l) { return l.changed_at <= cutoff; });
+      if (relevant.some(function (l) { return l.changed_at > cutoff; })) {
+        var last = past[past.length - 1], first = relevant[0];
+        var choices = last ? last.to_consult3 : first && first.from_consult3;
+        if (Array.isArray(choices)) copy.consult3_statuses = choices;
+        else delete copy.consult3_statuses;
+      }
+    }
+    return promotionOutcome(copy, cls);
+  }
+  function promotionDateAt(s, cls, logsByStudent, cutoff) {
+    var logs = (logsByStudent[s.id] || []).filter(function (l) {
+      return (l.dim || 'stage') === 'stage' && l.changed_at <= cutoff;
+    });
+    var copy = Object.assign({}, s), earnedAt = '', wasEnrolled = false;
+    if (logs.length) {
+      var first = logs[0];
+      copy.current_status = first.from_status;
+      if (Array.isArray(first.from_consult3)) copy.consult3_statuses = first.from_consult3;
+      wasEnrolled = promotionOutcome(copy, cls).enrolled;
+      logs.forEach(function (log) {
+        copy.current_status = log.to_status;
+        if (Array.isArray(log.to_consult3)) copy.consult3_statuses = log.to_consult3;
+        var nowEnrolled = promotionOutcome(copy, cls).enrolled;
+        if (nowEnrolled && !wasEnrolled) earnedAt = log.changed_at;
+        wasEnrolled = nowEnrolled;
+      });
+    }
+    if (earnedAt) return earnedAt;
+    var corrections = (logsByStudent[s.id] || []).filter(function (log) {
+      return log.dim === 'star3_prepaid' && !log.to_status && log.changed_at <= cutoff;
+    });
+    if (corrections.length) return corrections[corrections.length - 1].changed_at;
+    return s.promoted_at || (s.snapshot ? s.at : '') || '';
+  }
   function metricsOf(cls, logsByStudent, cutoff) {
     ensure();
-    var m = {
-      id: cls.id, name: cls.name, note: cls.note,
-      total: cls.total_students,
-      den: cls.effective_count,
-      marketJoint: 0, maker: 0, enrolled: 0, single: 0, joint: 0,
-      refund: 0, postpone: 0, crossBorderEnrolled: 0
-    };
-    db.students.forEach(function (s) {
-      var st = statusAt(s, logsByStudent, cutoff);
-      var info = STATUS_BY_ID[st];
-      var fl = flagsOf(s);
-      if (s.revenue_class_id === cls.id && info.enrolled) {
-        m.enrolled += 1;
-        if (st === 3) m.single += 1;
-        if (st === 2) m.joint += 1;
-        if (s.class_id !== cls.id) m.crossBorderEnrolled += 1;
-      }
-      if (s.class_id === cls.id) {
-        if (fl.market_joint) m.marketJoint += 1;
-        if (fl.maker) m.maker += 1;
-        if (st === 11) m.refund += 1;
-        if (st === 12) m.postpone += 1;
-      }
+    var level = promotionLevel(cls), c = cutoff || todayStr();
+    var rows = promotionRecords(cls, db.students, c);
+    var m = { id: cls.id, name: cls.name, note: cls.note, level: 'star' + (level + 1), promotionLevel: 'star' + (level + 1),
+      total: cls.total_students || 0, den: cls.effective_count || 0, eligible: level !== 2,
+      marketJoint: 0, maker: 0, enrolled: 0, single: 0, joint: 0, prepaid: 0,
+      refund: 0, postpone: 0, incomplete: 0, crossBorderEnrolled: 0, transferredOut: 0 };
+    rows.forEach(function (s) {
+      var result = promotionAt(s, cls, logsByStudent, c);
+      var st = s.snapshot ? +s.current_status : statusAt(s, logsByStudent, c);
+      if (s.market_joint) m.marketJoint++;
+      if (s.maker) m.maker++;
+      if (st === 11) m.refund++;
+      if (st === 12) m.postpone++;
+      if (result.prepaid && !s.market_joint) m.prepaid++;
+      if (result.incomplete) m.incomplete++;
+      if (!result.enrolled) return;
+      m.enrolled++; m[result.kind]++;
+      if (s.snapshot) m.transferredOut++;
+      else if (s.class_id !== cls.id) m.crossBorderEnrolled++;
     });
-    /* 转出去的人（整班升学）：他们的报名算本班的成绩 */
-    (cls.transfers_out || []).forEach(function (t) {
-      if (t.at && cutoff && t.at > cutoff) return;
-      var tStage = stageIdOf(t.status);
-      var info2 = STATUS_BY_ID[tStage];
-      /* 老快照里市场连报是 status=1，新快照写 market_joint:true */
-      if (t.market_joint || +t.status === 1) { m.marketJoint += 1; return; }
-      if (!info2 || !info2.enrolled) return;
-      m.enrolled += 1;
-      if (tStage === 3) m.single += 1;
-      if (tStage === 2) m.joint += 1;
-      m.transferredOut = (m.transferredOut || 0) + 1;
-    });
-    m.transferredOut = m.transferredOut || 0;
-    m.rate = m.den ? m.enrolled / m.den : 0;
-    m.refundRate = m.den ? m.refund / m.den : 0;
+    m.den = level === 2 ? 0 : Math.max(0, m.den - m.prepaid);
+    m.unenrolled = Math.max(0, m.den - m.enrolled);
+    m.rate = m.eligible && m.den ? m.enrolled / m.den : null;
+    m.singleRate = m.eligible && m.den ? m.single / m.den : null;
+    m.jointRate = level === 0 && m.den ? m.joint / m.den : null;
+    m.refundRate = m.den ? m.refund / m.den : null;
     return m;
   }
 
-  /* ================= 学期升学率（按学生升学时间归学期）=================
-   * 与班级升学率是两个独立概念：
-   *   - 班级升学率：人属于哪个班，就看哪个班。
-   *   - 学期升学率：人什么时候升的学，就归到哪个学期（跟他在哪个班无关）。
-   *
-   * 口径（最终锁定）：
-   *   分子 = 本学期内升学的学生数（按 promoted_term 归，市场连报剔除）
-   *   分母 = 计入本学期的班 effective_count 之和（市场连报已由 recalcClass 剔除）
-   *
-   * 班级归学期：cls.term_id 存学期标签（'2026秋'），可由老师手动改。
-   * 学生归学期：s.promoted_term（单报/连报时必填，退回清空）。 */
+  /* 学期分母按班归期，分子按本级升学时间归期；星三不参与任何升学分子分母。 */
   function termMetricsOf(classes, students, cutoff) {
     ensure();
-    var c = cutoff || todayStr();
-    var out = {};   /* { '2026秋': {den, enrolled, single, joint, classes}, ... } */
-
-    /* 分母：按班级归学期，累加 effective_count */
+    var c = cutoff || todayStr(), out = {}, logsByStudent = groupLogs();
+    function bucket(tag) {
+      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0, classes: 0,
+        star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0, prepaid: 0 };
+      return out[tag];
+    }
     classes.forEach(function (cls) {
-      var tag = cls.term_id || cls.term;
-      if (tag === 'none') return;   /* 老师明确设为「不算任何学期」 */
-      /* 兼容老数据：没有 term_id 时，退回按开班日期归学期 */
-      if (!tag) tag = termOf(cls.open_date || cls.start_date);
-      if (!tag) return;
-      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
-      out[tag].den += (cls.effective_count || 0);
-      out[tag].classes += 1;
-    });
-
-    /* 分子：按学生的升学时间归学期，市场连报剔除 */
-    var logsByStudent = groupLogs();
-    students.forEach(function (s) {
-      var st = statusAt(s, logsByStudent, c);
-      var info = STATUS_BY_ID[st];
-      if (!info || !info.enrolled) return;   /* 只看当前是单报/连报的 */
-      var fl = flagsOf(s);
-      if (fl.market_joint) return;           /* 市场连报不算 */
-      /* 归学期：优先用 promoted_term，退回用 promoted_at 推，再退回用状态变更日推 */
-      var tag = s.promoted_term;
-      if (!tag && s.promoted_at) tag = termOf(s.promoted_at);
-      if (!tag) {
-        /* 老数据没填升学时间：尝试用最近一次切到单报/连报的日志日期 */
-        var logs = (logsByStudent[s.id] || []).slice().reverse();
-        for (var i = 0; i < logs.length; i++) {
-          if ((logs[i].dim || 'stage') === 'stage' && (logs[i].to_status === 3 || logs[i].to_status === 2)) {
-            tag = termOf(logs[i].changed_at);
-            break;
+      var level = promotionLevel(cls);
+      if (level === 2) return;
+      var classTag = classTermOf(cls), m = metricsOf(cls, logsByStudent, c);
+      if (classTag && classTag !== 'none') {
+        var b = bucket(classTag);
+        b.den += m.den; b.classes++; b.refund += m.refund; b.postpone += m.postpone; b.prepaid += m.prepaid;
+        b[level === 0 ? 'star1Den' : 'star2Den'] += m.den;
+      }
+      promotionRecords(cls, students, c).forEach(function (s) {
+        var result = promotionAt(s, cls, logsByStudent, c);
+        if (!result.enrolled) return;
+        var tag = String(s.promoted_term || '').trim();
+        if (!termRange(tag)) tag = '';
+        if (!tag && s.promoted_at) tag = termOf(s.promoted_at);
+        if (!tag) {
+          var logs = (logsByStudent[s.id] || []).slice().reverse();
+          for (var i = 0; i < logs.length; i++) {
+            var l = logs[i];
+            if (l.changed_at > c || (l.dim || 'stage') !== 'stage') continue;
+            if (+l.to_status === 2 || +l.to_status === 3) { tag = termOf(l.changed_at); break; }
           }
         }
-      }
-      if (!tag) return;   /* 实在没有升学时间，不计入学学期（只算班级） */
-      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
-      out[tag].enrolled += 1;
-      if (st === 3) out[tag].single += 1;
-      if (st === 2) out[tag].joint += 1;
-    });
-
-    /* 算每个学期的率，并附带学期区间 */
-    var result = [];
-    Object.keys(out).forEach(function (tag) {
-      var m = out[tag];
-      var rng = termRange(tag);
-      result.push({
-        term: tag,
-        start: rng ? rng.start : '',
-        end: rng ? rng.end : '',
-        den: m.den,
-        enrolled: m.enrolled,
-        single: m.single,
-        joint: m.joint,
-        classes: m.classes,
-        rate: m.den ? m.enrolled / m.den : 0
+        if (!tag && s.snapshot) tag = termOf(s.at);
+        if (!tag) return;
+        var b = bucket(tag);
+        b.enrolled++; b[result.kind]++;
+        b[level === 0 ? (result.kind === 'joint' ? 'star1Joint' : 'star1Single') : 'star2Single']++;
       });
     });
-    /* 按学期自然顺序排：同一年春在前秋在后，年份小的在前 */
-    result.sort(function (a, b) {
-      var ka = a.term, kb = b.term;
-      var ya = +ka.slice(0, 4), yb = +kb.slice(0, 4);
-      if (ya !== yb) return ya - yb;
-      var sa = ka.slice(4), sb = kb.slice(4);
-      return (sa === '春' ? 0 : 1) - (sb === '春' ? 0 : 1);
-    });
-    return result;
+    return Object.keys(out).map(function (tag) {
+      var m = out[tag], rng = termRange(tag);
+      return Object.assign(m, { term: tag, start: rng ? rng.start : '', end: rng ? rng.end : '', rate: m.den ? m.enrolled / m.den : 0 });
+    }).sort(function (a, b) { return a.start.localeCompare(b.start); });
   }
 
+  /* 月度只筛选当月新增升学，分母按截至月末已开班级的应升基数计算。
+   * 累计榜每个班级的分母只加一次，避免按月累加重复计算。 */
+  function promotionMetricsOf(classes, students, period, month, cutoff) {
+    ensure();
+    var end = period === 'month' ? monthEndDate(month) : (cutoff || todayStr());
+    if (period === 'month' && end && end > todayStr()) end = todayStr();
+    if (!end) end = cutoff || todayStr();
+    var logsByStudent = groupLogs();
+    var out = { period: period === 'month' ? 'month' : 'total', month: period === 'month' ? month : '',
+      classes: [], den: 0, enrolled: 0, single: 0, joint: 0, prepaid: 0, undated: 0, refund: 0, postpone: 0,
+      star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0 };
+    (classes || []).forEach(function (cls) {
+      var opened = String(cls.open_date || cls.start_date || '').slice(0, 10);
+      if (opened && opened > end) return;
+      var m = metricsOf(cls, logsByStudent, end);
+      if (m.level === 'star3') return;
+      var row = Object.assign({}, m, { enrolled: 0, single: 0, joint: 0, undated: 0, rate: null });
+      promotionRecords(cls, students, end).forEach(function (s) {
+        var result = promotionAt(s, cls, logsByStudent, end);
+        if (!result.enrolled) return;
+        var promoted = promotionDateAt(s, cls, logsByStudent, end);
+        if (!promoted) {
+          row.undated++;
+          if (period === 'month') return;
+        }
+        if (period === 'month' && promoted.slice(0, 7) !== month) return;
+        if (promoted && promoted > end) return;
+        row.enrolled++;
+        row[result.kind]++;
+      });
+      row.rate = row.den ? row.enrolled / row.den : null;
+      out.classes.push(row);
+      out.den += row.den; out.enrolled += row.enrolled;
+      out.single += row.single; out.joint += row.joint; out.prepaid += row.prepaid; out.undated += row.undated;
+      out.refund += row.refund || 0; out.postpone += row.postpone || 0;
+      if (row.level === 'star1') {
+        out.star1Den += row.den; out.star1Single += row.single; out.star1Joint += row.joint;
+      } else if (row.level === 'star2') {
+        out.star2Den += row.den; out.star2Single += row.single;
+      }
+    });
+    out.rate = out.den ? out.enrolled / out.den : null;
+    return out;
+  }
+
+  function monthEndDate(month) {
+    var match = String(month || '').match(/^(\d{4})-(\d{2})$/);
+    if (!match || +match[2] < 1 || +match[2] > 12) return '';
+    var d = new Date(Date.UTC(+match[1], +match[2], 0));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }

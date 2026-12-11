@@ -215,13 +215,21 @@
         '<span class="rp-badge ' + stateCls + '">' + stateTxt + '</span>' +
         '<div class="rp-hero-txt"><b>每日提醒</b><span>' + stateSub + '</span></div>' +
       '</div>' +
-      (isAdmin && gwSwitch !== null
-        ? '<button class="' + (gwSwitch ? 'btn-ghost rp-danger' : 'btn-primary') +
-          '" id="rpGlobalSw">' + (gwSwitch ? '关闭全站提醒' : '重新开启全站提醒') + '</button>'
-        : '') +
-      (isAdmin && gwSwitch === false
-        ? '<div class="rp-warn">全站提醒已被管理员关闭，下面的发送设置暂不生效；重新开启后自动恢复。扫码绑定和微信对话不受影响。</div>'
-        : '') +
+      '</div>';
+
+    /* ---------- 星使引导卡：提醒/问答/读写的新通道 ----------
+     * 先验证阶段：只做引导跳转，不动下面 ClawBot 的绑定与发送逻辑。
+     * 老师在星使绑好后，通知走星使推送（服务端 XINGSHI_PUSH_ENABLED=1 已开），
+     * 问答和数据读写也走星使助手；ClawBot 这边保持原样兜底，验证通过再切。 */
+    h += '<div class="card rp-xingshi">' +
+      '<img class="rp-xs-logo" src="./icons/xingshi-logo.png" alt="星使">' +
+      '<div class="rp-xs-txt">' +
+        '<b>微信提醒已升级到「星使」</b>' +
+        '<span>转到星使后，待办提醒、查学生、改状态、排课、加规划，都能在微信里直接说。' +
+        '点右边去绑定，绑好后在星使助手里打开「星禾·教师智能工作台」即可。</span>' +
+      '</div>' +
+      '<a class="btn-primary rp-xs-btn" href="https://ai-assistant.xinghexingsui.com/" ' +
+        'target="_blank" rel="noopener noreferrer">去星使绑定 →</a>' +
       '</div>';
 
     h += '<div class="rp-grid">';
@@ -290,36 +298,14 @@
     h += '</div>';
     h += '</div>';
 
-    h += '<p class="rp-note">提醒走微信「ClawBot」发到你自己微信，是微信官方提供的通道，不挂机器人、不封号。' +
-      '微信限制一条会话最多连发 10 条，所以每条提醒末尾都会请你回一个「1」，回了就能继续收。<br>' +
+    h += '<p class="rp-note">' +
+      '上面这张卡是「星使」——新通道，绑好后提醒、问答、读写都在星使助手里，平台背书、没有 10 条限制。' +
+      '当前还在验证切换，下面这套 ClawBot 仍是默认通道：提醒末尾要回「1」重置额度。<br>' +
       '手机上可以在 App「更多 → 微信提醒」里改同一份设置。不填登录密码也能用：App 每次打开会自动同步数据；' +
       '填了密码，服务端每天发之前会拉一次最新数据。</p>';
 
     view.innerHTML = h;
     renderAllModals();
-
-    /* 管理员全站开关：改完立刻重渲染，状态直接反映出来 */
-    var gswBtn = document.getElementById('rpGlobalSw');
-    if (gswBtn) gswBtn.addEventListener('click', async function () {
-      var want = !gwSwitch;
-      if (!want && !confirm('关闭后所有老师都收不到每日提醒。确认关闭？')) return;
-      gswBtn.disabled = true;
-      gswBtn.textContent = '正在保存…';
-      try {
-        var res = await fetch('/api/admin/config/wechat-reminder', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: want })
-        });
-        var j = await res.json().catch(function () { return null; });
-        if (j && j.ok) { toast(want ? '已重新开启全站提醒' : '已关闭全站提醒'); await renderRemindPush(); }
-        else { toast((j && (j.message || j.error)) || '保存失败'); gswBtn.disabled = false; }
-      } catch (e) {
-        toast('连不上服务：' + String((e && e.message) || e));
-        gswBtn.disabled = false;
-      }
-    });
 
     /* ---------- 微信绑定（扫码 → 发一句话 → 自动落库） ---------- */
     var rpPollTimer = null;
@@ -343,7 +329,19 @@
       var r = await rpPost('register', body);
       try { if (r.ok) localStorage.setItem('cici_rp_bound', '1'); } catch (e) { /* 隐私模式忽略 */ }
       await renderRemindPush();
-      toast(r.ok ? '微信绑定成功，提醒会直接发给你' : (r.message || '绑上了，但设置没保存下来'));
+      if (r.ok) {
+        /* 绑定成功给明确反馈：结果框 + toast 双保险，老师一眼能看到「已绑定」。 */
+        var bindOut = document.getElementById('rpOut');
+        if (bindOut) {
+          bindOut.style.display = '';
+          bindOut.innerHTML = '✓ <b>微信绑定成功</b><br>' +
+            '提醒已按默认设置开启（每天 06:00 汇总、待办前提前提醒、21:00 收尾）。' +
+            '你可以在右边「发送设置」里改时间，改完点保存即可。';
+        }
+        toast('✓ 微信绑定成功，提醒会直接发到你微信');
+      } else {
+        toast(r.message || '绑上了，但设置没保存下来，请点「保存设置」重试');
+      }
     }
     function rpStartPoll() {
       rpStopPoll();
@@ -409,9 +407,13 @@
       rpOut((r.title ? '【' + r.title + '】\n\n' : '') + (r.content || ''));
     });
 
+    /* 保存设置：只做 register 一件事，finally 保证按钮一定恢复。
+     * 数据同步 / 测试预览都不在主流程里 —— 预览有独立按钮，同步由打开工作台自动完成。
+     * 2026-12-11 重写：之前把 sync(20s) + test(13s) 串在主流程，任一环卡住按钮就永远停在「正在设置…」。 */
     document.getElementById('rpSave').addEventListener('click', async function () {
       if (!bound) { toast('先点上面的「生成二维码」绑定微信'); return; }
       var btn = document.getElementById('rpSave');
+      var normalText = '保存设置';
       btn.disabled = true;
       btn.textContent = '正在设置…';
       var body = {
@@ -423,52 +425,38 @@
         wrapTime: document.getElementById('rpWrapTime').value || '21:00',
         enabled: document.getElementById('rpOn').checked
       };
+      var pass = (document.getElementById('rpPass') || {}).value || '';
       if (pass) body.password = pass;
-      /* ① 先保存设置：这一步最关键，不能被数据上传拖累（以前先传快照，快照一大就整条链断掉） */
-      var r = await rpPost('register', body);
-      if (!r.ok) {
-        btn.disabled = false;
-        btn.textContent = bound ? '保存设置' : '开启并发送测试';
-        toast(r.message || '保存失败');
-        rpOut('设置没保存成功：' + (r.message || '未知错误'));
-        return;
-      }
-
-      /* ② 再把数据推给服务端：瘦身 + 限体积，超了就跳过，绝不阻断设置 */
-      var note = '';
       try {
-        var dump = await DB.exportAll();
-        if (dump) {
+        /* 唯一的 await：register。rpPost 自带 15s 超时，一定返回。 */
+        var r = await rpPost('register', body, { timeout: 15000 });
+        if (!r.ok) {
+          toast(r.message || '保存失败');
+          rpOut('设置没保存成功：' + (r.message || '未知错误'));
+          return;
+        }
+        var bits = ['✓ 设置已保存'];
+        if (r.hasPassword) bits.push('登录密码已接收');
+        toast(r.hasPassword ? '✓ 设置已保存，密码已接收' : '✓ 设置已保存，提醒会按新设置发');
+        rpOut(bits.join(' · ') + '\n下次发送时间看上面的状态条。要预览提醒内容，点「预览今日待办」或「预览收尾」。');
+        /* 快照同步完全离开保存按钮的等待链，避免数据库导出延迟让按钮卡住。 */
+        Promise.resolve().then(async function () {
+          var dump = await DB.exportAll();
+          if (!dump) return;
           var slim = rpSlim(dump);
           var size = -1;
-          try { size = JSON.stringify(slim).length; } catch (e2) { size = -1; }
-          if (size < 0) {
-            note = '设置已保存。数据太大没法上传快照，打开手机 App 会自动同步。';
-          } else if (size > 3.5 * 1024 * 1024) {
-            note = '设置已保存。数据有 ' + (size / 1024 / 1024).toFixed(1) + 'MB，太大没法上传快照。两个办法：① 填一次登录密码，服务端每天自己拉最新数据；② 打开手机 App 同步一次。';
-          } else {
-            var sr = await rpPost('sync', { payload: slim }, { timeout: 20000 });
-            if (!sr.ok) note = '设置已保存，但快照没传上去（' + (sr.message || '') + '）。打开手机 App 会自动同步。';
+          try { size = JSON.stringify(slim).length; } catch (e) { size = -1; }
+          if (size >= 0 && size <= 3.5 * 1024 * 1024) {
+            await rpPost('sync', { payload: slim }, { timeout: 20000 });
           }
-        }
-      } catch (e) { /* 同步失败不影响设置 */ }
-
-      /* ③ 测试推送 */
-      var t = await rpPost('test', {}, { timeout: 25000 });
-      btn.disabled = false;
-      /* 用服务端返回的状态回话，别用本地猜测：老师需要「确认被接收了」 */
-      var savedBits = ['设置已保存'];
-      if (r.hasPassword) savedBits.push('登录密码已接收');
-      if (token) savedBits.push('token 已更新');
-      var savedNote = '✓ ' + savedBits.join(' · ') + (r.hasPassword && r.passAt ? '（' + r.passAt + '）' : '');
-      /* 先重渲染（状态变了），再把测试结果写回结果框；反过来会被重渲染冲掉 */
-      await renderRemindPush();
-      if (t.ok) {
-        toast(r.hasPassword ? '已保存，密码已接收；微信马上会收到测试消息' : '已保存；微信马上会收到测试消息');
-        rpOut(savedNote + '\n\n' + (note ? note + '\n\n' : '') +
-          (t.empty ? '今天没有待办，正式提醒也不会发。' : ((t.title ? '【' + t.title + '】\n\n' : '') + (t.content || ''))));
-      } else {
-        rpOut(savedNote + '\n\n' + (note ? note + '\n\n' : '') + '但测试消息没发出去：' + (t.message || '未知错误'));
+        }).catch(function () { /* 同步失败不影响设置 */ });
+      } catch (e) {
+        toast('连不上服务，设置没保存：' + String((e && e.message) || e));
+        rpOut('设置没保存成功：连不上服务，请重试。');
+      } finally {
+        /* 无论如何都恢复按钮 —— 根治「正在设置…」卡死 */
+        btn.disabled = false;
+        btn.textContent = normalText;
       }
     });
 

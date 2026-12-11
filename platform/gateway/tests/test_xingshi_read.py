@@ -39,10 +39,12 @@ def _wb(students, classes=None, tasks=None, status_logs=None):
 
 
 def test_students_list_only_uses_scope_sub(monkeypatch):
-    """students.list 只读 scope 里的 sub，返回结构正确。"""
+    """students.list 只读 scope 里的 sub，返回 v2 阶段 + 三咨多选。"""
     students = [
-        {"id": "1001-s01", "name": "张三", "en_name": "Tom", "class_id": "1001", "current_status": 4},
-        {"id": "1001-s02", "name": "李四", "en_name": "", "class_id": "1001", "current_status": 6},
+        {"id": "1001-s01", "name": "张三", "en_name": "Tom", "class_id": "1001",
+         "current_status": 4, "consult3_statuses": []},
+        {"id": "1001-s02", "name": "李四", "en_name": "", "class_id": "1001",
+         "current_status": 3, "consult3_statuses": ["已报星二", "已报星三"]},
     ]
     classes = [{"id": "1001", "name": "1011"}]
     monkeypatch.setattr(xingshi.store, "get_workbench", lambda sub: _wb(students, classes))
@@ -53,8 +55,9 @@ def test_students_list_only_uses_scope_sub(monkeypatch):
     assert out["count"] == 2
     assert out["students"][0]["name"] == "张三"
     assert out["students"][0]["class_name"] == "1011"
-    assert out["students"][0]["status_name"] == "同意"  # 4 → 同意
-    assert out["students"][1]["status_name"] == "不同意"  # 6 → 不同意
+    assert out["students"][0]["stage"] == "二咨·父母支持"  # v2: 4 → 二咨·父母支持
+    assert out["students"][1]["stage"] == "三咨·已报星二/星三"  # v2: 3
+    assert out["students"][1]["consult3"] == ["已报星二", "已报星三"]  # 三咨多选
 
 
 def test_students_get_not_found(monkeypatch):
@@ -70,10 +73,11 @@ def test_students_get_not_found(monkeypatch):
 
 def test_students_get_by_name(monkeypatch):
     students = [
-        {"id": "1001-s01", "name": "王小明", "en_name": "", "class_id": "1001", "current_status": 7},
+        {"id": "1001-s01", "name": "王小明", "en_name": "", "class_id": "1001",
+         "current_status": 8, "consult3_statuses": []},
     ]
     classes = [{"id": "1001", "name": "1011"}]
-    logs = [{"student_id": "1001-s01", "from_status": 9, "to_status": 7, "changed_at": "2026-12-01"}]
+    logs = [{"student_id": "1001-s01", "from_status": 9, "to_status": 8, "changed_at": "2026-12-01"}]
     monkeypatch.setattr(
         xingshi.store, "get_workbench", lambda sub: _wb(students, classes, status_logs=logs)
     )
@@ -82,15 +86,18 @@ def test_students_get_by_name(monkeypatch):
 
     out = asyncio.run(xingshi.students_get(_req("c246bb7f", {"name": "王小明"})))
     assert out["student"]["name"] == "王小明"
-    assert out["student"]["status_name"] == "首次沟通"  # 7 → 首次沟通
-    assert "首次沟通" in out["status_timeline"][0]
+    assert out["student"]["stage"] == "一咨·父母知道"  # v2: 8
+    assert "一咨·父母知道" in out["status_timeline"][0]
 
 
 def test_todos_today(monkeypatch):
+    from datetime import datetime
+
+    today = datetime.now().strftime("%Y-%m-%d")
     tasks = [
-        {"text": "交材料", "date": "2026-12-10", "done": False, "time": "15:00"},
-        {"text": "昨天的事", "date": "2026-12-09", "done": False},
-        {"text": "已完成", "date": "2026-12-10", "done": True},
+        {"text": "交材料", "date": today, "done": False, "time": "15:00"},
+        {"text": "昨天的事", "date": "2020-01-01", "done": False},
+        {"text": "已完成", "date": today, "done": True},
     ]
     monkeypatch.setattr(xingshi.store, "get_workbench", lambda sub: _wb([], [], tasks))
 

@@ -278,11 +278,21 @@
 
   /* ==================== 数据 PK 榜（管理员，2026-12-06） ====================
    * 数据来自 /api/admin/rank。口径与老师端「升学」页 metricsOf 一致：
-   *   应升 den = 班级 effective_count（已剔市场连报）
-   *   升学 enrolled = 单报(st=3) + 连报(st=2)；退款不算
+   *   应升 den = 星一有效人数＋星二有效人数（剔除星一已提前报星三）
+   *   升学 enrolled = 星一单报＋星一连报＋星二新增单报，星三不参与
    * 榜单结构参照 campus-rank：Hero 大屏 + 维度切换 + 前三领奖台 + 并列名次 1,2,2,4。 */
 
-  var RANK_VIEW = { dim: 'campus', scope: 'total' };
+  var RANK_VIEW = { dim: 'campus', scope: 'total', level: 'all', period: 'total', month: '' };
+
+  function rankMonthOptions(selected) {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1, out = '';
+    for (var i = 0; i < 12; i++) {
+      var value = y + '-' + String(m).padStart(2, '0');
+      out += '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + value.replace('-', '年') + '月</option>';
+      m--; if (m < 1) { m = 12; y--; }
+    }
+    return out;
+  }
 
   function rankMedal(rank) {
     if (rank === 1) return 'background:var(--warn-soft);color:var(--warn-deep)';
@@ -305,7 +315,7 @@
     h += '<div style="background:var(--brand);color:#fff;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px">';
     h += '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">';
     h += '<div style="flex:1;min-width:220px">';
-    h += '<div style="font-size:14px;opacity:.82">集团整体升学率</div>';
+    h += '<div style="font-size:14px;opacity:.82">' + (RANK_VIEW.level === 'star2' ? '星二→星三单报率' : RANK_VIEW.level === 'star1' ? '星一升学率' : '星一＋星二综合升学率') + '</div>';
     h += '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
          '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + bigRate + '</span>' +
          '<span style="font-size:22px;opacity:.85">' + unit + '</span></div>';
@@ -313,7 +323,7 @@
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.enrolled + '</div><div style="font-size:12px;opacity:.75">已升学</div></div>';
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.den + '</div><div style="font-size:12px;opacity:.75">应升</div></div>';
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.single + '</div><div style="font-size:12px;opacity:.75">单报</div></div>';
-    h += '<div><div style="font-size:20px;font-weight:600">' + totals.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
+    if (RANK_VIEW.level !== 'star2') h += '<div><div style="font-size:20px;font-weight:600">' + totals.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
     h += '</div></div>';
     h += '<div style="flex:1;min-width:220px;border-left:1px solid rgba(255,255,255,.2);padding-left:24px">';
     h += '<div style="font-size:14px;font-weight:600;opacity:.9;margin-bottom:12px">各阶段升学进度</div>';
@@ -323,6 +333,7 @@
       h += '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">' +
            '<span>' + esc(s.name) + '</span>' +
            '<span style="opacity:.85">' + s.enrolled + ' / ' + s.den + ' · ' + s.rate_pct + '</span></div>';
+      h += '<div style="font-size:12px;opacity:.85;margin-bottom:4px">单报 ' + s.single + (s.name === '星一' ? ' · 连报 ' + s.joint : '') + '</div>';
       h += '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden">' +
            '<div style="height:100%;width:' + w + '%;background:#fff;border-radius:4px"></div></div>';
       h += '</div>';
@@ -377,10 +388,13 @@
     }
     ADMIN_VIEW.mode = 'rank';
     view.innerHTML = '<div class="empty">正在汇总升学 PK 数据…</div>';
+    if (!RANK_VIEW.month) RANK_VIEW.month = DB.today().slice(0, 7);
 
     var data = null;
     try {
-      var r = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var query = new URLSearchParams({ level: RANK_VIEW.level, period: RANK_VIEW.period });
+      if (RANK_VIEW.period === 'month') query.set('month', RANK_VIEW.month);
+      var r = await fetch('/api/admin/rank?' + query.toString(), { credentials: 'same-origin' });
       var j = await r.json();
       if (j && j.ok) data = j;
     } catch (e) {}
@@ -392,9 +406,26 @@
 
     var h = '';
     h += '<div class="pagehead"><div class="ph-txt"><h1>数据 PK 榜</h1>' +
-         '<p class="ph-sub">集团升学转化横向对比 · 按校区 / 片区 / 老师排名。应升为 0 的老师不参与排名。排除老师到「PK 配置」设置。</p></div></div>';
+         '<p class="ph-sub">' + (RANK_VIEW.period === 'month' ? esc(RANK_VIEW.month.replace('-', '年') + '月月榜') : '累计总榜') + ' · 星一：单报＋连报；星二：本级新增星三单报；星三不参与</p></div></div>';
 
+    h += '<div class="segctrl" style="margin-bottom:12px">' +
+         '<button class="' + (RANK_VIEW.period === 'month' ? 'on' : '') + '" data-rank-period="month">月榜</button>' +
+         '<button class="' + (RANK_VIEW.period === 'total' ? 'on' : '') + '" data-rank-period="total">累计总榜</button></div>';
+    if (RANK_VIEW.period === 'month') {
+      h += '<div style="margin-bottom:14px"><select class="sel" data-rank-month="1">' + rankMonthOptions(RANK_VIEW.month) + '</select></div>';
+    }
+
+    h += '<div class="segctrl" style="margin-bottom:16px">';
+    [{key:'all',name:'星一＋星二'}, {key:'star1',name:'星一班'}, {key:'star2',name:'星二班'}].forEach(function (item) {
+      h += '<button class="' + (RANK_VIEW.level === item.key ? 'on' : '') + '" data-rank-level="' + item.key + '">' + item.name + '</button>';
+    });
+    h += '</div>';
     h += rankHero(data.totals, data.stages);
+    h += '<p class="muted small">' + esc(data.denominator_basis || '') + '。按升学率排名，单报榜、连报榜按人数排名；综合率按应升人数加权。</p>';
+    if (data.totals.undated) h += '<p class="muted small">有 ' + data.totals.undated + ' 条历史升学记录缺少具体日期，暂未归入月榜。累计总榜仍按现有状态统计。</p>';
+    if (data.teachers.some(function (t) { return t.overridden; })) {
+      h += '<p class="muted small">部分老师的综合榜使用管理员人工修正值；分级榜与阶段进度使用班级自动统计值。</p>';
+    }
 
     var dims = [
       { key: 'campus', label: '校区榜', count: data.campuses.length },
@@ -418,10 +449,11 @@
     if (RANK_VIEW.dim === 'teacher') {
       var scopes = [
         { key: 'total', label: '总榜' },
-        { key: 'single', label: '单报榜' },
+        { key: 'single', label: RANK_VIEW.level === 'star2' ? '星二→星三单报榜' : '单报榜' },
         { key: 'joint', label: '连报榜' }
       ];
       h += '<div style="display:flex;gap:6px;margin-bottom:14px">';
+      scopes = scopes.filter(function (s) { return RANK_VIEW.level !== 'star2' || s.key !== 'joint'; });
       scopes.forEach(function (s) {
         var on = RANK_VIEW.scope === s.key;
         h += '<button style="padding:5px 14px;border-radius:var(--radius-btn);font-size:13px;cursor:pointer;' +
@@ -777,7 +809,7 @@
 
     var rank = null, ov = null;
     try {
-      var r1 = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var r1 = await fetch('/api/admin/rank?level=' + encodeURIComponent(RANK_VIEW.level), { credentials: 'same-origin' });
       var j1 = await r1.json();
       if (j1 && j1.ok) rank = j1;
       var r2 = await fetch('/api/admin/rank/overrides', { credentials: 'same-origin' });
@@ -904,6 +936,13 @@
   }
 
   /* 点击事件：总览点老师 → 老师页点班级 → 返回按钮回上一级 */
+  document.addEventListener('change', async function (e) {
+    var monthSelect = e.target && e.target.closest('[data-rank-month]');
+    if (!monthSelect) return;
+    RANK_VIEW.month = monthSelect.value;
+    await renderAdminRank();
+  });
+
   document.addEventListener('click', async function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
@@ -926,6 +965,20 @@
       return;
     }
 
+    var rl = t.closest('[data-rank-level]');
+    if (rl) {
+      RANK_VIEW.level = rl.getAttribute('data-rank-level');
+      RANK_VIEW.scope = 'total';
+      await renderAdminRank();
+      return;
+    }
+    var rp = t.closest('[data-rank-period]');
+    if (rp) {
+      RANK_VIEW.period = rp.getAttribute('data-rank-period') === 'month' ? 'month' : 'total';
+      RANK_VIEW.scope = 'total';
+      await renderAdminRank();
+      return;
+    }
     var rd = t.closest('[data-rank-dim]');
     if (rd) {
       RANK_VIEW.dim = rd.getAttribute('data-rank-dim');

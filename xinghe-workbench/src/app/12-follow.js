@@ -27,12 +27,12 @@
      * （结课不等于没转化，这个数字不能因为结课就变小）。 */
     var dueN = rows.filter(function (r) { return !r.closed && r.nextDate && r.nextDate <= DB.today(); }).length;
     var quietN = rows.filter(function (r) { return !r.closed && r.quietDays != null && r.quietDays >= 14; }).length;
-    var enrolledN = rows.filter(function (r) { return r.statusId === 2 || r.statusId === 3; }).length;
+    var enrolledN = rows.filter(function (r) { return r.promotion && r.promotion.enrolled; }).length;
 
     var h = '';
     /* 标题交给顶上的二级 tab；这个 segctrl 是同一份跟进数据的两种看法，保留 */
     h += '<div class="pagehead"><div class="ph-txt">' +
-         '<span class="ph-sub" style="margin-top:0">本周需跟进 ' + dueN + ' 人 · 超过 2 周没变更 ' + quietN + ' 人 · 已转化 ' + enrolledN + ' 人</span></div>' +
+         '<span class="ph-sub" style="margin-top:0">本周需跟进 ' + dueN + ' 人 · 超过 2 周没变更 ' + quietN + ' 人 · 本级已转化 ' + enrolledN + ' 人</span></div>' +
          '<div class="ph-ops"><div class="segctrl">' +
          '<button data-followview="list">列表</button>' +
          '<button class="on" data-followview="board">看板</button>' +
@@ -77,6 +77,7 @@
              (f.maker ? '<span class="fx fx-mk">创客</span>' : '') +
              (f.growth_confirmed ? '<span class="fx fx-gc">确认成长</span>' : '') + '</span>' +
              '<span class="fc-c">' + esc((classes.filter(function (c) { return c.id === r.classId; })[0] || {}).name || '') + '</span>' +
+             '<span class="fc-c">' + esc(promotionDescription(r.promotion)) + '</span>' +
              (r.nextAction ? '<span class="fc-a">' + esc(r.nextAction) + '</span>' : '') +
              '<span class="fc-m">' +
              (soon ? '<b class="fc-due">⏰ ' + esc(r.nextDate) + '</b>' : '') +

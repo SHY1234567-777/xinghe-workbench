@@ -181,9 +181,10 @@ def build_router(auth, require_user) -> APIRouter:
         return admin_overview.overview()
 
     @router.get("/admin/rank")
-    async def get_admin_rank(principal: Principal = Depends(require_admin)) -> dict:
-        """数据 PK 榜：集团总数据 + 阶段进度 + 片区榜 / 校区榜 / 老师榜（单报·连报）。"""
-        return admin_overview.rank()
+    async def get_admin_rank(level: str = "all", period: str = "total", month: str = "",
+                             principal: Principal = Depends(require_admin)) -> dict:
+        """数据 PK 榜，支持月度和累计口径。"""
+        return admin_overview.rank(level, period, month)
 
     @router.get("/admin/rank/config")
     async def get_rank_config(principal: Principal = Depends(require_admin)) -> dict:
@@ -196,9 +197,10 @@ def build_router(auth, require_user) -> APIRouter:
         return {"ok": True, "items": admin_overview._campus_list()}
 
     @router.get("/my/rank")
-    async def get_my_rank(principal: Principal = Depends(require_user)) -> dict:
+    async def get_my_rank(period: str = "total", month: str = "",
+                          principal: Principal = Depends(require_user)) -> dict:
         """老师查自己的校区排名（只返回自己的名次，不泄露他人明细）。"""
-        return admin_overview.my_rank(principal.subject)
+        return admin_overview.my_rank(principal.subject, period, month)
 
     @router.post("/admin/rank/config/regions")
     async def set_rank_regions(body: RegionsBody, principal: Principal = Depends(require_admin)) -> dict:

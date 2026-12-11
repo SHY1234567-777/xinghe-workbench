@@ -23,6 +23,7 @@ import json
 import re
 
 from . import db, store
+from .promotion import teacher_metric
 
 # 级别：与前端 TODO_LEVELS 一致
 LEVEL_NAMES = {"star1": "星1", "star2": "星2", "star3": "星3"}
@@ -378,17 +379,9 @@ def teacher_matrix(sub: str, class_id: str = "") -> dict:
 
 
 # ── 数据 PK：升学榜（2026-12-06）──────────────────────────────
-# 口径唯一真源是前端 index.html 的 metricsOf()，这里精确复刻：
-#   应升 den  = cls.effective_count（开班锁定，已剔除市场连报）
-#   升学 enrolled = 单报(st=3) + 连报(st=2)，按 revenue_class_id（业绩归属班）统计
-#   退款 st=11 / 延期 st=12 / 其他状态 不计入升学
-#   率 rate = enrolled ÷ den（den 为 0 时无定义 → 不参与排名）
-# 学生当前状态直接用主表 current_status（PK 看的是「现在」，不做历史回放）。
-
-# 前端 STATUSES：3=单报 2=连报（这两个 enrolled=true），11=退款 12=延期
-_ENROLLED_STATUS = {2, 3}
-_SINGLE_STATUS = 3
-_JOINT_STATUS = 2
+# 与工作台 promotionOutcome / metricsOf 一致：
+# 星一单报星二、连报星二星三；星二只计本级新增星三单报，提前报名者剔除；星三不参与。
+# 升学分子、分母均排除市场连报。交接保留原业绩并去除重复快照。
 
 # 阶段顺序（与前端一致）：星1 / 星2 / 星3
 _STAGE_ORDER = ["star1", "star2", "star3"]
@@ -566,73 +559,46 @@ def _save_rank_overrides(overrides: dict[str, dict]) -> None:
     store.set_config("rank_overrides", json.dumps(overrides, ensure_ascii=False))
 
 
-def _teacher_metric(payload: dict) -> dict:
-    """算一个老师的升学指标（复刻前端 metricsOf 的跨班汇总）。
-
-    返回 {single, joint, enrolled, den, refund, classes:[{id,name,level,single,joint,enrolled,den,rate}]}
-    """
-    classes = payload.get("classes", [])
-    students = payload.get("students", [])
-
-    # 按 revenue_class_id 建索引：学生归属到业绩班
-    by_rev: dict[str, list] = {}
-    for s in students:
-        rev = s.get("revenue_class_id") or s.get("class_id")
-        by_rev.setdefault(rev, []).append(s)
-
-    total = {"single": 0, "joint": 0, "enrolled": 0, "den": 0, "refund": 0, "postpone": 0, "market_joint": 0}
-    cls_rows = []
-    for c in classes:
-        cid = c.get("id")
-        den = int(c.get("effective_count") or 0)
-        single = joint = enrolled = refund = postpone = market_joint = 0
-        for s in by_rev.get(cid, []):
-            st = s.get("current_status")
-            st = int(st) if isinstance(st, int) or (isinstance(st, str) and st.isdigit()) else None
-            if st in _ENROLLED_STATUS:
-                enrolled += 1
-                if st == _SINGLE_STATUS:
-                    single += 1
-                if st == _JOINT_STATUS:
-                    joint += 1
-            elif st == 11:
-                refund += 1
-            elif st == 12:
-                postpone += 1
-            if s.get("market_joint"):
-                market_joint += 1
-        total["single"] += single
-        total["joint"] += joint
-        total["enrolled"] += enrolled
-        total["den"] += den
-        total["refund"] += refund
-        total["postpone"] += postpone
-        total["market_joint"] += market_joint
-        cls_rows.append({
-            "id": cid, "name": c.get("name", ""),
-            "level": c.get("level") or "star1",
-            "single": single, "joint": joint, "enrolled": enrolled, "den": den,
-            "refund": refund, "postpone": postpone, "market_joint": market_joint,
-        })
-    total["classes"] = cls_rows
-    return total
+def _teacher_metric(payload: dict, level: str = "all", period: str = "total", month: str = "") -> dict:
+    return teacher_metric(payload, level, period, month)
 
 
-def rank() -> dict:
+def _pk_metric(payload: dict, level: str, override: dict, period: str = "total", month: str = "") -> dict | None:
+    m = _teacher_metric(payload, level, period, month)
+    # 没有该级别的应升班级不上榜，历史人工修正也不能让星三班产生升学率。
+    if not any(c["eligible"] for c in m["classes"]):
+        return None
+    if period == "total" and level == "all" and isinstance(override.get("den"), int) and override["den"] >= 0:
+        m["den"] = override["den"]
+    if period == "total" and level == "all" and isinstance(override.get("enrolled"), int) and override["enrolled"] >= 0:
+        auto_enrolled = m["enrolled"]
+        if auto_enrolled > 0:
+            scale = override["enrolled"] / auto_enrolled
+            m["single"] = round(m["single"] * scale)
+            m["joint"] = override["enrolled"] - m["single"]
+        m["enrolled"] = override["enrolled"]
+    return m
+
+
+def rank(level: str = "all", period: str = "total", month: str = "") -> dict:
     """数据 PK 榜：集团总数据 + 阶段进度 + 片区榜 / 校区榜 / 老师榜（单报·连报）。
 
     返回：
       ok
       totals:   {single, joint, enrolled, den, rate_pct}
-      stages:   [{name, single, joint, enrolled, den, rate_pct}]  星1/星2/星3
+      stages:   [{name, single, joint, enrolled, den, rate_pct}]  星一/星二
       regions:  [{name, single, joint, enrolled, den, rate_pct, rank, teacher_count}]
       campuses: [{name, region, single, joint, enrolled, den, rate_pct, rank, teacher_count}]
       teachers: [{sub, name, campus, region, single, joint, enrolled, den, rate_pct, rank}]
       excluded: [sub, ...]  被排除的老师
     """
+    level = level if level in ("all", "star1", "star2") else "all"
+    period = period if period in ("month", "total") else "total"
+    if period == "month" and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(month or "")):
+        period, month = "total", ""
     region_map = _campus_region_map()
     excluded = _excluded_subs()
-    overrides = _rank_overrides()
+    overrides = _rank_overrides() if level == "all" and period == "total" else {}
 
     owners = list_owner_subs()
     teachers = []
@@ -650,21 +616,9 @@ def rank() -> dict:
         settings = payload.get("settings") or {}
         campus = str(settings.get("campus") or "").strip()
         region = region_map.get(campus, "")
-        m = _teacher_metric(payload)
-
-        # 管理员人工修正：override 优先于自动值
-        ov = overrides.get(sub) or {}
-        if isinstance(ov.get("den"), int) and ov["den"] >= 0:
-            m["den"] = ov["den"]
-        if isinstance(ov.get("enrolled"), int) and ov["enrolled"] >= 0:
-            # 修正 enrolled 时，single/joint 无法自动拆分，保留原自动拆分比例
-            # 仅当明确给了 single/joint 才覆盖，否则按原比例缩放
-            auto_enrolled = m["enrolled"]
-            if auto_enrolled > 0:
-                scale = ov["enrolled"] / auto_enrolled
-                m["single"] = round(m["single"] * scale)
-                m["joint"] = round(m["joint"] * scale)
-            m["enrolled"] = ov["enrolled"]
+        m = _pk_metric(payload, level, overrides.get(sub) or {}, period, month)
+        if m is None:
+            continue
 
         teachers.append({
             "sub": sub,
@@ -674,6 +628,8 @@ def rank() -> dict:
             "single": m["single"], "joint": m["joint"], "enrolled": m["enrolled"],
             "den": m["den"], "refund": m["refund"],
             "overridden": sub in overrides,
+            "prepaid": m["prepaid"],
+            "undated": m["undated"],
         })
 
     # 集团总数据
@@ -681,12 +637,14 @@ def rank() -> dict:
     t_joint = sum(t["joint"] for t in teachers)
     t_enrolled = sum(t["enrolled"] for t in teachers)
     t_den = sum(t["den"] for t in teachers)
+    t_undated = sum(t["undated"] for t in teachers)
     totals = {
         "single": t_single, "joint": t_joint, "enrolled": t_enrolled, "den": t_den,
+        "undated": t_undated,
         "rate_pct": f"{t_enrolled / t_den * 100:.1f}%" if t_den else "—",
     }
 
-    # 阶段进度（星1/星2/星3）：需要各班 level，重新按班聚合
+    # 星一/星二阶段进度使用班级自动值，人工总数无法按级别拆分。
     stage_map: dict[str, dict] = {}
     for o in owners:
         sub = o["owner_sub"]
@@ -699,7 +657,7 @@ def rank() -> dict:
             payload = json.loads(row["payload"])
         except (json.JSONDecodeError, TypeError):
             continue
-        m = _teacher_metric(payload)
+        m = _teacher_metric(payload, level, period, month)
         for c in m["classes"]:
             lv = c["level"] if c["level"] in _STAGE_ORDER else "star1"
             g = stage_map.setdefault(lv, {"single": 0, "joint": 0, "enrolled": 0, "den": 0})
@@ -708,10 +666,12 @@ def rank() -> dict:
             g["enrolled"] += c["enrolled"]
             g["den"] += c["den"]
     stages = []
-    for lv in _STAGE_ORDER:
+    for lv in ("star1", "star2"):
+        if level != "all" and lv != level:
+            continue
         g = stage_map.get(lv, {"single": 0, "joint": 0, "enrolled": 0, "den": 0})
         stages.append({
-            "name": LEVEL_NAMES.get(lv, lv),
+            "name": {"star1": "星一", "star2": "星二"}[lv],
             "single": g["single"], "joint": g["joint"], "enrolled": g["enrolled"], "den": g["den"],
             "rate_pct": f"{g['enrolled'] / g['den'] * 100:.1f}%" if g["den"] else "—",
         })
@@ -751,6 +711,10 @@ def rank() -> dict:
     return {
         "ok": True,
         "totals": totals,
+        "level": level,
+        "period": period,
+        "month": month,
+        "denominator_basis": "本月截至今日或历史月月底已开班级的应升基数" if period == "month" else "当前班级应升基数，每班只计一次",
         "stages": stages,
         "regions": regions,
         "campuses": campuses,
@@ -759,13 +723,13 @@ def rank() -> dict:
     }
 
 
-def my_rank(sub: str) -> dict:
+def my_rank(sub: str, period: str = "total", month: str = "") -> dict:
     """老师查自己的校区排名（只返回自己的名次和校区总人数，不泄露他人明细）。
 
     返回 {ok, rank, total, campus, rate_pct}；拿不到（无数据/被排除/无校区）返回 ok=True + total=0。
     """
-    region_map = _campus_region_map()
     excluded = _excluded_subs()
+    overrides = _rank_overrides()
 
     row = store.get_workbench(sub)
     if row is None:
@@ -775,6 +739,9 @@ def my_rank(sub: str) -> dict:
     except (json.JSONDecodeError, TypeError):
         return {"ok": True, "rank": 0, "total": 0, "campus": "", "rate_pct": ""}
     settings = payload.get("settings") or {}
+    period = period if period in ("month", "total") else "total"
+    if period == "month" and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", str(month or "")):
+        period, month = "total", ""
     campus = str(settings.get("campus") or "").strip()
     if not campus:
         return {"ok": True, "rank": 0, "total": 0, "campus": "", "rate_pct": ""}
@@ -795,28 +762,29 @@ def my_rank(sub: str) -> dict:
         st = p.get("settings") or {}
         if str(st.get("campus") or "").strip() != campus:
             continue
-        m = _teacher_metric(p)
+        m = _pk_metric(p, "all", overrides.get(s) or {}, period, month)
+        if m is None:
+            continue
         den = m["den"]
         enrolled = m["enrolled"]
         rate = (enrolled / den) if den else None
         same_campus.append({
             "sub": s,
+            "name": r.get("owner_name") or st.get("teacherName") or "老师",
             "rate": rate,
             "den": den,
             "enrolled": enrolled,
         })
 
-    # 有率的排前（降序），无率的排后
-    def _sk(x):
-        return (1, 0) if x["rate"] is None else (0, -round(x["rate"], 3))
-    same_campus.sort(key=_sk)
+    # 与管理员总榜使用同一套并列排名规则。
+    same_campus = _rank_rows(same_campus)
 
     total = len([x for x in same_campus if x["rate"] is not None])
     rank = 0
     mine_rate = None
-    for i, x in enumerate(same_campus):
+    for x in same_campus:
         if x["sub"] == sub and x["rate"] is not None:
-            rank = i + 1
+            rank = x["rank"]
             mine_rate = x["rate"]
             break
 
@@ -831,6 +799,8 @@ def my_rank(sub: str) -> dict:
         "rank": rank,
         "total": total,
         "campus": campus,
+        "period": period,
+        "month": month,
         "rate_pct": f"{mine_rate * 100:.1f}%" if mine_rate is not None else "",
         "campus_avg_pct": f"{campus_avg * 100:.1f}%" if campus_avg is not None else "",
         "diff_pct": f"{'+' if (diff or 0) >= 0 else ''}{diff * 100:.1f}pp" if diff is not None else "",

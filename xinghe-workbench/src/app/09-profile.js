@@ -791,19 +791,14 @@
       var dfl = d.flags || {};
       h += '<div class="panel" style="background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;border-left:3px solid var(--brand)">';
       DB.STAGE_GROUPS.forEach(function (g) {
-        /* 三咨组（2026-12-10）：不让人直接点「单报 / 连报」了，
-         * 改成勾「已报级别」星一/星二/星三，单报还是连报由数据层自动判。
-         * 老师只需要回答「这个学生交钱报了哪几级」，不用自己换算。 */
         if (g.name === '三咨') {
-          var lvSel = d.enrollLevels || [];
-          var dk = d.enrollKind || DB.enrollKindOf(lvSel, d.classStar);
-          h += '<div class="prow"><span class="plabel">已报级别</span>';
-          DB.STAR_LEVELS.forEach(function (x) {
-            var on = lvSel.indexOf(x) >= 0;
-            h += '<button class="fb' + (on ? ' on' : '') + '" data-setlvl="' + x + '"' +
-                 ' title="勾上表示这个学生已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+          var selected = d.consult3 || [];
+          h += '<div class="prow"><span class="plabel">三咨</span>';
+          DB.CONSULT3_OPTIONS.forEach(function (x) {
+            var on = selected.indexOf(x) >= 0;
+            h += '<button class="fb' + (on ? ' on' : '') + '" data-setc3="' + x + '" aria-pressed="' + on + '"' +
+                 ' title="' + (x === '连报' ? '在星一阶段连续报了星二和星三' : x + '（可多选）') + '">' + x + (on ? ' ✓' : '') + '</button>';
           });
-          h += '<span class="lvlkind' + (dk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(dk) + '</span>';
           h += '</div>';
           return;
         }
@@ -830,7 +825,14 @@
       h += '</div>';
       /* 升学时间：单报/连报必须填。快捷归期 + 具体日期选填。
        * 当老师正要点单报/连报（S.promotingTo），或当前已是单报/连报时展开。 */
-      var isEnroll = (d.statusId === 3 || d.statusId === 2);
+      h += '<div class="pnote">' + esc(promotionDescription(d.promotion)) + '</div>';
+      if (d.promotion && d.promotion.level === 1) {
+        h += '<div class="prow"><span class="plabel">星三归属</span>' +
+          '<button class="fb' + (d.promotion.prepaid ? ' on' : '') + '" data-prepaid="1">星一已提前报名</button>' +
+          '<button class="fb' + (!d.promotion.prepaid ? ' on' : '') + '" data-prepaid="0">星二阶段报名</button></div>' +
+          '<div class="hint">历史记录不完整时可在此修正；提前报名者不计星二升学率的分子、分母。</div>';
+      }
+      var isEnroll = d.promotion && d.promotion.enrolled;
       var wantPromote = (S.promotingTo === 3 || S.promotingTo === 2);
       if (isEnroll || wantPromote) {
         var curTerm = DB.currentTerm();
@@ -848,7 +850,7 @@
         h += '<div class="hint">选「' + curTerm + '」或「' + nextTerm + '」快捷归期即可；要精确就再选日期。</div>';
         h += '</div></div>';
       }
-      h += '<div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点一下即选中，改完点「确认改动」才收起；记录写进「状态时间线」，不可删改。</div>' +
+      h += '<div class="pnote">三咨可多选；「连报」表示在星一阶段连续报了星二和星三。其他阶段单选；「确认成长」、市场连报和创客可与阶段同时存在。点一下即保存，改完点「确认改动」收起；记录写进「状态时间线」。</div>' +
            '<div class="pdone"><button class="btn-main" data-done="1">确认改动</button></div></div>';
     }
 

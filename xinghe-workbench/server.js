@@ -130,7 +130,8 @@ async function parseTemplate(dsCfg, kind, raw) {
       '只输出 JSON 本体（第一个字符是 {，最后一个字符是 }），格式为 {"summary":"按顺序的字段清单，每行一个字段，用「字段名（别名）：说明」的格式"}';
   }
   const user = '模板原文如下：\n\n' + text.slice(0, 6000);
-  const r = await ai.chatRaw(dsCfg, system, user, 1200);
+  /* 模板解读使用推理型模型时，1200 token 可能被内部推理耗尽，留不下最终 JSON。 */
+  const r = await ai.chatRaw(dsCfg, system, user, 4000, 60000);
   if (!r.ok) return { ok: false, code: r.code, message: r.message };
   const summary = String((r.data && r.data.summary) || '').trim();
   if (!summary) return { ok: false, message: 'AI 没解读出内容，换个更完整的模板原文再试' };
@@ -756,7 +757,7 @@ const server = http.createServer(async function (req, res) {
     return;
   }
 
-  /* 视觉识别（读图片里的表格）：前端把图片转 base64 发来，视觉模型读成文字。
+  /* 视觉识别：前端把图片转 base64 发来，可附带老师的识别要求。
    * 这里只负责「看图识字」，不碰业务数据；识别出的文字由前端交回 DeepSeek 走现有流程。 */
   if (url === '/ai/vision') {
     const img = String(payload.image || '').replace(/^data:image\/[a-z]+;base64,/, '');
@@ -769,7 +770,8 @@ const server = http.createServer(async function (req, res) {
       return;
     }
     const mime = String(payload.mime || 'image/png');
-    const r = await ai.readImage(cfg.vision, img, mime);
+    const prompt = String(payload.prompt || '').slice(0, 4000);
+    const r = await ai.readImage(cfg.vision, img, mime, prompt);
     if (!r.ok) {
       sendJSON(res, 200, { ok: false, code: 'Vision', message: r.message }, origin);
       return;

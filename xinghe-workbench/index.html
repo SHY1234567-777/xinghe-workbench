@@ -7,7 +7,7 @@
 <title>星禾·教师智能工作台</title>
 <!-- 构建号：本地版启动时拿它跟云端比对，不一样就自动换成云端最新页面。
      只由 build-single.js 注入，手改无效。 -->
-<meta name="app-build" content="20261210.1512">
+<meta name="app-build" content="20261211.1752">
 
 <!-- PWA：能「添加到主屏幕」，装完就是全屏运行，没有浏览器地址栏 -->
 <link rel="manifest" href="./manifest.json">
@@ -3592,9 +3592,14 @@
   .ai-ops{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
   .ai-empty{margin:auto;text-align:center;color:var(--ink-3);font-size:15.5px;line-height:1.9}
   .ai-inputbar{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:rgba(255,255,255,.6)}
-  .ai-inputbar textarea{flex:1;resize:none;height:64px;border:1px solid var(--line);border-radius:10px;
+  .ai-composer{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px}
+  .ai-inputbar textarea{width:100%;resize:none;height:64px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;
     padding:9px 11px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink);outline:none}
   .ai-inputbar textarea:focus{border-color:var(--warn-line)}
+  .ai-attachments{display:flex;flex-wrap:wrap;gap:6px}
+  .ai-attachment{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);font-size:13px}
+  .ai-attachment{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ai-attachment button{flex:none;border:0;background:transparent;color:var(--ink-3);font-size:17px;line-height:1;cursor:pointer;padding:0 2px}
   /* 拖拽文件到输入框时的高亮提示 */
   .ai-inputbar.ai-dragging{outline:2px dashed var(--accent);outline-offset:-6px;background:rgba(240,247,255,.85)}
   .ai-inputbar.ai-dragging textarea{border-color:var(--accent);background:#F4F9FF}
@@ -5406,6 +5411,19 @@ button.hclass:hover,.pcard:hover{
   .rp-warn{flex-basis:100%;margin-top:2px;padding:9px 12px;border-radius:8px;
            font-size:13px;line-height:1.6;background:rgba(192,86,63,.07);color:var(--danger)}
 
+  /* 星使引导卡（2026-12-11）：提醒/问答/读写的新通道，先验证阶段只做跳转引导 */
+  .rp-xingshi{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+              padding:14px 18px;margin-bottom:16px;
+              background:linear-gradient(100deg,rgba(110,140,102,.10),rgba(110,140,102,.03));
+              border-color:rgba(110,140,102,.32)}
+  .rp-xs-logo{flex:none;width:44px;height:44px;border-radius:12px;object-fit:cover;
+              box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .rp-xs-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:220px}
+  .rp-xs-txt b{font-size:14.5px;color:var(--ink)}
+  .rp-xs-txt span{font-size:12.5px;line-height:1.6;color:var(--ink-3)}
+  .rp-xs-btn{flex:none;white-space:nowrap;text-decoration:none;display:inline-flex;
+             align-items:center;justify-content:center}
+
   .rp-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px;align-items:start}
   .rp-card{padding:18px 20px}
   .rp-card-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -6703,17 +6721,32 @@ body.login-mode .topbar{display:none}
 
 /* ---------- 3. 我的班级：行式布局（桌面端；窄屏保持卡片网格） ---------- */
 @media (min-width:1001px){
-  .hclasses{display:flex;flex-direction:column;gap:10px}
+  .hclasses{display:flex;flex-direction:column;gap:12px}
   .hclass{
-    flex-direction:row;align-items:center;gap:18px;
-    padding:13px 18px;border-radius:8px;min-width:0;
+    display:grid;grid-template-columns:minmax(230px,1.1fr) minmax(340px,1.45fr) minmax(190px,.8fr) 12px;
+    align-items:center;column-gap:26px;
+    padding:18px 24px;border-radius:12px;min-width:0;min-height:88px;
   }
-  .hcl-n{width:150px;flex:none}
-  .hcl-m{flex:1;min-width:0}
-  .hcl-t{margin-left:auto;flex:none}
+  .hcl-id{display:flex;flex-direction:column;gap:7px;min-width:0}
+  .hcl-title{display:flex;align-items:center;gap:9px;min-width:0;flex-wrap:wrap}
+  .hcl-n{font-size:19px;line-height:1.25}
+  .hcl-star{font-style:normal;font-size:13px;font-weight:700;line-height:1;padding:6px 10px;border-radius:999px;color:var(--brand-deep);background:rgba(var(--brand-rgb),.1);white-space:nowrap}
+  .hcl-closed{font-size:12px;padding:4px 8px}
+  .hcl-meta{font-size:13px;line-height:1.35;white-space:normal;color:var(--ink-4)}
+  .hcl-m{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;font-size:14px;line-height:1.45;min-width:0}
+  .hcl-m span{white-space:nowrap}
+  .hcl-m b{font-size:17px;color:var(--ink);font-weight:700}
+  .hclass.closed .hcl-m b{color:var(--ink-3)}
+  .hcl-t{justify-self:end;text-align:right;font-size:14px;line-height:1.4;white-space:normal;max-width:210px}
   /* 概念图：行尾有“›”箭头提示可点 */
-  .hclass::after{content:"›";margin-left:14px;color:var(--ink-3);font-size:16px;flex:none}
+  .hclass::after{content:"›";margin-left:0;color:var(--ink-3);font-size:20px;justify-self:end}
   .hclass:hover{transform:none}
+}
+
+@media (min-width:1001px) and (max-width:1280px){
+  .hclass{grid-template-columns:minmax(190px,.9fr) minmax(290px,1.35fr) minmax(160px,.75fr) 10px;column-gap:16px;padding:16px 18px}
+  .hcl-m{gap:6px 12px;font-size:13px}
+  .hcl-m b{font-size:15px}
 }
 
 /* ---------- 4. 侧栏品牌区：标题 + 绿色短线 + 副标题（概念图样式） ---------- */
@@ -6728,6 +6761,8 @@ body.login-mode .topbar{display:none}
   font-size:10.5px;font-weight:500;color:var(--ink-3);
   letter-spacing:1.5px;white-space:nowrap;
 }
+.class-level-edit{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.class-level-edit .sel{height:30px;padding:0 9px;font-size:14px;min-width:76px}
 @media (max-width:1000px){
   .brand-sub{display:none}
   #brandName::after{display:none}
@@ -7201,8 +7236,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   ];
 
   /* ================= 状态模型 v2（2026-11-27） =================
-   * 一个「主阶段」（互斥，8 个取值）+ 两个「独立标记」（市场连报 / 创客）。
-   * 标记可以跟任意阶段同时存在；阶段之间互斥，同一时间只能有一个。
+   * 一个「主阶段」（8 个统计取值）+ 三咨多选 + 独立标记。
+   * 三咨可选已报星二、已报星三、连报；其他阶段互斥，标记可与阶段共存。
    *
    * 刻意沿用老 12 态的 id，不重新编号 —— 历史日志、云端数据、手机 App
    * 都不用改，改的只是「这个 id 叫什么 / 算不算已报名 / 什么颜色」：
@@ -7220,7 +7255,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     { id: 8,  key: 'c1_aware',    name: '一咨·父母知道',   short: '父母知道',   group: '一咨', order: 2, enrolled: false, urgent: false },
     { id: 6,  key: 'c2_oppose',   name: '二咨·父母不支持', short: '父母不支持', group: '二咨', order: 3, enrolled: false, urgent: true  },
     { id: 4,  key: 'c2_support',  name: '二咨·父母支持',   short: '父母支持',   group: '二咨', order: 4, enrolled: false, urgent: false },
-    { id: 3,  key: 'c3_single',   name: '三咨·单报',       short: '单报',       group: '三咨', order: 5, enrolled: true,  urgent: false },
+    { id: 3,  key: 'c3_single',   name: '三咨·已报星二/星三', short: '已报星二/星三', group: '三咨', order: 5, enrolled: true,  urgent: false },
     { id: 2,  key: 'c3_joint',    name: '三咨·连报',       short: '连报',       group: '三咨', order: 6, enrolled: true,  urgent: false },
     { id: 11, key: 'sp_refund',   name: '退款',            short: '退款',       group: '特殊', order: 7, enrolled: false, urgent: false },
     { id: 12, key: 'sp_postpone', name: '延期',            short: '延期',       group: '特殊', order: 8, enrolled: false, urgent: false }
@@ -7291,22 +7326,93 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     { key: 'sp', name: '特殊' }
   ];
 
-  /* ================= 已报级别（2026-12-10） =================
-   * 三咨组的「单报 / 连报」不再让老师直接点，改成勾「已报级别」：
-   * 星一 / 星二 / 星三，可多选，表示这个学生已经交钱报名的级别。
-   *
-   * 单报还是连报由「超出本班级别的个数」推出来 —— 这是唯一口径：
-   *   星一班 + 星二            → 单报（往后只续了一级）
-   *   星一班 + 星二 + 星三     → 连报（往后连报两级）
-   *   星二班 + 星三            → 单报（星二阶段只续了星三一级）
-   *   星二班 + 星二 + 星三     → 单报（星二本身算「当前」，不算往后）
-   *   星三班 + 星三            → 单报（末级班，勾了就是报名）
-   *   一级都没往后续           → 不算已报名，阶段保持原样
-   *
-   * 班级没定级（level 认不出来）时退化成按勾选个数判：1 个单报、2 个以上连报，
-   * 这样至少不会把报名的人算成没报名。 */
+  /* ================= 已报级别与三咨 =================
+   * 新建学生只选星一/星二/星三中的一级，默认星一，不据此自动推进三咨。
+   * 旧的 enroll_levels 和单报/连报转换函数保留，兼容历史数据及旧接口。
+   * 新界面使用 consult3_statuses 独立记录三个可多选状态。 */
   var STAR_LEVELS = ['星一', '星二', '星三'];
   var STAR_ORDER = { '星一': 0, '星二': 1, '星三': 2 };
+
+  /* 三咨可多选，和建档时的已报级别分别保存。
+   * current_status 保留 2/3，供历史阶段和升学统计按学生去重。 */
+  var CONSULT3_OPTIONS = ['已报星二', '已报星三', '连报'];
+  function normalizeConsult3(list) {
+    return CONSULT3_OPTIONS.filter(function (x) { return Array.isArray(list) && list.indexOf(x) >= 0; });
+  }
+  function consult3Stage(list, classStar) {
+    var selected = normalizeConsult3(list);
+    var both = selected.indexOf('已报星二') >= 0 && selected.indexOf('已报星三') >= 0;
+    return selected.indexOf('连报') >= 0 || (classStar !== 1 && both) ? 2 : (selected.length ? 3 : 0);
+  }
+  function consult3Of(s) {
+    if (!s) return [];
+    var cls = (db.classes || []).filter(function (c) { return c.id === s.class_id; })[0];
+    return promotionSelections(s, cls);
+  }
+
+  function studentStatusName(s, st) {
+    var selected = consult3Of(s);
+    return (st === 2 || st === 3) && selected.length ? '三咨·' + selected.join('、') : stageOf(st).name;
+  }
+
+  /* 升学按业绩班级的级别解释，不能只看旧的 current_status=2/3。 */
+  function promotionLevel(cls) {
+    var i = classStarIndex(cls && cls.level);
+    if (i < 0) i = classStarIndex(cls && cls.name);
+    return i < 0 ? 0 : i;
+  }
+  function promotionSelections(s, cls, status) {
+    var st = stageIdOf(status == null ? (s.current_status == null ? s.initial_status : s.current_status) : status);
+    if (st !== 2 && st !== 3) return [];
+    if (Array.isArray(s.consult3_statuses)) return normalizeConsult3(s.consult3_statuses);
+    if (st === 2) return ['连报'];
+    var lv = Array.isArray(s.enroll_levels) ? s.enroll_levels : levelsFromLegacyLabel(s.enroll_level);
+    if (promotionLevel(cls) === 1) {
+      return lv.indexOf('星三') >= 0 || !lv.length ? ['已报星二', '已报星三'] : ['已报星二'];
+    }
+    var out = [];
+    if (lv.indexOf('星二') >= 0) out.push('已报星二');
+    if (lv.indexOf('星三') >= 0) out.push('已报星三');
+    return out.length ? out : ['已报星二'];
+  }
+  function star3Prepaid(s, cls) {
+    if (promotionLevel(cls) !== 1) return false;
+    if (typeof s.star3_prepaid === 'boolean') return s.star3_prepaid;
+    if (Array.isArray(s.entry_consult3)) {
+      return s.entry_consult3.indexOf('连报') >= 0 || s.entry_consult3.indexOf('已报星三') >= 0;
+    }
+    /* 无交接记录的历史双级别按星二新增单报；明确「连报」才按提前报名。 */
+    if (Array.isArray(s.consult3_statuses)) return s.consult3_statuses.indexOf('连报') >= 0;
+    return +s.current_status === 2 || +s.initial_status === 2;
+  }
+  function promotionOutcome(s, cls, status) {
+    var level = promotionLevel(cls), selected = promotionSelections(s, cls, status);
+    var prepaid = star3Prepaid(s, cls);
+    var eligible = level !== 2 && !s.market_joint && !prepaid;
+    var kind = 'none';
+    if (eligible && level === 0) {
+      if (selected.indexOf('连报') >= 0 || (selected.indexOf('已报星二') >= 0 && selected.indexOf('已报星三') >= 0)) kind = 'joint';
+      else if (selected.indexOf('已报星二') >= 0) kind = 'single';
+    } else if (eligible && level === 1 && selected.indexOf('已报星三') >= 0) kind = 'single';
+    return { level: level, eligible: eligible, prepaid: prepaid, kind: kind, enrolled: kind !== 'none',
+      incomplete: eligible && level === 0 && selected.length === 1 && selected[0] === '已报星三' };
+  }
+
+  function promotionSnapshot(s, cls) {
+    return { studentId: s.id, name: s.name, at: todayStr(), status: s.current_status,
+      consult3_statuses: promotionSelections(s, cls), market_joint: !!s.market_joint,
+      star3_prepaid: star3Prepaid(s, cls), promoted_term: s.promoted_term || '', promoted_at: s.promoted_at || '' };
+  }
+  function enterPromotionClass(s, fromCls, toCls) {
+    var selected = promotionSelections(s, fromCls);
+    var sameLevel = promotionLevel(fromCls) === promotionLevel(toCls);
+    var oldPrepaid = star3Prepaid(s, fromCls);
+    s.consult3_statuses = selected;
+    s.entry_consult3 = selected.slice();
+    s.star3_prepaid = promotionLevel(toCls) === 1 && (sameLevel ? oldPrepaid
+      : selected.indexOf('连报') >= 0 || selected.indexOf('已报星三') >= 0);
+    if (!sameLevel) { s.promoted_term = ''; s.promoted_at = ''; }
+  }
 
   /* 班级 level 字段（star1/star2/star3）或班名 → 0/1/2，认不出返回 -1 */
   function classStarIndex(level) {
@@ -8427,6 +8533,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return out;
   }
 
+  function compactStudentMatchName(value) {
+    return String(value || '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+  }
+
   /* 名称匹配：别名 > 全名 > 英文名 > 包含关系。
    * 返回每一项带 studentId（可能为 null，等人工指定）。 */
   function matchHomeworkNames(parsed, classId, students, aliases, taskCountOverride) {
@@ -8438,6 +8548,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     else if (parsed && parsed.taskCount) need = +parsed.taskCount || 0;
     var list = parsed.entries.map(function (e) {
       var hit = null;
+      var entryName = compactStudentMatchName(e.name);
 
       /* 1. 记住过的别名 */
       var aliasKey = classId + '||' + e.name;
@@ -8447,16 +8558,19 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
       /* 2/3. 全名或英文名完全相同 */
       if (!hit) {
-        hit = mine.filter(function (s) {
-          return s.name === e.name || (s.en_name && s.en_name.toLowerCase() === e.name.toLowerCase());
-        })[0] || null;
+        var exact = mine.filter(function (s) {
+          return entryName && (compactStudentMatchName(s.name) === entryName ||
+            (compactStudentMatchName(s.en_name).length >= 3 && compactStudentMatchName(s.en_name) === entryName));
+        });
+        if (exact.length === 1) hit = exact[0];
       }
 
       /* 4. 包含关系：接龙表用「欣怡」对应系统里的「张欣怡」
        *    只在唯一命中时才算，避免「宇轩」同时吃掉两个同名学生 */
-      if (!hit && e.name.length >= 2) {
+      if (!hit && entryName.length >= 2) {
         var cands = mine.filter(function (s) {
-          return s.name.indexOf(e.name) >= 0 || e.name.indexOf(s.name) >= 0;
+          var rosterName = compactStudentMatchName(s.name);
+          return rosterName && (rosterName.indexOf(entryName) >= 0 || entryName.indexOf(rosterName) >= 0);
         });
         if (cands.length === 1) hit = cands[0];
       }
@@ -8744,7 +8858,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     var mine = db.students.filter(function (s) { return s.class_id === classId; });
     /* 已经整班升上去的人还留在本班的账上：
      * 不然人一走，分母缩水，升学率会凭空变高，历史数据就废了。 */
-    var out = cls.transfers_out || [];
+    var out = (cls.transfers_out || []).filter(function (t) { return !mine.some(function (s) { return s.id === t.studentId; }); });
     var mj = 0;
     mine.forEach(function (s) { if (s.market_joint) mj += 1; });
     out.forEach(function (t) { if (t.market_joint || +t.status === 1) mj += 1; });
@@ -9988,6 +10102,19 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return out;
   }
 
+  /* 班级所属学期：认新标签和旧有效标签；旧占位值（如 t1）按开班日期回退。
+   * 旧开关仍用于识别历史上明确移出学期的班；none 是明确排除标记。 */
+  function classTermOf(cls) {
+    var tag = String((cls && cls.term_id) || '').trim();
+    if (tag === 'none') return 'none';
+    if (/^\d{4}(春|秋)$/.test(String(tag || ''))) return String(tag);
+    var oldTag = String((cls && cls.term) || '').trim();
+    if (oldTag === 'none') return 'none';
+    if (/^\d{4}(春|秋)$/.test(oldTag)) return oldTag;
+    if (cls && cls.in_term === false) return 'none';
+    return termOf(cls && cls.open_date) || termOf(cls && cls.start_date) || '';
+  }
+
   /* 一条日志 → 人话。阶段日志显示状态名，标记日志显示「市场连报 否 → 是」。 */
   function logText(l) {
     var dim = l.dim || 'stage';
@@ -10004,7 +10131,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     if (dim !== 'stage') {
       var f = null;
       for (var i = 0; i < FLAGS.length; i++) if (FLAGS[i].key === dim) f = FLAGS[i];
-      var nm = f ? f.name : dim;
+      var nm = f ? f.name : (dim === 'star3_prepaid' ? '星一已提前报星三' : dim);
       return {
         dim: dim,
         from: nm + ' ' + (l.from_status ? '是' : '否'),
@@ -10014,8 +10141,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     }
     return {
       dim: 'stage',
-      from: stageOf(l.from_status).name,
-      to: stageOf(l.to_status).name,
+      from: l.from_consult3 && l.from_consult3.length ? '三咨·' + l.from_consult3.join('、') : stageOf(l.from_status).name,
+      to: l.to_consult3 && l.to_consult3.length ? '三咨·' + l.to_consult3.join('、') : stageOf(l.to_status).name,
       at: l.changed_at
     };
   }
@@ -10023,148 +10150,208 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   function groupLogs() {
     ensure();
     var map = {};
-    db.status_logs.forEach(function (l) {
+    var order = {};
+    db.status_logs.forEach(function (l, index) {
+      order[l.id] = index;
       (map[l.student_id] || (map[l.student_id] = [])).push(l);
     });
     Object.keys(map).forEach(function (k) {
-      map[k].sort(function (a, b) { return a.changed_at < b.changed_at ? -1 : 1; });
+      map[k].sort(function (a, b) {
+        if (a.changed_at !== b.changed_at) return a.changed_at < b.changed_at ? -1 : 1;
+        return (order[a.id] || 0) - (order[b.id] || 0);
+      });
     });
     return map;
   }
 
-  /* 单班指标。
-   * den 用锁定的 effective_count，绝不重算。
-   * enrolled / single / joint 按 revenue_class_id 统计（业绩归属）。
-   * 退款 / 延期 / 市场连报 / 创客 按 class_id 统计（人确实在这个班）。 */
+  /* 转出快照只在原记录已离开业绩班时补计，跨老师交接原班保留的人不重复计数。 */
+  function promotionRecords(cls, students, cutoff) {
+    var rows = [], seen = {};
+    (students || []).forEach(function (s) {
+      if ((s.revenue_class_id || s.class_id) !== cls.id) return;
+      rows.push(s); seen[s.id] = true;
+    });
+    (cls.transfers_out || []).forEach(function (t) {
+      if (seen[t.studentId] || (t.at && cutoff && t.at > cutoff)) return;
+      seen[t.studentId] = true;
+      var copy = Object.assign({}, t, { id: t.studentId, current_status: t.status, initial_status: t.status, snapshot: true });
+      if (+t.status === 1) copy.market_joint = true;
+      rows.push(copy);
+    });
+    return rows;
+  }
+  function promotionAt(s, cls, logsByStudent, cutoff) {
+    var copy = Object.assign({}, s);
+    if (!s.snapshot) {
+      copy.current_status = statusAt(s, logsByStudent, cutoff);
+      var studentLogs = logsByStudent[s.id] || [];
+      var prepaidLogs = studentLogs.filter(function (l) { return l.dim === 'star3_prepaid'; });
+      var prepaidAtCutoff = prepaidLogs.filter(function (l) { return l.changed_at <= cutoff; });
+      if (prepaidAtCutoff.length) copy.star3_prepaid = !!prepaidAtCutoff[prepaidAtCutoff.length - 1].to_status;
+      else if (prepaidLogs.length) delete copy.star3_prepaid;
+      var relevant = studentLogs.filter(function (l) { return (l.dim || 'stage') === 'stage'; });
+      var past = relevant.filter(function (l) { return l.changed_at <= cutoff; });
+      if (relevant.some(function (l) { return l.changed_at > cutoff; })) {
+        var last = past[past.length - 1], first = relevant[0];
+        var choices = last ? last.to_consult3 : first && first.from_consult3;
+        if (Array.isArray(choices)) copy.consult3_statuses = choices;
+        else delete copy.consult3_statuses;
+      }
+    }
+    return promotionOutcome(copy, cls);
+  }
+  function promotionDateAt(s, cls, logsByStudent, cutoff) {
+    var logs = (logsByStudent[s.id] || []).filter(function (l) {
+      return (l.dim || 'stage') === 'stage' && l.changed_at <= cutoff;
+    });
+    var copy = Object.assign({}, s), earnedAt = '', wasEnrolled = false;
+    if (logs.length) {
+      var first = logs[0];
+      copy.current_status = first.from_status;
+      if (Array.isArray(first.from_consult3)) copy.consult3_statuses = first.from_consult3;
+      wasEnrolled = promotionOutcome(copy, cls).enrolled;
+      logs.forEach(function (log) {
+        copy.current_status = log.to_status;
+        if (Array.isArray(log.to_consult3)) copy.consult3_statuses = log.to_consult3;
+        var nowEnrolled = promotionOutcome(copy, cls).enrolled;
+        if (nowEnrolled && !wasEnrolled) earnedAt = log.changed_at;
+        wasEnrolled = nowEnrolled;
+      });
+    }
+    if (earnedAt) return earnedAt;
+    var corrections = (logsByStudent[s.id] || []).filter(function (log) {
+      return log.dim === 'star3_prepaid' && !log.to_status && log.changed_at <= cutoff;
+    });
+    if (corrections.length) return corrections[corrections.length - 1].changed_at;
+    return s.promoted_at || (s.snapshot ? s.at : '') || '';
+  }
   function metricsOf(cls, logsByStudent, cutoff) {
     ensure();
-    var m = {
-      id: cls.id, name: cls.name, note: cls.note,
-      total: cls.total_students,
-      den: cls.effective_count,
-      marketJoint: 0, maker: 0, enrolled: 0, single: 0, joint: 0,
-      refund: 0, postpone: 0, crossBorderEnrolled: 0
-    };
-    db.students.forEach(function (s) {
-      var st = statusAt(s, logsByStudent, cutoff);
-      var info = STATUS_BY_ID[st];
-      var fl = flagsOf(s);
-      if (s.revenue_class_id === cls.id && info.enrolled) {
-        m.enrolled += 1;
-        if (st === 3) m.single += 1;
-        if (st === 2) m.joint += 1;
-        if (s.class_id !== cls.id) m.crossBorderEnrolled += 1;
-      }
-      if (s.class_id === cls.id) {
-        if (fl.market_joint) m.marketJoint += 1;
-        if (fl.maker) m.maker += 1;
-        if (st === 11) m.refund += 1;
-        if (st === 12) m.postpone += 1;
-      }
+    var level = promotionLevel(cls), c = cutoff || todayStr();
+    var rows = promotionRecords(cls, db.students, c);
+    var m = { id: cls.id, name: cls.name, note: cls.note, level: 'star' + (level + 1), promotionLevel: 'star' + (level + 1),
+      total: cls.total_students || 0, den: cls.effective_count || 0, eligible: level !== 2,
+      marketJoint: 0, maker: 0, enrolled: 0, single: 0, joint: 0, prepaid: 0,
+      refund: 0, postpone: 0, incomplete: 0, crossBorderEnrolled: 0, transferredOut: 0 };
+    rows.forEach(function (s) {
+      var result = promotionAt(s, cls, logsByStudent, c);
+      var st = s.snapshot ? +s.current_status : statusAt(s, logsByStudent, c);
+      if (s.market_joint) m.marketJoint++;
+      if (s.maker) m.maker++;
+      if (st === 11) m.refund++;
+      if (st === 12) m.postpone++;
+      if (result.prepaid && !s.market_joint) m.prepaid++;
+      if (result.incomplete) m.incomplete++;
+      if (!result.enrolled) return;
+      m.enrolled++; m[result.kind]++;
+      if (s.snapshot) m.transferredOut++;
+      else if (s.class_id !== cls.id) m.crossBorderEnrolled++;
     });
-    /* 转出去的人（整班升学）：他们的报名算本班的成绩 */
-    (cls.transfers_out || []).forEach(function (t) {
-      if (t.at && cutoff && t.at > cutoff) return;
-      var tStage = stageIdOf(t.status);
-      var info2 = STATUS_BY_ID[tStage];
-      /* 老快照里市场连报是 status=1，新快照写 market_joint:true */
-      if (t.market_joint || +t.status === 1) { m.marketJoint += 1; return; }
-      if (!info2 || !info2.enrolled) return;
-      m.enrolled += 1;
-      if (tStage === 3) m.single += 1;
-      if (tStage === 2) m.joint += 1;
-      m.transferredOut = (m.transferredOut || 0) + 1;
-    });
-    m.transferredOut = m.transferredOut || 0;
-    m.rate = m.den ? m.enrolled / m.den : 0;
-    m.refundRate = m.den ? m.refund / m.den : 0;
+    m.den = level === 2 ? 0 : Math.max(0, m.den - m.prepaid);
+    m.unenrolled = Math.max(0, m.den - m.enrolled);
+    m.rate = m.eligible && m.den ? m.enrolled / m.den : null;
+    m.singleRate = m.eligible && m.den ? m.single / m.den : null;
+    m.jointRate = level === 0 && m.den ? m.joint / m.den : null;
+    m.refundRate = m.den ? m.refund / m.den : null;
     return m;
   }
 
-  /* ================= 学期升学率（按学生升学时间归学期）=================
-   * 与班级升学率是两个独立概念：
-   *   - 班级升学率：人属于哪个班，就看哪个班。
-   *   - 学期升学率：人什么时候升的学，就归到哪个学期（跟他在哪个班无关）。
-   *
-   * 口径（最终锁定）：
-   *   分子 = 本学期内升学的学生数（按 promoted_term 归，市场连报剔除）
-   *   分母 = 计入本学期的班 effective_count 之和（市场连报已由 recalcClass 剔除）
-   *
-   * 班级归学期：cls.term_id 存学期标签（'2026秋'），可由老师手动改。
-   * 学生归学期：s.promoted_term（单报/连报时必填，退回清空）。 */
+  /* 学期分母按班归期，分子按本级升学时间归期；星三不参与任何升学分子分母。 */
   function termMetricsOf(classes, students, cutoff) {
     ensure();
-    var c = cutoff || todayStr();
-    var out = {};   /* { '2026秋': {den, enrolled, single, joint, classes}, ... } */
-
-    /* 分母：按班级归学期，累加 effective_count */
+    var c = cutoff || todayStr(), out = {}, logsByStudent = groupLogs();
+    function bucket(tag) {
+      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0, classes: 0,
+        star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0, prepaid: 0 };
+      return out[tag];
+    }
     classes.forEach(function (cls) {
-      var tag = cls.term_id || cls.term;
-      if (tag === 'none') return;   /* 老师明确设为「不算任何学期」 */
-      /* 兼容老数据：没有 term_id 时，退回按开班日期归学期 */
-      if (!tag) tag = termOf(cls.open_date || cls.start_date);
-      if (!tag) return;
-      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
-      out[tag].den += (cls.effective_count || 0);
-      out[tag].classes += 1;
-    });
-
-    /* 分子：按学生的升学时间归学期，市场连报剔除 */
-    var logsByStudent = groupLogs();
-    students.forEach(function (s) {
-      var st = statusAt(s, logsByStudent, c);
-      var info = STATUS_BY_ID[st];
-      if (!info || !info.enrolled) return;   /* 只看当前是单报/连报的 */
-      var fl = flagsOf(s);
-      if (fl.market_joint) return;           /* 市场连报不算 */
-      /* 归学期：优先用 promoted_term，退回用 promoted_at 推，再退回用状态变更日推 */
-      var tag = s.promoted_term;
-      if (!tag && s.promoted_at) tag = termOf(s.promoted_at);
-      if (!tag) {
-        /* 老数据没填升学时间：尝试用最近一次切到单报/连报的日志日期 */
-        var logs = (logsByStudent[s.id] || []).slice().reverse();
-        for (var i = 0; i < logs.length; i++) {
-          if ((logs[i].dim || 'stage') === 'stage' && (logs[i].to_status === 3 || logs[i].to_status === 2)) {
-            tag = termOf(logs[i].changed_at);
-            break;
+      var level = promotionLevel(cls);
+      if (level === 2) return;
+      var classTag = classTermOf(cls), m = metricsOf(cls, logsByStudent, c);
+      if (classTag && classTag !== 'none') {
+        var b = bucket(classTag);
+        b.den += m.den; b.classes++; b.refund += m.refund; b.postpone += m.postpone; b.prepaid += m.prepaid;
+        b[level === 0 ? 'star1Den' : 'star2Den'] += m.den;
+      }
+      promotionRecords(cls, students, c).forEach(function (s) {
+        var result = promotionAt(s, cls, logsByStudent, c);
+        if (!result.enrolled) return;
+        var tag = String(s.promoted_term || '').trim();
+        if (!termRange(tag)) tag = '';
+        if (!tag && s.promoted_at) tag = termOf(s.promoted_at);
+        if (!tag) {
+          var logs = (logsByStudent[s.id] || []).slice().reverse();
+          for (var i = 0; i < logs.length; i++) {
+            var l = logs[i];
+            if (l.changed_at > c || (l.dim || 'stage') !== 'stage') continue;
+            if (+l.to_status === 2 || +l.to_status === 3) { tag = termOf(l.changed_at); break; }
           }
         }
-      }
-      if (!tag) return;   /* 实在没有升学时间，不计入学学期（只算班级） */
-      if (!out[tag]) out[tag] = { den: 0, enrolled: 0, single: 0, joint: 0, classes: 0 };
-      out[tag].enrolled += 1;
-      if (st === 3) out[tag].single += 1;
-      if (st === 2) out[tag].joint += 1;
-    });
-
-    /* 算每个学期的率，并附带学期区间 */
-    var result = [];
-    Object.keys(out).forEach(function (tag) {
-      var m = out[tag];
-      var rng = termRange(tag);
-      result.push({
-        term: tag,
-        start: rng ? rng.start : '',
-        end: rng ? rng.end : '',
-        den: m.den,
-        enrolled: m.enrolled,
-        single: m.single,
-        joint: m.joint,
-        classes: m.classes,
-        rate: m.den ? m.enrolled / m.den : 0
+        if (!tag && s.snapshot) tag = termOf(s.at);
+        if (!tag) return;
+        var b = bucket(tag);
+        b.enrolled++; b[result.kind]++;
+        b[level === 0 ? (result.kind === 'joint' ? 'star1Joint' : 'star1Single') : 'star2Single']++;
       });
     });
-    /* 按学期自然顺序排：同一年春在前秋在后，年份小的在前 */
-    result.sort(function (a, b) {
-      var ka = a.term, kb = b.term;
-      var ya = +ka.slice(0, 4), yb = +kb.slice(0, 4);
-      if (ya !== yb) return ya - yb;
-      var sa = ka.slice(4), sb = kb.slice(4);
-      return (sa === '春' ? 0 : 1) - (sb === '春' ? 0 : 1);
-    });
-    return result;
+    return Object.keys(out).map(function (tag) {
+      var m = out[tag], rng = termRange(tag);
+      return Object.assign(m, { term: tag, start: rng ? rng.start : '', end: rng ? rng.end : '', rate: m.den ? m.enrolled / m.den : 0 });
+    }).sort(function (a, b) { return a.start.localeCompare(b.start); });
   }
 
+  /* 月度只筛选当月新增升学，分母按截至月末已开班级的应升基数计算。
+   * 累计榜每个班级的分母只加一次，避免按月累加重复计算。 */
+  function promotionMetricsOf(classes, students, period, month, cutoff) {
+    ensure();
+    var end = period === 'month' ? monthEndDate(month) : (cutoff || todayStr());
+    if (period === 'month' && end && end > todayStr()) end = todayStr();
+    if (!end) end = cutoff || todayStr();
+    var logsByStudent = groupLogs();
+    var out = { period: period === 'month' ? 'month' : 'total', month: period === 'month' ? month : '',
+      classes: [], den: 0, enrolled: 0, single: 0, joint: 0, prepaid: 0, undated: 0, refund: 0, postpone: 0,
+      star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0 };
+    (classes || []).forEach(function (cls) {
+      var opened = String(cls.open_date || cls.start_date || '').slice(0, 10);
+      if (opened && opened > end) return;
+      var m = metricsOf(cls, logsByStudent, end);
+      if (m.level === 'star3') return;
+      var row = Object.assign({}, m, { enrolled: 0, single: 0, joint: 0, undated: 0, rate: null });
+      promotionRecords(cls, students, end).forEach(function (s) {
+        var result = promotionAt(s, cls, logsByStudent, end);
+        if (!result.enrolled) return;
+        var promoted = promotionDateAt(s, cls, logsByStudent, end);
+        if (!promoted) {
+          row.undated++;
+          if (period === 'month') return;
+        }
+        if (period === 'month' && promoted.slice(0, 7) !== month) return;
+        if (promoted && promoted > end) return;
+        row.enrolled++;
+        row[result.kind]++;
+      });
+      row.rate = row.den ? row.enrolled / row.den : null;
+      out.classes.push(row);
+      out.den += row.den; out.enrolled += row.enrolled;
+      out.single += row.single; out.joint += row.joint; out.prepaid += row.prepaid; out.undated += row.undated;
+      out.refund += row.refund || 0; out.postpone += row.postpone || 0;
+      if (row.level === 'star1') {
+        out.star1Den += row.den; out.star1Single += row.single; out.star1Joint += row.joint;
+      } else if (row.level === 'star2') {
+        out.star2Den += row.den; out.star2Single += row.single;
+      }
+    });
+    out.rate = out.den ? out.enrolled / out.den : null;
+    return out;
+  }
+
+  function monthEndDate(month) {
+    var match = String(month || '').match(/^(\d{4})-(\d{2})$/);
+    if (!match || +match[2] < 1 || +match[2] > 12) return '';
+    var d = new Date(Date.UTC(+match[1], +match[2], 0));
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
 
   /* ================= 跨表自动补全 =================
    * 学生信息表（20 项）里有不少字段，在别的表其实已经出现过：
@@ -11824,6 +12011,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         initial_status: st.initial_status,
         current_status: st.current_status,
         enroll_level: String(st.enroll_level || ''),
+        enroll_levels: levelsOfStudent(st),
+        consult3_statuses: consult3Of(st),
+        star3_prepaid: star3Prepaid(st, { level: 'star' + (classStarOf(st) + 1) }),
+        source_level: 'star' + (classStarOf(st) + 1),
+        promoted_term: st.promoted_term || '', promoted_at: st.promoted_at || '',
         market_joint: !!st.market_joint,
         maker: !!st.maker,
         growth_confirmed: !!st.growth_confirmed
@@ -11863,7 +12055,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       revenue_class_id: cls.id,
       revenue_teacher_id: String(row.to_uid || ''),
       enroll_level: String(src.enroll_level || '星一'),
-      initial_status: init,
+      initial_status: cur,
       current_status: cur,
       market_joint: !!src.market_joint,
       maker: !!src.maker,
@@ -11878,6 +12070,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       from_teacher: String(row.from_teacher || ''),
       transferred_in: true
     };
+    stu.enroll_levels = Array.isArray(src.enroll_levels) ? src.enroll_levels.slice() : levelsFromLegacyLabel(src.enroll_level);
+    if (Array.isArray(src.consult3_statuses)) stu.consult3_statuses = src.consult3_statuses.slice();
+    stu.promoted_term = src.promoted_term || ''; stu.promoted_at = src.promoted_at || '';
+    if (typeof src.star3_prepaid === 'boolean') stu.star3_prepaid = src.star3_prepaid;
+    enterPromotionClass(stu, { level: src.source_level || 'star1' }, cls);
     db.students.push(stu);
     db.profiles = db.profiles || {};
     db.handoffs = db.handoffs || {};
@@ -12267,6 +12464,11 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var j = null;
       try { j = await res.json(); } catch (e) { j = null; }
       if (!j) return { ok: false, message: '微信数据服务没返回内容（' + res.status + '）' };
+      /* 桥接层把失败装进 { ok:false, error:{code,message} }，而各弹层只读顶层 message。
+       * 不提升的话老师只看到「拉取失败」四个字，真实原因全被吞掉（2026-12-11）。 */
+      if (j.ok === false && !j.message && j.error && j.error.message) {
+        j.message = '[' + (j.error.code || 'Error') + '] ' + j.error.message;
+      }
       return j;
     } catch (e) {
       return { ok: false, code: 'Network', message: '连不上本地小助手（' + String(e && e.message || e) +
@@ -12274,35 +12476,47 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     }
   }
 
-  /* 发送者群昵称 → 学生。真实群昵称都是装饰性的（「懵逼的张小明—Quinn6.17」），
-   * 真名嵌在里面，所以按包含关系匹配：
-   *   1) 全名 / 英文名完全相同（少见）
-   *   2) 学生中文名出现在昵称里（主路径）
-   *   3) 英文名（≥3 字母，防误伤）出现在昵称里
-   * 多个命中时取名字最长的那个；长度并列才算歧义，留给老师手动对应。 */
+  /* 备注和微信昵称通常会在真名前后加描述，名册也可能只录了简称。
+   * 先认精确姓名，再按包含关系认简称/全名。 */
   function matchSenderToStudent(senderName, mine) {
     var name = String(senderName || '').trim();
     if (!name) return null;
-    var hits = mine.filter(function (s) {
-      return s.name === name || (s.en_name && s.en_name.toLowerCase() === name.toLowerCase());
+    var compact = compactStudentMatchName(name);
+    var exactHits = mine.filter(function (s) {
+      return compact && (compactStudentMatchName(s.name) === compact ||
+        (compactStudentMatchName(s.en_name).length >= 3 && compactStudentMatchName(s.en_name) === compact));
     });
-    if (!hits.length) {
-      hits = mine.filter(function (s) { return s.name && name.indexOf(s.name) >= 0; });
-    }
-    if (!hits.length) {
-      hits = mine.filter(function (s) {
-        return s.en_name && s.en_name.length >= 3 &&
-          name.toLowerCase().indexOf(String(s.en_name).toLowerCase()) >= 0;
-      });
-    }
+    var hits = exactHits.length ? exactHits : mine.filter(function (s) {
+      var cn = compactStudentMatchName(s.name);
+      var en = compactStudentMatchName(s.en_name);
+      return (cn && compact.indexOf(cn) >= 0) || (en.length >= 3 && compact.indexOf(en) >= 0);
+    });
     if (!hits.length) return null;
-    if (hits.length > 1) {
-      hits = hits.slice().sort(function (a, b) { return (b.name || '').length - (a.name || '').length; });
-      if (hits[0].name.length === hits[1].name.length) {
-        return { student: hits[0], ambiguous: true, candidates: hits };
-      }
+    if (hits.length > 1 && !exactHits.length) {
+      var score = function (s) {
+        return Math.max(compactStudentMatchName(s.name).length, compactStudentMatchName(s.en_name).length);
+      };
+      hits = hits.slice().sort(function (a, b) { return score(b) - score(a); });
+      if (score(hits[0]) === score(hits[1])) return { student: null, ambiguous: true, candidates: hits };
     }
+    if (hits.length > 1 && exactHits.length) return { student: null, ambiguous: true, candidates: hits };
     return { student: hits[0], ambiguous: false };
+  }
+
+  /* 私聊表单可能把真实姓名写在正文标题/姓名字段里，微信备注则来自会话联系人。
+   * 先用表单里的自报姓名，再用备注和会话名兜底。忽略空格和标点，兼容「张 小明」「张小明同学」等写法。 */
+  function matchWechatSubmissionToStudent(row, mine) {
+    var fields = row.fields || {};
+    var candidates = [fields.name_cn, row.titleName, row.senderName, row.conversationName];
+    var ambiguous = null;
+    for (var i = 0; i < candidates.length; i++) {
+      var raw = String(candidates[i] || '').trim();
+      if (!raw) continue;
+      var hit = matchSenderToStudent(raw, mine);
+      if (hit && hit.student) return hit;
+      if (hit && hit.ambiguous) ambiguous = hit;
+    }
+    return ambiguous;
   }
 
   /* 把一段时间内的「接龙转发」合并成一份名单。
@@ -12596,6 +12810,12 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     new2Label: new2Label,
     STAGE_GROUPS: STAGE_GROUPS,
     STAR_LEVELS: STAR_LEVELS,
+    CONSULT3_OPTIONS: CONSULT3_OPTIONS,
+    normalizeConsult3: normalizeConsult3,
+    consult3Stage: consult3Stage,
+    promotionOutcome: promotionOutcome,
+    promotionMetricsOf: promotionMetricsOf,
+    promotionLevel: promotionLevel,
     classStarIndex: classStarIndex,
     normalizeEnrollLevels: normalizeEnrollLevels,
     levelsFromStatus: levelsFromStatus,
@@ -12682,9 +12902,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     },
 
     /* 我的校区排名（2026-12-06）：只返回自己的名次和校区人数，不泄露他人。 */
-    async getMyRank() {
+    async getMyRank(opts) {
       try {
-        var r = await fetch('/api/my/rank', { credentials: 'same-origin' });
+        var o = opts || {};
+        var query = new URLSearchParams();
+        if (o.period) query.set('period', o.period);
+        if (o.month) query.set('month', o.month);
+        var suffix = query.toString();
+        var r = await fetch('/api/my/rank' + (suffix ? '?' + suffix : ''), { credentials: 'same-origin' });
         var j = await r.json();
         return (j && j.ok) ? j : { ok: false };
       } catch (e) {
@@ -12758,11 +12983,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         st.new2_status = 'started';
         st.new2_star = String(to.star || '');
         st.new2_teacher = String(to.teacher || '').slice(0, 12);
-        fromCls.transfers_out.push({
-          studentId: st.id, name: st.name, at: at,
-          status: stageIdOf(st.current_status), toClassId: toClassId,
-          transferId: tid, toTeacher: String(to.teacher || '')
-        });
+        fromCls.transfers_out.push(Object.assign(promotionSnapshot(st, fromCls), {
+          toClassId: toClassId, transferId: tid, toTeacher: String(to.teacher || '')
+        }));
         sent.push({ id: st.id, name: st.name, transferId: tid });
       }
       save();
@@ -12828,6 +13051,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var cls = db.classes.filter(function (x) { return x.id === classId; })[0];
       if (!cls) return false;
       cls.in_term = !!val;
+      cls.term_id = val ? currentTerm() : 'none';
       save();
       return true;
     },
@@ -13419,6 +13643,20 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return { name: mmdd, openDate: openDate };
     },
 
+    /* 从教务班级的级别字段、课程名称或班名识别星级。 */
+    eduClassLevel(ec) {
+      if (!ec) return '';
+      var course = ec.course || {};
+      var candidates = [ec.level, course.level, ec.course_name, course.name, ec.name];
+      for (var i = 0; i < candidates.length; i++) {
+        var value = String(candidates[i] || '').trim();
+        if (/^star[123]$/.test(value)) return value;
+        var inferred = todoLevelFromName(value);
+        if (inferred) return inferred;
+      }
+      return '';
+    },
+
     /* 由教务班级列表重建 eduSync 快照（首页班级卡片读它显示「已上 N/M 课」）。
      * 快照里的 classId 是本地班级 id，按 edu_class_id 对齐；对不上的班不进快照。 */
     buildEduSnapshot(eduList) {
@@ -13545,7 +13783,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     async eduImportResolve(decisions) {
       ensure();
       var d = decisions || {};
-      var importedClass = 0, importedStu = 0, mergedStu = 0, updatedClass = 0, updatedStu = 0, skipped = 0;
+      var importedClass = 0, importedStu = 0, mergedStu = 0, updatedClass = 0,
+        updatedClassLevel = 0, updatedStu = 0, skipped = 0;
 
       if (d.mode === 'full' || !d.classActions) {
         /* 大同步：全量建班 + 建学生 */
@@ -13553,8 +13792,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           if (!item || item.action === 'skip') { skipped += 1; return; }
           var ec = item.edu;
           var nm = DB.eduClassInfo(ec);
-          /* 级别从 course.name 认，认不出默认 star1 */
-          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          /* 只在教务信息能明确识别时设置星级，避免未知课程被误标为星1。 */
+          var lvl = DB.eduClassLevel(ec);
           var c = {
             id: 'c' + Date.now() + Math.floor(Math.random() * 100),
             name: nm.name,
@@ -13564,7 +13803,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             campus: (ec.campus && ec.campus.name) || '',
             edu_type: (ec.type === 'online') ? 'online' : 'offline',
             edu_class_no: ec.class_no || '',
-            term_id: (db.term && db.term.id) || 't1',
+            term_id: termOf(nm.openDate) || termOf(todayStr()),
             in_term: true,
             start_date: nm.openDate,
             open_date: nm.openDate,
@@ -13655,14 +13894,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           var ec = a.edu;
           if (!ec) return;
           var nm = DB.eduClassInfo(ec);
-          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          var lvl = DB.eduClassLevel(ec);
           var c = {
             id: 'c' + Date.now() + Math.floor(Math.random() * 100),
             name: nm.name, edu_class_id: ec.id || '',
             campus: (ec.campus && ec.campus.name) || '',
             edu_type: (ec.type === 'online') ? 'online' : 'offline',
             edu_class_no: ec.class_no || '',
-            term_id: (db.term && db.term.id) || 't1',
+            term_id: termOf(nm.openDate) || termOf(todayStr()),
             in_term: true, start_date: nm.openDate, open_date: nm.openDate,
             level: lvl, lesson_no: 1, lesson_anchor_week: weekStart(todayStr()), lesson_base_no: 1,
             todo_from: 1, total_students: 0, market_joint_count: 0, effective_count: 0,
@@ -13720,11 +13959,19 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         }
       });
 
-      /* 统一补缺失字段：已关联的班（有 edu_class_id）如果 edu_type/campus/edu_class_no
-       * 还空着（老数据关联时没补），这里按教务数据补上。只补空值，不覆盖已有。 */
+      /* 统一补缺失字段：已关联的班按教务数据补上班级信息和可识别的星级。
+       * 只补空值，不覆盖老师已填的值。 */
       (d.eduClasses || []).forEach(function (ec) {
         var linked = db.classes.filter(function (c) { return c.edu_class_id && c.edu_class_id === ec.id; })[0];
         if (!linked) return;
+        if (!linked.level) {
+          var eduLevel = DB.eduClassLevel(ec);
+          if (eduLevel) {
+            linked.level = eduLevel;
+            updatedClass += 1;
+            updatedClassLevel += 1;
+          }
+        }
         if (!linked.campus && ec.campus && ec.campus.name) linked.campus = ec.campus.name;
         if (!linked.edu_type && ec.type) linked.edu_type = (ec.type === 'online') ? 'online' : 'offline';
         if (!linked.edu_class_no && ec.class_no) linked.edu_class_no = ec.class_no;
@@ -13736,8 +13983,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         ok: true, mode: 'light',
         importedClass: importedClass, importedStu: importedStu,
         mergedStu: mergedStu, updatedClass: updatedClass, updatedStu: updatedStu, skipped: skipped,
+        updatedClassLevel: updatedClassLevel,
         message: '同步完成' +
           (importedClass ? '：新增 ' + importedClass + ' 个班' : '') +
+          (updatedClassLevel ? '、补齐 ' + updatedClassLevel + ' 个班级星级' : '') +
           (importedStu ? '、' + importedStu + ' 名学生' : '') +
           (mergedStu ? '、合并 ' + mergedStu + ' 名学生' : '') +
           (skipped ? '、跳过 ' + skipped + ' 项' : '')
@@ -14946,7 +15195,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           classId: s.class_id,
           closed: closed,
           statusId: sta.id,
-          statusName: sta.name,
+          statusName: studentStatusName(s, sta.id),
+          consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
           flags: fl,
           nextAction: f.next_action || '',
           nextDate: f.next_date || '',
@@ -15743,9 +15994,12 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var sum = tm ? {
         classes: tm.classes, den: tm.den, enrolled: tm.enrolled,
         single: tm.single, joint: tm.joint,
-        refund: 0, postpone: 0
+        refund: tm.refund, postpone: tm.postpone,
+        star1Den: tm.star1Den, star1Single: tm.star1Single, star1Joint: tm.star1Joint,
+        star2Den: tm.star2Den, star2Single: tm.star2Single, prepaid: tm.prepaid
       } : {
-        classes: 0, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0
+        classes: 0, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0,
+        star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0, prepaid: 0
       };
       sum.rate = sum.den ? sum.enrolled / sum.den : 0;
       /* 目标口径是升学率百分比（0~1），不是人数。 */
@@ -15773,21 +16027,21 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       return termMetricsOf(db.classes, db.students, cutoff || todayStr());
     },
 
+    async getPromotionMetrics(period, month, cutoff) {
+      ensure();
+      return promotionMetricsOf(db.classes, db.students, period || 'total', month || '', cutoff || todayStr());
+    },
+
     async listClasses(cutoff) {
       ensure();
       var c = cutoff || todayStr();
       var logsByStudent = groupLogs();
       return db.classes.map(function (cls) {
         var m = metricsOf(cls, logsByStudent, c);
-        m.inTerm = !!cls.in_term;
+        m.inTerm = classTermOf(cls) !== 'none';
         m.closed = !!cls.closed;
         m.openDate = cls.open_date;
-        m.termId = (function () {
-          var t = cls.term_id || cls.term;
-          if (t === 'none') return 'none';
-          if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
-          return termOf(cls.open_date || cls.start_date) || '';
-        })();
+        m.termId = classTermOf(cls);
         m.schedule = cls.schedule || null;
         m.plan = cls.plan || [];   /* 班级规划事项（2026-11-27），全程视图要用 */
         /* 教务班级级信息（2026-12-09）：校区 / 线上线下 / 班号，首页班级卡片要显示 */
@@ -15811,14 +16065,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var logsByStudent = groupLogs();
       var m = metricsOf(cls, logsByStudent, c);
       m.openDate = cls.open_date;
-      m.inTerm = !!cls.in_term;
+      m.inTerm = classTermOf(cls) !== 'none';
       m.closed = !!cls.closed;
-      m.termId = (function () {
-        var t = cls.term_id || cls.term;
-        if (t === 'none') return 'none';   /* 明确「不算任何学期」 */
-        if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
-        return termOf(cls.open_date || cls.start_date) || '';
-      })();
+      m.termId = classTermOf(cls);
       m.schedule = cls.schedule || null;
       m.plan = cls.plan || [];
       m.transfersOut = (cls.transfers_out || []).length;
@@ -15867,7 +16116,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             crossClass: s.class_id !== s.revenue_class_id,
             statusId: st,
             statusKey: info.key,
-            statusName: info.name,
+            statusName: studentStatusName(s, st),
+            consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
             statusShort: info.short,
             statusOrder: info.order,
             enrolled: info.enrolled,
@@ -15960,7 +16211,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         })(),
         statusId: st,
         statusKey: info.key,
-        statusName: info.name,
+        statusName: studentStatusName(s, st),
+        consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
         statusShort: info.short,
         enrolled: info.enrolled,
         flags: fl,
@@ -16405,6 +16658,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       if (!s) return { ok: false, error: '学生不存在' };
       statusId = +statusId;
       if (!isStageId(statusId)) return { ok: false, error: '状态不存在' };
+      var previousConsult3 = consult3Of(s);
+      if (classStarOf(s) === 1 && typeof s.star3_prepaid !== 'boolean') s.star3_prepaid = star3Prepaid(s, { level: 'star2' });
       var from = stageIdOf(s.current_status);
       if (from === statusId) return { ok: false, error: '状态未变化' };
       /* 升学时间：切到单报(3)/连报(2)时，必须有 promoted_at 或 promoted_term，
@@ -16432,6 +16687,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         }
       }
       s.current_status = statusId;
+      /* 老接口仍可改阶段；离开三咨时取消三咨勾选。 */
+      delete s.consult3_statuses;
+      s.consult3_statuses = consult3Of(s);
       s.status_updated_at = todayStr();
       db.status_logs.push({
         id: studentId + '-l' + db.status_logs.length,
@@ -16439,6 +16697,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         dim: 'stage',
         from_status: from,
         to_status: statusId,
+        from_consult3: previousConsult3, to_consult3: s.consult3_statuses.slice(),
         changed_at: todayStr(),
         changed_by: 'cici',
         reason: reason || ''
@@ -16453,7 +16712,74 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       };
     },
 
-    /* 改「已报级别」（2026-12-10）：界面上的唯一入口。
+    /* 三咨三个选项独立勾选；同一个学生只计一次已升学。 */
+    async setConsult3(studentId, selections, opts) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s) return { ok: false, error: '学生不存在' };
+      if (!Array.isArray(selections) || selections.some(function (x) { return CONSULT3_OPTIONS.indexOf(x) < 0; })) {
+        return { ok: false, error: '请选择已报星二、已报星三或连报' };
+      }
+      var o = opts || {};
+      var selected = normalizeConsult3(selections);
+      var previous = consult3Of(s);
+      var cls = db.classes.filter(function (c) { return c.id === s.class_id; })[0];
+      var beforeOutcome = promotionOutcome(s, cls);
+      var prepaid = promotionLevel(cls) === 1 && (star3Prepaid(s, cls) || selected.indexOf('连报') >= 0);
+      var afterOutcome = promotionOutcome(Object.assign({}, s, { current_status: 3, consult3_statuses: selected, star3_prepaid: prepaid }), cls);
+      var from = stageIdOf(s.current_status);
+      var to = consult3Stage(selected, promotionLevel(cls)) || ((from === 2 || from === 3) ? 4 : from);
+      var changed = JSON.stringify(previous) !== JSON.stringify(selected);
+      if (!changed && from === to) return { ok: true, changed: false, selections: selected, statusId: to };
+      /* 切换三咨选项保留已有升学归期，避免改标签把历史业绩搬到本学期。 */
+      if (afterOutcome.enrolled) {
+        var newlyPromoted = !beforeOutcome.enrolled;
+        var at = o.promotedAt || (!newlyPromoted ? s.promoted_at : '') || '';
+        var tm = (o.promotedAt ? termOf(o.promotedAt) : o.promotedTerm) || (!newlyPromoted ? s.promoted_term : '') || (at ? termOf(at) : currentTerm());
+        if ((at && !/^\d{4}-\d{2}-\d{2}$/.test(at)) || !/^\d{4}(春|秋)$/.test(tm)) {
+          return { ok: false, error: '升学时间格式不对' };
+        }
+        s.promoted_at = at;
+        s.promoted_term = tm;
+      } else {
+        s.promoted_at = '';
+        s.promoted_term = '';
+      }
+      if (promotionLevel(cls) === 1) s.star3_prepaid = prepaid;
+      s.consult3_statuses = selected;
+      s.current_status = to;
+      s.status_updated_at = todayStr();
+      db.status_logs.push({
+        id: studentId + '-l' + db.status_logs.length, student_id: studentId,
+        dim: 'stage', from_status: from, to_status: to,
+        from_consult3: previous, to_consult3: selected.slice(),
+        changed_at: todayStr(), changed_by: 'cici',
+        reason: o.reason || ('三咨改为：' + (selected.join('、') || '未选择，返回二咨·父母支持'))
+      });
+      recalcClass(s.class_id);
+      save();
+      return { ok: true, changed: true, selections: selected, statusId: to };
+    },
+
+    async setStar3Prepaid(studentId, value) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s || classStarOf(s) !== 1) return { ok: false, error: '仅星二班可修正提前报名归属' };
+      var cls = { level: 'star2' }, from = star3Prepaid(s, cls);
+      s.star3_prepaid = !!value;
+      if (!value && consult3Of(s).indexOf('连报') >= 0) {
+        await this.setConsult3(studentId, ['已报星二', '已报星三'], { reason: '修正为星二阶段报名' });
+      }
+      if (value) { s.promoted_term = ''; s.promoted_at = ''; }
+      else if (promotionOutcome(s, cls).enrolled && !s.promoted_term) s.promoted_term = currentTerm();
+      db.status_logs.push({ id: studentId + '-l' + db.status_logs.length, student_id: studentId,
+        dim: 'star3_prepaid', from_status: from ? 1 : 0, to_status: value ? 1 : 0,
+        changed_at: todayStr(), changed_by: 'cici', reason: '修正星三是否在星一阶段提前报名' });
+      save();
+      return { ok: true };
+    },
+
+    /* 兼容旧的级别批量接口。
      * 勾选一变，单报/连报跟着重算 —— 老师不用再自己判断该点哪个。
      *   levels: ['星一','星二',...]（顺序无所谓，内部会归一到 星一→星三）
      *   opts: { promotedAt, promotedTerm, reason }
@@ -16524,6 +16850,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         }
       }
 
+      delete s.consult3_statuses;
+      s.consult3_statuses = consult3Of(s);
       recalcClass(s.class_id);
       save();
       return {
@@ -16682,6 +17010,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
        * 班名能看出日期（1011 / 1011班 / 10.11）时界面会自动填，填不出来就得手选。 */
       if (!openDate) return { ok: false, error: '请选开班日期' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(openDate)) return { ok: false, error: '开班日期格式不对' };
+      if (!termOf(openDate)) return { ok: false, error: '开班日期格式不对' };
 
       var name = String(d.name || '').trim();
       if (!name) return { ok: false, error: '请填班级名称' };
@@ -16702,8 +17031,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
          * 老师可手动选；不选就按开班日期自动归学期。可随时改（见 updateClass）。 */
         term_id: (function () {
           var t = String(d.termId || '').trim();
+          if (t === 'none') return 'none';
           if (/^\d{4}(春|秋)$/.test(t)) return t;
-          return termOf(openDate) || ((db.term && db.term.id) || 't1');
+          if (d.inTerm === false) return 'none';
+          return termOf(openDate);
         })(),
         in_term: d.inTerm !== false,
         start_date: openDate,
@@ -16728,6 +17059,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         plan: normalizePlanItems(d.plan),
         note: String(d.note || '')
       };
+      c.in_term = c.term_id !== 'none';
       db.classes.push(c);
       save();
       hoSyncSoon();
@@ -16746,7 +17078,10 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         }
         c.name = nm;
       }
-      if ('inTerm' in patch) c.in_term = !!patch.inTerm;
+      if ('inTerm' in patch && !('termId' in patch)) {
+        c.in_term = !!patch.inTerm;
+        c.term_id = patch.inTerm ? currentTerm() : 'none';
+      }
       /* 所属学期（2026-12-09）：老师可随时改班级归哪个学期。
        * termId 传学期标签（'2026秋'）算入该学期；传 'none' 表示不算任何学期；
        * 传空/非法值则回退按开班日期自动归。 */
@@ -16754,7 +17089,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         var tt = String(patch.termId || '').trim();
         if (tt === 'none') c.term_id = 'none';
         else if (/^\d{4}(春|秋)$/.test(tt)) c.term_id = tt;
-        else if (!tt) c.term_id = termOf(c.open_date || c.start_date) || c.term_id;
+        else c.term_id = termOf(patch.openDate) || termOf(c.open_date) || termOf(c.start_date) || '';
+        c.in_term = c.term_id !== 'none';
       }
       var closedChanged = false, closedNew = false;
       if ('closed' in patch) {
@@ -16961,15 +17297,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var mj = (typeof d.marketJoint === 'boolean') ? d.marketJoint : legacyMJ;
       var mk = (typeof d.maker === 'boolean') ? d.maker : false;
 
-      /* 已报级别（2026-12-10）：老师勾 星一/星二/星三，单报/连报由它推出来。
-       * 没传就默认只勾本班的级别（新进来的学生至少报了自己这个班）。 */
-      var star = classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name);
+      /* 建档级别独立于咨询进度：默认星一，选星二/星三不自动改变阶段。 */
       var levels = Array.isArray(d.enrollLevels)
         ? normalizeEnrollLevels(d.enrollLevels)
-        : levelsFromLegacyLabel(d.enrollLevel);
-      if (!Array.isArray(d.enrollLevels) && !levels.length && star >= 0) levels = [STAR_LEVELS[star]];
-      var kind = enrollKindOf(levels, star);
-      if (kind.statusId) statusId = kind.statusId;
+        : [d.enrollLevel == null ? '星一' : String(d.enrollLevel).trim()];
+      if (levels.length !== 1 || STAR_LEVELS.indexOf(levels[0]) < 0) {
+        return { ok: false, error: '已报级别请选择星一、星二或星三' };
+      }
 
       /* 同名同班：允许，但提醒一下（真有两个同名学生的） */
       var n = 1, sid;
@@ -16989,7 +17323,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         current_status: statusId,
         /* 建档时就已是单报/连报：归期默认本学期，不然升学率虚报不到这一期 */
         promoted_at: '',
-        promoted_term: kind.statusId ? currentTerm() : '',
+        promoted_term: (statusId === 2 || statusId === 3) ? currentTerm() : '',
         market_joint: mj,
         maker: mk,
         growth_confirmed: false,
@@ -17071,10 +17405,8 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         if (mv.action !== 'move') continue;
 
         var cur = stageIdOf(st.current_status === undefined || st.current_status === null ? st.initial_status : st.current_status);
-        from.transfers_out.push({
-          studentId: st.id, name: st.name, at: todayStr(),
-          status: cur, market_joint: !!st.market_joint, toClassId: toId
-        });
+        from.transfers_out.push(Object.assign(promotionSnapshot(st, from), { toClassId: toId }));
+        enterPromotionClass(st, from, to);
         st.class_id = toId;
         st.revenue_class_id = toId;
         st.status_updated_at = todayStr();
@@ -17548,13 +17880,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var rows = (r.weeklies || []).map(function (w) {
         var hit = null, fromAlias = false;
         /* 老师上次手动对应过的发送者直接复用（群昵称和花名册姓氏不一致时靠这个） */
-        var aliasId = wkAliases[w.senderName];
+        var aliasId = wkAliases[w.senderName] || wkAliases[w.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(w.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(w, students);
         var fields = {};
         (w.fields || []).forEach(function (f) { fields[f.key] = String(f.value || ''); });
         var d = fmtWxDate(w.timeMs);
@@ -17604,6 +17936,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         if (!r.taken) { skippedOff += 1; return; }
         if (!r.studentId) { skippedNoMatch += 1; return; }
         if (r.senderName) db.wkAliases[r.senderName] = r.studentId;
+        if (r.conversationName) db.wkAliases[r.conversationName] = r.studentId;
         var f = r.fields || {};
         var hasAny = WEEKLY_FIELDS.some(function (x) { return String(f[x.key] || '').trim(); });
         if (!hasAny) { skippedEmpty += 1; return; }
@@ -17746,13 +18079,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var wkAliases = db.wkAliases || {};
       var out = (rows || []).map(function (r) {
         var hit = null, fromAlias = false;
-        var aliasId = wkAliases[r.senderName];
+        var aliasId = wkAliases[r.senderName] || wkAliases[r.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(r.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(r, students);
         r.studentId = hit && hit.student ? hit.student.id : null;
         r.studentName = hit && hit.student ? hit.student.name : '';
         r.classId = hit && hit.student ? hit.student.class_id : '';
@@ -17783,13 +18116,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var wkAliases = db.wkAliases || {};
       var rows = (r.profiles || []).map(function (w) {
         var hit = null, fromAlias = false;
-        var aliasId = wkAliases[w.senderName];
+        var aliasId = wkAliases[w.senderName] || wkAliases[w.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(w.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(w, students);
         var fields = {};
         (w.fields || []).forEach(function (f) { fields[f.key] = String(f.value || ''); });
         return {
@@ -17819,7 +18152,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         var r = rows[i];
         if (!r.taken) { skippedOff += 1; continue; }
         if (!r.studentId) { skippedNoMatch += 1; continue; }
-        if (r.senderName) { db.wkAliases = db.wkAliases || {}; db.wkAliases[r.senderName] = r.studentId; }
+        db.wkAliases = db.wkAliases || {};
+        if (r.senderName) db.wkAliases[r.senderName] = r.studentId;
+        if (r.conversationName) db.wkAliases[r.conversationName] = r.studentId;
         var hasAny = Object.keys(r.fields || {}).some(function (k) { return String(r.fields[k] || '').trim(); });
         if (!hasAny) { skippedEmpty += 1; continue; }
         var res = await this.applyRecognition(r.studentId, r.fields, { rawText: String(r.raw || '') });
@@ -18192,7 +18527,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             var k = classStarIndex(cls.level);
             return k >= 0 ? k : classStarIndex(cls.name);
           })(),
-          statusId: st, statusName: info.name, statusKey: info.key,
+          statusId: st, statusName: studentStatusName(s, st), statusKey: info.key,
+          consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
           statusOrder: info.order,
           flags: flagsOf(s),
           new2Status: n2.status,
@@ -18259,7 +18596,9 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
             id: s.id, name: s.name, enName: s.en_name,
             className: cls ? cls.name : '',
             statusId: sta.id,
-            statusName: sta.name,
+            statusName: studentStatusName(s, sta.id),
+            consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
             flags: flagsOf(s),
             matched: fields.slice(0, 4)
           });
@@ -19221,22 +19560,16 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       var v = {};
       for (var k in s) v[k] = s[k];
       var info = DB.statusById(p.statusId) || DB.statusById(9);
-      /* 暂存里动过「已报级别」：名单上的阶段标签也跟着显示自动判定结果，
-       * 不然老师勾了星二，行里还写着「父母知道」，会以为没生效。 */
-      var pendingEnroll = p.ops.some(function (o) { return o.kind === 'enroll'; });
-      if (pendingEnroll) {
-        var ek = DB.enrollKindOf(p.levels, p.classStar);
-        if (ek.statusId) info = DB.statusById(ek.statusId) || info;
-      }
       v.statusId = info.id;
       v.statusKey = info.key;
-      v.statusName = info.name;
+      v.statusName = p.consult3.length ? '三咨·' + p.consult3.join('、') : info.name;
       v.statusShort = info.short;
       v.statusOrder = info.order;
       v.flags = p.flags;
+      v.consult3 = p.consult3;
+      v.promotion = DB.promotionOutcome({ current_status: p.statusId, consult3_statuses: p.consult3, market_joint: p.flags.market_joint,
+        star3_prepaid: !!(s.promotion && s.promotion.prepaid) || (p.classStar === 1 && p.consult3.indexOf('连报') >= 0) }, { level: 'star' + (p.classStar + 1) });
       v.note = p.note;
-      v.enrollLevels = p.levels;
-      v.enrollKind = DB.enrollKindOf(p.levels, p.classStar);
       v.new2Status = p.new2.status;
       v.new2Star = p.new2.star;
       v.new2Teacher = p.new2.teacher;
@@ -19258,7 +19591,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   /* 名单提示语：有暂存改动时明确告诉老师"现在还没重排" */
   function orderHint(base) {
     var p = S.pendingEdit;
-    var sortOps = p && p.ops.some(function (o) { return o.kind === 'status' || o.kind === 'flag'; });
+    var sortOps = p && p.ops.some(function (o) { return o.kind === 'status' || o.kind === 'consult3' || o.kind === 'flag'; });
     return sortOps ? ' · 改动未确认，名单暂不重排' : (base || '');
   }
 
@@ -19283,14 +19616,13 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       pageKey: S.currentHash || '',
       order: (S.rosterOrderKey === (S.currentHash || '') ? S.rosterOrder.slice() : []),
       statusId: s.statusId,
+      consult3: (s.consult3 || []).slice(),
+      classStar: s.promotion ? s.promotion.level : s.classStar,
       flags: fl,
       note: s.note || '',
       origNote: s.note || '',
       new2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
       origNew2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
-      levels: (s.enrollLevels || []).slice(),
-      origLevels: (s.enrollLevels || []).slice(),
-      classStar: typeof s.classStar === 'number' ? s.classStar : -1,
       ops: []
     };
     return S.pendingEdit;
@@ -19301,24 +19633,17 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
   async function applyPendingEdit() {
     var p = S.pendingEdit;
     if (!p) return true;
-    var enrollOp = null;
     for (var i = 0; i < p.ops.length; i++) {
       var op = p.ops[i];
-      /* 已报级别放最后执行：它会按级别重算单报/连报，
-       * 先跑的话可能被后面的阶段点击覆盖掉。 */
-      if (op.kind === 'enroll') { enrollOp = op; continue; }
       var r = null;
-      if (op.kind === 'status') r = await DB.setStatus(p.sid, op.to, '改状态面板确认');
+      if (op.kind === 'status') {
+        var current = await DB.getStudent(p.sid);
+        if (current.statusId !== op.to) r = await DB.setStatus(p.sid, op.to, '改状态面板确认');
+      }
+      else if (op.kind === 'consult3') r = await DB.setConsult3(p.sid, op.selections, { reason: '改状态面板确认' });
       else if (op.kind === 'flag') r = await DB.setFlag(p.sid, op.key, op.val, '改状态面板确认');
       else if (op.kind === 'new2') r = await DB.setNew2(p.sid, p.new2.status, p.new2.star, p.new2.teacher, '改状态面板确认');
       if (r && r.ok === false) { toast(r.error || '保存失败'); return false; }
-    }
-    if (enrollOp) {
-      var er = await DB.setEnrollLevels(p.sid, enrollOp.levels, {
-        reason: '改状态面板确认',
-        promotedTerm: DB.currentTerm()
-      });
-      if (er && er.ok === false) { toast(er.error || '已报级别保存失败'); return false; }
     }
     if (p.note !== p.origNote) {
       var nr = await DB.setStudentNote(p.sid, p.note);
@@ -19442,18 +19767,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
         var fl = s.flags || {};
         t += '<tr class="panel-row"><td colspan="' + cols + '"><div class="panel">';
         DB.STAGE_GROUPS.forEach(function (g) {
-          /* 三咨组（2026-12-10）：改成勾「已报级别」，单报/连报自动判。 */
           if (g.name === '三咨') {
-            var lvS = (pendingOf(s.id) ? pendingOf(s.id).levels : s.enrollLevels) || [];
-            var st2c = pendingOf(s.id) ? pendingOf(s.id).classStar : s.classStar;
-            var kk = DB.enrollKindOf(lvS, typeof st2c === 'number' ? st2c : -1);
-            t += '<div class="prow"><span class="plabel">已报级别</span>';
-            DB.STAR_LEVELS.forEach(function (x) {
-              var on = lvS.indexOf(x) >= 0;
-              t += '<button class="fb' + (on ? ' on' : '') + '" data-lvl="' + x + '" data-sid="' + s.id + '"' +
-                   ' title="勾上表示已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+            var selected = s.consult3 || [];
+            t += '<div class="prow"><span class="plabel">三咨</span>';
+            DB.CONSULT3_OPTIONS.forEach(function (x) {
+              var on = selected.indexOf(x) >= 0;
+              t += '<button class="fb' + (on ? ' on' : '') + '" data-c3="' + x + '" data-sid="' + s.id + '" aria-pressed="' + on + '"' +
+                   ' title="' + (x === '连报' ? '在星一阶段连续报了星二和星三' : x + '（可多选）') + '">' + x + (on ? ' ✓' : '') + '</button>';
             });
-            t += '<span class="lvlkind' + (kk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(kk) + '</span>';
             t += '</div>';
             return;
           }
@@ -19470,6 +19791,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
           });
           t += '</div>';
         });
+        t += '<div class="pnote">' + esc(promotionDescription(s.promotion)) + (s.promotion && s.promotion.level === 1 ? ' · 星三归属可在学生档案的改状态面板修正' : '') + '</div>';
         t += '<div class="prow"><span class="plabel">标记</span>';
         DB.FLAGS.forEach(function (f) {
           if (f.group) return;   /* 分组标记已放进对应阶段组，别在这里重复 */
@@ -19499,7 +19821,7 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
              'placeholder="沟通进展、家长态度、约的下次时间…（' +
              (pendingOf(s.id) && pendingOf(s.id).ops.length ? '点别处先暂存，确认改动才保存' : '点别处自动保存') +
              '）">' + esc(s.note || '') + '</textarea></div>';
-        t += '<div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点状态 / 标记只是先选好，名单先不动；点「确认改动」才保存并按新阶段重新排序，点错了用下面的「撤销本次」。</div>';
+        t += '<div class="pnote">三咨可多选；「连报」表示在星一阶段连续报了星二和星三。其他阶段单选；「确认成长」、市场连报和创客可与阶段同时存在。点「确认改动」保存并重新排序，点「撤销本次」取消改动。</div>';
         t += '<div class="pdone">' +
              (pendingOf(s.id) && pendingOf(s.id).ops.length
                ? '<button class="btn-ghost" data-act="undoedit" data-sid="' + s.id + '">撤销本次</button>' : '') +
@@ -19538,6 +19860,22 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
     return (v * 100).toFixed(2);
   }
   function pct(v) { return pctNum(v) === '—' ? '—' : pctNum(v) + '%'; }
+
+  function promotionDescription(p) {
+    if (!p) return '';
+    if (p.level === 2) return '星三班不计算升学率';
+    if (p.prepaid) return '星一已提前报星三 · 不计星二应升和升学人数';
+    if (p.incomplete) return '仅勾选已报星三，需核对是否也已报星二';
+    if (!p.eligible) return '市场连报 · 不计升学率';
+    return (p.level === 0 ? '星一：' : '星二→星三：') + ({ none: '没报', single: '单报', joint: '连报' }[p.kind]);
+  }
+  function promotionGradeCards(m) {
+    return '<div class="kpis">' +
+      '<div class="kpi"><div class="k">星一升学率</div><div class="v num">' + pct(m.star1Den ? (m.star1Single + m.star1Joint) / m.star1Den : null) +
+      '</div><div class="hint">（单报 ' + (m.star1Single || 0) + ' + 连报 ' + (m.star1Joint || 0) + '）/ 应升 ' + (m.star1Den || 0) + '</div></div>' +
+      '<div class="kpi"><div class="k">星二→星三单报率</div><div class="v num">' + pct(m.star2Den ? m.star2Single / m.star2Den : null) +
+      '</div><div class="hint">新增单报 ' + (m.star2Single || 0) + ' / 应升 ' + (m.star2Den || 0) + ' · 提前报名剔除 ' + (m.prepaid || 0) + '</div></div></div>';
+  }
 
   /* 一节课的到课文案：全员到课 / 缺 2 人 / 请假 1 人 / 缺 2 · 假 1。
    * 三态从 2026-12-06 起：absentCount=缺勤，leaveCount=请假。
@@ -19991,10 +20329,19 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
       if (c.edu_type) metaParts.push(c.edu_type === 'online' ? '线上' : '线下');
       if (c.campus) metaParts.push(esc(c.campus));
       var metaTxt = metaParts.join(' · ');
+      var starLabel = { star1: '星1', star2: '星2', star3: '星3' }[c.level] || '';
+      if (!starLabel) {
+        var levelText = String(c.level || c.name || '');
+        var starMatch = levelText.match(/星[一二三123]/);
+        if (starMatch) starLabel = starMatch[0].replace('星一', '星1').replace('星二', '星2').replace('星三', '星3');
+      }
       h += '<button class="hclass' + (c.closed ? ' closed' : '') + '" data-nav="#/class/' + c.id + '">' +
-           '<span class="hcl-n">' + esc(c.name) + (c.closed ? '<em class="hcl-closed">已结课</em>' : '') +
-           (metaTxt ? '<em class="hcl-meta">' + metaTxt + '</em>' : '') + '</span>' +
-           '<span class="hcl-m num">' + (+c.total || 0) + ' 人 · 已升 ' + (+c.enrolled || 0) + ' 人' + (eduTxt ? ' · ' + eduTxt : '') + '</span>' +
+           '<span class="hcl-id"><span class="hcl-title"><span class="hcl-n">' + esc(c.name) + '</span>' +
+           (starLabel ? '<em class="hcl-star">' + esc(starLabel) + '</em>' : '') +
+           (c.closed ? '<em class="hcl-closed">已结课</em>' : '') + '</span>' +
+           (metaTxt ? '<span class="hcl-meta">' + metaTxt + '</span>' : '') + '</span>' +
+           '<span class="hcl-m num"><span><b>' + (+c.total || 0) + '</b> 名学生</span><span>已升学 <b>' + (+c.enrolled || 0) + '</b> 人</span>' +
+           (eduTxt ? '<span>' + eduTxt + '</span>' : '') + '</span>' +
            '<span class="hcl-t' + (cls_lessons.length ? ' on' : '') + '">' +
            (c.closed ? '数据保留 · 不排新课' : (cls_lessons.length ? '今天 ' + esc(cls_lessons[0].time || '') + ' 有课' : '今天没课')) + '</span>' +
            '</button>';
@@ -20080,9 +20427,14 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
 
     var h = '';
     h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a> <span class="crumb-sep">›</span> <span class="crumb-cur">班级</span></div>';
-    h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +
-         '<span class="tag tag-cls">班级</span>' +
+    h += '<div class="phead' + (info.closed ? ' closed' : '') + '"><h1>' + esc(info.name) + '</h1>' +         '<span class="tag tag-cls">班级</span>' +
          '<span class="tag">' + esc(info.note || '') + '</span>' +
+         '<label class="class-level-edit" title="星级决定这个班使用的升学待办清单">班级星级' +
+         '<select class="sel" data-classlevelchange="' + info.id + '">' +
+         '<option value="">未设置</option>' +
+         (DB.TODO_LEVELS || []).map(function (lv) {
+           return '<option value="' + lv.id + '"' + (lv.id === info.level ? ' selected' : '') + '>' + esc(lv.name) + '</option>';
+         }).join('') + '</select></label>' +
          (info.closed ? '<span class="tag closed">已结课 · 数据保留</span>' : '') +
          (info.closed ? '<span class="tag">已开班 <b>' + n2Started + '</b> · 未开班 <b>' + (list.length - n2Started) + '</b></span>' : '') +
          '<span class="muted small num">' + info.openDate.replace(/-/g, '/') + ' 开班 · 总 ' + info.total + ' 人' +
@@ -20098,15 +20450,24 @@ ${l.stack}`)}else c=o?.stack??"";let f=this.url.toString().length;return o?.name
          '<button class="btn-ghost" data-hoopen="1" title="挑几个学生复制到目标老师的班级（原班保留）">交接学生</button>' +
          '<button class="btn-ghost danger" data-delcls="' + info.id + '">删除班级</button></div>';
 
-    /* 指标条 */
+    /* 按本班级别解释升学结果。 */
     h += '<div class="kpis kpis-edu">';
-    h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + info.den + '<small> / ' + info.total + ' 人</small></div></div>';
-    h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
-    h += '<div class="kpi"><div class="k">单报</div><div class="v num">' + info.single + '</div></div>';
-    h += '<div class="kpi"><div class="k">连报</div><div class="v num">' + info.joint + '</div></div>';
-    h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '<small> ' + pct(info.refundRate) + '</small></div></div>';
-    h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div>';
-    h += '</div>';
+    if (!info.eligible) {
+      h += '<div class="kpi"><div class="k">星三班</div><div class="v">不计算升学率</div></div>';
+    } else {
+      h += '<div class="kpi den"><div class="k">应升人数</div><div class="v num">' + info.den + '<small> / 总 ' + info.total + ' 人</small></div></div>';
+      h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(info.rate) + '<small> ' + info.enrolled + ' 人</small></div></div>';
+      h += '<div class="kpi"><div class="k">没报</div><div class="v num">' + info.unenrolled + '</div></div>';
+      h += '<div class="kpi"><div class="k">' + (info.promotionLevel === 'star2' ? '星二→星三单报' : '星一→星二单报') + '</div><div class="v num">' + info.single + '<small> ' + pct(info.singleRate) + '</small></div></div>';
+      if (info.promotionLevel !== 'star2') h += '<div class="kpi"><div class="k">星二＋星三连报</div><div class="v num">' + info.joint + '<small> ' + pct(info.jointRate) + '</small></div></div>';
+      else h += '<div class="kpi"><div class="k">星一已提前报名</div><div class="v num">' + info.prepaid + '<small> 不计应升</small></div></div>';
+    }
+    h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + info.refund + '</div></div>';
+    h += '<div class="kpi"><div class="k">延期</div><div class="v num">' + info.postpone + '</div></div></div>';
+    h += '<p class="muted small">' + (!info.eligible ? '星三班不参与升学统计和 PK 排名。' : info.promotionLevel === 'star2'
+      ? '星二升学率 = 本级新增星三单报人数 ÷ 应升人数。星一已提前报星三和市场连报者不计分子、分母。'
+      : '星一升学率 = 单报率 + 连报率。已报星二和已报星三同时勾选，或勾选连报，都按连报计一人。') + '</p>';
+    if (info.incomplete) h += '<p class="muted small">有 ' + info.incomplete + ' 人仅勾选已报星三，暂未计升学，请核对是否也已报星二。</p>';
 
     /* 分布条：8 个阶段 + 2 个标记。
      * 阶段和标记是两套口径，可以叠加筛选（先筛阶段再筛标记）。 */
@@ -22504,7 +22865,7 @@ async function tdNavWeek(delta) {
            DB.STATUSES.filter(function (st) { return st.id !== 3 && st.id !== 2; }).map(function (st) {
              return '<option value="' + st.id + '"' + (st.id === 9 ? ' selected' : '') + '>' + esc(st.name) + '</option>';
            }).join('') + '</select>' +
-           '<div class="hint">新学生默认「一咨·父母不知道」。「三咨·单报 / 连报」不在这一栏选 —— 下面勾「已报级别」会自动判定。</div></div></div>';
+           '<div class="hint">新学生默认「一咨·父母不知道」。建档后可在改状态面板勾选三咨状态。</div></div></div>';
       h += '<div class="fld"><label>标记</label><div class="nsflags">' +
            '<label class="ck"><input type="checkbox" id="nsMJ"> 市场连报<span>市场部成交时已连报，不进有效人数</span></label>' +
            '<label class="ck"><input type="checkbox" id="nsMK"> 创客<span>纯标签，不影响统计</span></label>' +
@@ -22518,19 +22879,11 @@ async function tdNavWeek(delta) {
            '</div></div>';
     }
 
-    /* 已报级别（2026-12-10）：星一/星二/星三 可多选，单报/连报由数据层自动判。
-     * 默认勾上本班的级别 —— 加到星一班的人至少报了星一，老师只需补勾往后的。 */
-    var curCls = classes.filter(function (c) { return c.id === cur; })[0] || {};
-    var defStar = DB.classStarIndex(curCls.level);
-    if (defStar < 0) defStar = DB.classStarIndex(curCls.name);
-    var defLv = defStar >= 0 ? DB.STAR_LEVELS[defStar] : '';
-    h += '<div class="fld"><label>已报级别</label><div><div class="nslvs">' +
+    /* 单个、批量添加共用同一个级别选择，初始默认星一。 */
+    h += '<div class="fld"><label>已报级别</label><div><select id="nsLevel">' +
          DB.STAR_LEVELS.map(function (x) {
-           return '<label class="ck"><input type="checkbox" data-nslv="' + x + '"' +
-                  (x === defLv ? ' checked' : '') + '> ' + x + '</label>';
-         }).join('') +
-         '</div><div class="hint">勾这个学生<b>已经交钱报名</b>的级别，可多选；单报还是连报不用自己选，系统按班级自动判：' +
-         '星一班勾「星二」＝单报，勾「星二+星三」＝连报；星二班勾「星三」＝单报。</div></div></div>';
+           return '<option value="' + x + '">' + x + '</option>';
+         }).join('') + '</select></div></div>';
 
     h += '</div>';
     h += '<div class="fb-foot"><span class="note">' +
@@ -22547,20 +22900,8 @@ async function tdNavWeek(delta) {
       updateNsPreview();
       nb.focus();
     }
-    /* 换班时把「已报级别」的默认勾选跟着换成本班级别（不动已填的名字，不重绘） */
     var nsSel = document.getElementById('nsClass');
-    if (nsSel) {
-      nsSel.addEventListener('change', function () {
-        S.newStuClass = nsSel.value;
-        var c2 = classes.filter(function (c) { return c.id === nsSel.value; })[0] || {};
-        var s2 = DB.classStarIndex(c2.level);
-        if (s2 < 0) s2 = DB.classStarIndex(c2.name);
-        var want = s2 >= 0 ? DB.STAR_LEVELS[s2] : '';
-        document.querySelectorAll('[data-nslv]').forEach(function (el) {
-          el.checked = (el.getAttribute('data-nslv') === want);
-        });
-      });
-    }
+    if (nsSel) nsSel.addEventListener('change', function () { S.newStuClass = nsSel.value; });
   }
 
   function updateNsPreview() {
@@ -23731,6 +24072,7 @@ async function tdNavWeek(delta) {
       return;
     }
     var w = S.wkImp;
+    var dupBest = {};
     var h = '';
     h += '<div class="pmask" data-mask="1"><div class="impmodal">';
     h += '<div class="pm-head"><b>从微信拉周自评</b>' +
@@ -23797,7 +24139,7 @@ async function tdNavWeek(delta) {
         h += '<div class="imp-sum" style="margin-top:10px">' +
              '<span>拉到 <b>' + rows.length + '</b> 条周自评</span>' +
              '<span>已对应 <b>' + selN + '</b> 人</span>' +
-             (noN ? '<span class="m">⚠ <b style="color:var(--warn)">' + noN + '</b> 条认不出是谁（发送者备注里没有学生名字），手动指定或取消勾选</span>' : '') +
+             (noN ? '<span class="m">⚠ <b style="color:var(--warn)">' + noN + '</b> 条暂未匹配到学生（已检查表单姓名、微信备注和会话名），手动指定或取消勾选</span>' : '') +
              '</div>';
         /* 换过班之后花名册是本班的：直接告诉老师谁没交 */
         if (w.classId && w.classId !== 'all' && w.roster && w.roster.length) {
@@ -23817,7 +24159,6 @@ async function tdNavWeek(delta) {
              '</div>';
         h += '<div class="imp-warn" style="background:#fffaf0;border-color:#f0dfc0">⚠ 日期默认按「消息发出的那天」算。学生标题里写的周数（第 N 周）只做参考，实际周次以你上面选的为准（不选就按写入顺序自动排）。</div>';
         /* 同一个学生同一天发了几条 → 提前标出哪条会被写入（字段最全、打平取发得晚的），跟落库规则一致 */
-        var dupBest = {};
         (function () {
           var g = {};
           rows.forEach(function (r, i) {
@@ -23870,7 +24211,7 @@ async function tdNavWeek(delta) {
       h += wxNotReadyHtml(w.status, 'data-wkrefresh', 'data-wkopen', w.error);
     }
     h += '</div>';
-    var rows2 = (S.wkImp.rows || []).filter(function (r, i) {
+    var rows2 = (w.status && w.status.authorized ? (w.rows || []) : []).filter(function (r, i) {
       return r.taken && r.studentId && dupBest[i];
     });
     h += '<div class="imp-foot">' +
@@ -25296,19 +25637,14 @@ async function tdNavWeek(delta) {
       var dfl = d.flags || {};
       h += '<div class="panel" style="background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:12px;border-left:3px solid var(--brand)">';
       DB.STAGE_GROUPS.forEach(function (g) {
-        /* 三咨组（2026-12-10）：不让人直接点「单报 / 连报」了，
-         * 改成勾「已报级别」星一/星二/星三，单报还是连报由数据层自动判。
-         * 老师只需要回答「这个学生交钱报了哪几级」，不用自己换算。 */
         if (g.name === '三咨') {
-          var lvSel = d.enrollLevels || [];
-          var dk = d.enrollKind || DB.enrollKindOf(lvSel, d.classStar);
-          h += '<div class="prow"><span class="plabel">已报级别</span>';
-          DB.STAR_LEVELS.forEach(function (x) {
-            var on = lvSel.indexOf(x) >= 0;
-            h += '<button class="fb' + (on ? ' on' : '') + '" data-setlvl="' + x + '"' +
-                 ' title="勾上表示这个学生已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+          var selected = d.consult3 || [];
+          h += '<div class="prow"><span class="plabel">三咨</span>';
+          DB.CONSULT3_OPTIONS.forEach(function (x) {
+            var on = selected.indexOf(x) >= 0;
+            h += '<button class="fb' + (on ? ' on' : '') + '" data-setc3="' + x + '" aria-pressed="' + on + '"' +
+                 ' title="' + (x === '连报' ? '在星一阶段连续报了星二和星三' : x + '（可多选）') + '">' + x + (on ? ' ✓' : '') + '</button>';
           });
-          h += '<span class="lvlkind' + (dk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(dk) + '</span>';
           h += '</div>';
           return;
         }
@@ -25335,7 +25671,14 @@ async function tdNavWeek(delta) {
       h += '</div>';
       /* 升学时间：单报/连报必须填。快捷归期 + 具体日期选填。
        * 当老师正要点单报/连报（S.promotingTo），或当前已是单报/连报时展开。 */
-      var isEnroll = (d.statusId === 3 || d.statusId === 2);
+      h += '<div class="pnote">' + esc(promotionDescription(d.promotion)) + '</div>';
+      if (d.promotion && d.promotion.level === 1) {
+        h += '<div class="prow"><span class="plabel">星三归属</span>' +
+          '<button class="fb' + (d.promotion.prepaid ? ' on' : '') + '" data-prepaid="1">星一已提前报名</button>' +
+          '<button class="fb' + (!d.promotion.prepaid ? ' on' : '') + '" data-prepaid="0">星二阶段报名</button></div>' +
+          '<div class="hint">历史记录不完整时可在此修正；提前报名者不计星二升学率的分子、分母。</div>';
+      }
+      var isEnroll = d.promotion && d.promotion.enrolled;
       var wantPromote = (S.promotingTo === 3 || S.promotingTo === 2);
       if (isEnroll || wantPromote) {
         var curTerm = DB.currentTerm();
@@ -25353,7 +25696,7 @@ async function tdNavWeek(delta) {
         h += '<div class="hint">选「' + curTerm + '」或「' + nextTerm + '」快捷归期即可；要精确就再选日期。</div>';
         h += '</div></div>';
       }
-      h += '<div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点一下即选中，改完点「确认改动」才收起；记录写进「状态时间线」，不可删改。</div>' +
+      h += '<div class="pnote">三咨可多选；「连报」表示在星一阶段连续报了星二和星三。其他阶段单选；「确认成长」、市场连报和创客可与阶段同时存在。点一下即保存，改完点「确认改动」收起；记录写进「状态时间线」。</div>' +
            '<div class="pdone"><button class="btn-main" data-done="1">确认改动</button></div></div>';
     }
 
@@ -26781,12 +27124,12 @@ async function tdNavWeek(delta) {
      * （结课不等于没转化，这个数字不能因为结课就变小）。 */
     var dueN = rows.filter(function (r) { return !r.closed && r.nextDate && r.nextDate <= DB.today(); }).length;
     var quietN = rows.filter(function (r) { return !r.closed && r.quietDays != null && r.quietDays >= 14; }).length;
-    var enrolledN = rows.filter(function (r) { return r.statusId === 2 || r.statusId === 3; }).length;
+    var enrolledN = rows.filter(function (r) { return r.promotion && r.promotion.enrolled; }).length;
 
     var h = '';
     /* 标题交给顶上的二级 tab；这个 segctrl 是同一份跟进数据的两种看法，保留 */
     h += '<div class="pagehead"><div class="ph-txt">' +
-         '<span class="ph-sub" style="margin-top:0">本周需跟进 ' + dueN + ' 人 · 超过 2 周没变更 ' + quietN + ' 人 · 已转化 ' + enrolledN + ' 人</span></div>' +
+         '<span class="ph-sub" style="margin-top:0">本周需跟进 ' + dueN + ' 人 · 超过 2 周没变更 ' + quietN + ' 人 · 本级已转化 ' + enrolledN + ' 人</span></div>' +
          '<div class="ph-ops"><div class="segctrl">' +
          '<button data-followview="list">列表</button>' +
          '<button class="on" data-followview="board">看板</button>' +
@@ -26831,6 +27174,7 @@ async function tdNavWeek(delta) {
              (f.maker ? '<span class="fx fx-mk">创客</span>' : '') +
              (f.growth_confirmed ? '<span class="fx fx-gc">确认成长</span>' : '') + '</span>' +
              '<span class="fc-c">' + esc((classes.filter(function (c) { return c.id === r.classId; })[0] || {}).name || '') + '</span>' +
+             '<span class="fc-c">' + esc(promotionDescription(r.promotion)) + '</span>' +
              (r.nextAction ? '<span class="fc-a">' + esc(r.nextAction) + '</span>' : '') +
              '<span class="fc-m">' +
              (soon ? '<b class="fc-due">⏰ ' + esc(r.nextDate) + '</b>' : '') +
@@ -26991,7 +27335,8 @@ async function tdNavWeek(delta) {
   var AI_WRITE = { fillStudentInfo: 1, fillHomework: 1, saveWeeklyBatch: 1, createTask: 1 };
 
   function aiState() {
-    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, busy: false };
+    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
+    if (!Array.isArray(S.aiChat.pendingImages)) S.aiChat.pendingImages = [];
     return S.aiChat;
   }
 
@@ -27120,8 +27465,8 @@ async function tdNavWeek(delta) {
     else aiVoiceStart();
   }
 
-  /* ===== 发图片：读图识别（晨讲表截图等） =====
-   * 图片转 base64 → 后端视觉模型读成文字 → 文字交给 DeepSeek 走现有「识别→确认写入」流程。 */
+  /* ===== 添加图片到待发送内容 =====
+   * 先保留图片，让老师补充问题或操作要求，再由发送动作统一处理。 */
   var AI_IMG_INPUT = null;
 
   function aiImgClick() {
@@ -27140,55 +27485,49 @@ async function tdNavWeek(delta) {
   }
 
   async function aiImgSelected(e) {
-    var f = e.target && e.target.files && e.target.files[0];
-    if (!f) return;
+    var files = e.target && e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+    if (!files.length) return;
     var st = aiState();
     if (st.busy) return;
-    /* 图片大小上限 6MB（后端同限），超了直接拒，别让老师等半天再报错 */
-    if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再发（6MB 以内）'); return; }
-    st.busy = true;
-    st.views.push({ role: 'user', text: '[图片] ' + (f.name || '未命名图片') });
-    aiStartProgress('正在读图识别…');
-    await renderAi();
-    try {
-      var dataUrl = await readFileAsDataUrl(f);
-      var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
-      var mime = m ? m[1] : 'image/png';
-      var b64 = dataUrl.replace(/^data:image\/[a-z+]+;base64,/, '');
-      var base = AI_CHAT_ENDPOINT;
-      var url = base + '/vision' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
-      var res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
-        body: JSON.stringify({ image: dataUrl, mime: mime })
-      });
-      var j = null;
-      try { j = await res.json(); } catch (err) { j = null; }
-      if (!j || !j.ok) {
-        st.views.push({ role: 'error', text: '读图没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
-      } else {
-        var txt = String(j.text || '').trim();
-        if (!txt || txt.indexOf('未识别到表格') >= 0) {
-          st.views.push({ role: 'error', text: '没从图片里认出表格。可以换个清晰点的截图，或直接把表格文字粘贴进来。' });
-        } else {
-          /* 读出的表格文字交给 DeepSeek：让它按姓名匹配学生、把「晨讲」填进档案。
-           * 走现有 confirm 流程，老师确认才落库。 */
-          var instruct = '下面是从晨讲表图片里读出来的内容，每一行是「姓名｜学校｜专业｜晨讲讲师名」。' +
-            '请先用 searchStudents / listClasses 确认这些学生在哪个班，然后调用 fillStudentInfo 把「晨讲」字段填进对应学生的档案（fields 里只用 chenjiang 这个键）。' +
-            '对不上的学生（姓名或学校专业对不上的）列出来告诉我，不要硬填。\n\n【表格内容】\n' + txt;
-          st.msgs.push({ role: 'user', content: instruct });
-          st.views.push({ role: 'note', text: '已读图，识别出 ' + txt.split('\n').filter(function (l) { return l.trim(); }).length + ' 行，正在对应学生…' });
-        }
-      }
-    } catch (err) {
-      st.views.push({ role: 'error', text: '读图失败：' + String(err && err.message || err) });
+    files.forEach(function (f) {
+      if (!f) return;
+      if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再添加（6MB 以内）'); return; }
+      st.pendingImages.push(f);
+    });
+    if (st.pendingImages.length) {
+      var input = document.getElementById('aiInput');
+      if (input) st.inputDraft = input.value;
+      await renderAi();
+      var nextInput = document.getElementById('aiInput');
+      if (nextInput) nextInput.focus();
     }
-    aiStopProgress();
-    st.busy = false;
-    await renderAi();
-    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
-      await aiRunLoop();
-    }
+  }
+
+  async function aiReadImage(file) {
+    var dataUrl = await readFileAsDataUrl(file);
+    var m = /^data:(image\/[a-z+]+);base64,/.exec(dataUrl);
+    var mime = m ? m[1] : 'image/png';
+    var base = AI_CHAT_ENDPOINT;
+    var url = base + '/vision' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+      body: JSON.stringify({ image: dataUrl, mime: mime })
+    });
+    var j = null;
+    try { j = await res.json(); } catch (err) { j = null; }
+    if (!j || !j.ok) throw new Error(String((j && j.message) || ('HTTP ' + res.status)));
+    var text = String(j.text || '').trim();
+    if (!text || text.indexOf('未识别到表格') >= 0) throw new Error('没从图片里认出表格，请换一张清晰的表格图片。');
+    return text;
+  }
+
+  function aiRemovePendingImage(index) {
+    var st = aiState();
+    st.pendingImages.splice(index, 1);
+    var input = document.getElementById('aiInput');
+    if (input) st.inputDraft = input.value;
+    renderAi();
   }
 
   function readFileAsDataUrl(file) {
@@ -27823,6 +28162,8 @@ async function tdNavWeek(delta) {
 
   async function renderAi() {
     var st = aiState();
+    var currentInput = document.getElementById('aiInput');
+    if (currentInput) st.inputDraft = currentInput.value;
     var view = document.getElementById('view');
     var audit = [], settings = null;
     try { audit = await DB.listAiAudit(20); } catch (e) { audit = []; }
@@ -27865,9 +28206,18 @@ async function tdNavWeek(delta) {
     }
     h += '</div>';
 
-    h += '<div class="ai-inputbar"><textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）"></textarea>' +
+    h += '<div class="ai-inputbar"><div class="ai-composer">';
+    if (st.pendingImages.length) {
+      h += '<div class="ai-attachments" aria-label="待发送图片">';
+      st.pendingImages.forEach(function (file, index) {
+        h += '<span class="ai-attachment" title="' + esc(file.name || '图片') + '">🖼 ' + esc(file.name || '图片') +
+          '<button type="button" data-ai-remove-image="' + index + '" aria-label="移除图片">×</button></span>';
+      });
+      h += '</div>';
+    }
+    h += '<textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）">' + esc(st.inputDraft || '') + '</textarea></div>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
-      '<button class="ai-mic" data-ai-img="1" title="发图片（晨讲表截图等，AI 读图识别）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
+      '<button class="ai-mic" data-ai-img="1" title="添加图片，写好要求后再发送"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
       '<button class="ai-mic" data-ai-file="1" title="发文件（Excel/Word/CSV/TXT/MD，AI 读内容）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h6l4 4v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9 2.5v4h4"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
@@ -28042,10 +28392,41 @@ async function tdNavWeek(delta) {
     var el = document.getElementById('aiInput');
     if (!el) return;
     var text = String(el.value || '').trim();
-    if (!text) return;
+    if (!text && !st.pendingImages.length) return;
+    var images = st.pendingImages.slice();
+    st.pendingImages = [];
+    st.inputDraft = '';
     el.value = '';
-    st.msgs.push({ role: 'user', content: text });
-    st.views.push({ role: 'user', text: text });
+    if (images.length) {
+      st.busy = true;
+      aiStartProgress('正在读图片…');
+      await renderAi();
+      var recognized = [];
+      var failed = [];
+      for (var i = 0; i < images.length; i++) {
+        aiStage('正在读图片 ' + (i + 1) + '/' + images.length + '…');
+        try {
+          var imageText = await aiReadImage(images[i]);
+          recognized.push('【' + (images[i].name || '图片') + '】\n' + imageText);
+        } catch (imageError) {
+          failed.push((images[i].name || '图片') + '：' + String(imageError && imageError.message || imageError));
+        }
+      }
+      aiStopProgress();
+      st.busy = false;
+      if (failed.length) st.views.push({ role: 'error', text: '部分图片没读成功：' + failed.join('；') });
+      if (!recognized.length) {
+        await renderAi();
+        return;
+      }
+      var prompt = text || '请识别图片内容并告诉我重点。';
+      prompt += '\n\n【图片识别内容】\n' + recognized.join('\n\n');
+      st.msgs.push({ role: 'user', content: prompt });
+      st.views.push({ role: 'user', text: (text ? text + '\n\n' : '') + '已附图片：' + images.map(function (f) { return f.name || '图片'; }).join('、') });
+    } else {
+      st.msgs.push({ role: 'user', content: text });
+      st.views.push({ role: 'user', text: text });
+    }
     await aiRunLoop();
   }
 
@@ -28143,7 +28524,7 @@ async function tdNavWeek(delta) {
   }
 
   function aiNewChat() {
-    S.aiChat = { msgs: [], views: [], pending: null, busy: false };
+    S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
     renderAi();
   }
 
@@ -28254,6 +28635,40 @@ async function tdNavWeek(delta) {
    * 教学数据与周报（批次 3）
    * 只出两组名单：需要跟进 / 表现优秀。不列全班，避免变成点名册。
    * ============================================================ */
+  var PROMO_VIEW = { period: 'total', month: '' };
+
+  function promoMonthOptions(selected) {
+    var now = new Date(), year = now.getFullYear(), month = now.getMonth() + 1, html = '';
+    for (var i = 0; i < 12; i++) {
+      var value = year + '-' + String(month).padStart(2, '0');
+      html += '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' +
+        value.replace('-', '年') + '月</option>';
+      month--; if (month < 1) { month = 12; year--; }
+    }
+    return html;
+  }
+
+  function promoPeriodControls() {
+    return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0">' +
+      '<div class="segctrl"><button class="' + (PROMO_VIEW.period === 'month' ? 'on' : '') + '" data-promo-period="month">月度</button>' +
+      '<button class="' + (PROMO_VIEW.period === 'total' ? 'on' : '') + '" data-promo-period="total">累计总览</button></div>' +
+      (PROMO_VIEW.period === 'month' ? '<select class="sel" data-promo-month="1">' + promoMonthOptions(PROMO_VIEW.month) + '</select>' : '') +
+      '</div>';
+  }
+
+  function promoPeriodLabel() {
+    return PROMO_VIEW.period === 'month' ? PROMO_VIEW.month.replace('-', '年') + '月' : '全部班级累计';
+  }
+
+  function promoCutoffDate() {
+    if (PROMO_VIEW.period !== 'month') return DB.today();
+    var match = String(PROMO_VIEW.month || '').match(/^(\d{4})-(\d{2})$/);
+    if (!match) return DB.today();
+    var end = new Date(Date.UTC(+match[1], +match[2], 0));
+    var cutoff = end.getUTCFullYear() + '-' + String(end.getUTCMonth() + 1).padStart(2, '0') + '-' + String(end.getUTCDate()).padStart(2, '0');
+    return cutoff > DB.today() ? DB.today() : cutoff;
+  }
+
   async function renderReport() {
     var view = document.getElementById('view');
     if (!S.reportData) view.innerHTML = '<div class="skel"><i></i><i></i><i></i></div>';
@@ -28357,10 +28772,10 @@ async function tdNavWeek(delta) {
     var curTag = DB.currentTerm();
 
     h += '<div class="sec-head" style="margin-top:26px"><h2>升学达成</h2>' +
-         '<span class="note">按学生升学时间归学期 · 分母 = 计入该学期的班总人数（均剔市场连报）</span></div>';
+         '<span class="note">按学生升学时间归学期 · 星一、星二分别计算，星三不参与</span></div>';
 
     if (!termMetrics.length) {
-      h += '<div class="ptarget"><div class="pt-txt">还没有任何升学数据。学生在档案页改成「单报/连报」时填升学时间，这里就会按学期汇总。</div></div>';
+      h += '<div class="ptarget"><div class="pt-txt">还没有任何升学数据。学生在档案页勾选已报级别对应的三咨状态后确认升学时间，这里就会按学期汇总。</div></div>';
     } else {
       termMetrics.forEach(function (tm, i) {
         var isCur = (tm.term === curTag);
@@ -28372,12 +28787,14 @@ async function tdNavWeek(delta) {
              '</div></div>';
         h += '<div class="kpis">';
         h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + tm.den + '</div></div>';
-        h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(tm.rate) + '</div></div>';
+        h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + (tm.den ? pct(tm.rate) : '—') + '</div></div>';
         h += '<div class="kpi"><div class="k">已升学</div><div class="v num">' + tm.enrolled + '</div></div>';
         h += '<div class="kpi"><div class="k">单报 / 连报</div><div class="v num">' + tm.single + ' / ' + tm.joint + '</div></div>';
         h += '<div class="kpi"><div class="k">班级数</div><div class="v num">' + tm.classes + '</div></div>';
         h += '</div>';
-        h += '<div class="pt-bar"><i style="width:' + Math.min(100, Math.round(tm.rate * 100)) + '%"></i></div>';
+        h += promotionGradeCards(tm);
+        if (tm.den) h += '<div class="pt-bar"><i style="width:' + Math.min(100, Math.round(tm.rate * 100)) + '%"></i></div>';
+        else h += '<p class="muted small">有效人数为 0，暂无法计算升学率；请先核对班级所属学期。</p>';
         h += '</div>';
       });
     }
@@ -28385,7 +28802,7 @@ async function tdNavWeek(delta) {
     h += '<div class="termsw"><span class="lbl">班级归属学期</span>';
     allCls.forEach(function (c) {
       h += '<button class="sw" data-termcls="' + c.id + '" title="在班级设置里改所属学期">' +
-           esc(c.name) + ' · ' + esc(c.termId || '未设') + '</button>';
+           esc(c.name) + ' · ' + esc(c.termId === 'none' ? '未计入学期' : (c.termId || '未设')) + '</button>';
     });
     h += '<span>· 班级归哪个学期，在班级设置里改</span></div>';
     } catch (eSem) {
@@ -28409,11 +28826,36 @@ async function tdNavWeek(delta) {
   }
 
   async function renderPromo() {
-    var classes = await DB.listClasses();
-    var sum = await DB.getSemester();
+    if (!PROMO_VIEW.month) PROMO_VIEW.month = DB.today().slice(0, 7);
+    var allClasses = await DB.listClasses();
+    var sum = await DB.getPromotionMetrics(PROMO_VIEW.period, PROMO_VIEW.month);
+    var semester = await DB.getSemester();
+    sum.hasTarget = semester.hasTarget;
+    sum.targetRate = semester.targetRate;
+    sum.targetCount = sum.hasTarget ? Math.ceil(sum.den * sum.targetRate) : 0;
+    sum.gapCount = Math.max(0, sum.targetCount - sum.enrolled);
+    sum.met = !!sum.hasTarget && sum.rate >= sum.targetRate;
+    sum.gapRate = sum.hasTarget ? sum.targetRate - sum.rate : 0;
+    sum.progress = sum.hasTarget && sum.targetRate ? Math.min(1, sum.rate / sum.targetRate) : 0;
+    var classesById = {};
+    allClasses.forEach(function (c) { classesById[c.id] = c; });
+    var classes = sum.classes.map(function (m) {
+      var meta = classesById[m.id] || {};
+      m.openDate = meta.openDate || '';
+      m.termId = meta.termId || '';
+      m.total = meta.total || m.total || 0;
+      return m;
+    });
+    var cutoff = promoCutoffDate();
+    allClasses.filter(function (c) {
+      var opened = String(c.openDate || '').slice(0, 10);
+      return c.level === 'star3' && (!opened || opened <= cutoff);
+    }).forEach(function (c) {
+      classes.push(Object.assign({}, c, { eligible: false, den: 0, enrolled: 0, rate: null }));
+    });
     var h = '';
 
-    if (!classes.length) {
+    if (!allClasses.length) {
       document.getElementById('view').innerHTML = emptyState({
         icon: '↑',
         title: '还没有班级',
@@ -28425,49 +28867,58 @@ async function tdNavWeek(delta) {
       return;
     }
 
-    /* 标题和「列表/看板」切换都交给顶上的二级 tab，这里只留一行汇总 */
+    var periodName = promoPeriodLabel();
     h += '<div class="pagehead"><div class="ph-txt">' +
-         '<span class="ph-sub" style="margin-top:0">' + sum.classes + ' 个班 · 有效 ' + sum.den + ' 人 · 已升 ' + sum.enrolled + ' 人</span></div></div>';
+         '<h1>升学情况</h1><span class="ph-sub" style="margin-top:0">' + esc(periodName) + ' · ' + classes.filter(function (c) { return c.eligible; }).length + ' 个升学班 · 应升 ' + sum.den + ' 人 · 已升 ' + sum.enrolled + ' 人</span></div></div>';
+    h += promoPeriodControls();
 
-    /* 目标输入直接放在这张卡里：老师不用跑到「复盘」页找设置入口。
-     * 和复盘共用 db.settings.targetRate，两边改任意一边都同步。 */
     h += '<div class="ptarget"><div class="pt-top"><div class="pt-txt">';
-    if (sum.hasTarget) {
-      h += '本学期目标升学率 <b>' + pct(sum.targetRate) + '</b>，当前 <b>' + pct(sum.rate) + '</b>' +
+    if (!sum.den) {
+      h += esc(periodName) + '应升人数为 0，暂无法计算升学率。';
+    } else if (sum.hasTarget) {
+      h += esc(periodName) + '目标升学率 <b>' + pct(sum.targetRate) + '</b>，当前 <b>' + pct(sum.rate) + '</b>' +
            (sum.met
              ? '，已达标 · 超出 <b>' + (Math.abs(sum.gapRate) * 100).toFixed(2) + '</b> 个百分点（目标需 ' + sum.targetCount + ' 人）'
              : '，还差 <b>' + sum.gapCount + '</b> 人（' + (Math.abs(sum.gapRate) * 100).toFixed(2) + ' 个百分点 · 目标需 ' + sum.targetCount + ' 人）');
     } else {
-      h += '还没设目标升学率。在右边填一个数，这里就会算出还差几人。';
+      h += '还没设目标升学率。';
     }
     h += '</div><span class="cfg">目标升学率 <input id="promoTargetRate" type="number" min="0" max="100" step="1" value="' +
          (sum.hasTarget ? Math.round(sum.targetRate * 100) : '') + '" placeholder="如 75">%</span></div>';
-    if (sum.hasTarget) {
+    if (sum.hasTarget && sum.den) {
       h += '<div class="pt-bar"><i style="width:' + Math.min(100, Math.round(sum.progress * 100)) + '%"></i></div>';
     }
     h += '</div>';
 
     h += '<div class="kpis">';
-    h += '<div class="kpi den"><div class="k">有效人数</div><div class="v num">' + sum.den + '</div></div>';
-    h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + pct(sum.rate) + '</div></div>';
+    h += '<div class="kpi den"><div class="k">应升人数</div><div class="v num">' + sum.den + '</div></div>';
+    h += '<div class="kpi"><div class="k">升学率</div><div class="v num">' + (sum.den ? pct(sum.rate) : '—') + '</div></div>';
     h += '<div class="kpi"><div class="k">已升学</div><div class="v num">' + sum.enrolled + '</div></div>';
     h += '<div class="kpi"><div class="k">单报</div><div class="v num">' + sum.single + '</div></div>';
     h += '<div class="kpi"><div class="k">连报</div><div class="v num">' + sum.joint + '</div></div>';
     h += '<div class="kpi"><div class="k">退款</div><div class="v num">' + sum.refund + '</div></div>';
     h += '</div>';
+    h += promotionGradeCards(sum);
+    h += '<p class="muted small">' + (PROMO_VIEW.period === 'month'
+      ? '月榜分子按本月报名日期回放；分母按本月月底前已开班级的应升基数。累计总览每个班的分母只计一次。'
+      : '累计总览按截止当前日统计，每个班级的应升基数只计一次。') +
+      ' 星一升学率 = 单报率 + 连报率；星二升学率 = 本级新增星三单报率。市场连报、星二提前报名者不计升学率，星三不参与。综合率按应升人数加权。</p>';
+    if (sum.undated) h += '<p class="muted small">' + sum.undated + ' 条历史升学记录缺少具体日期，暂未归入月度分子。</p>';
 
+    h += '<div class="sec-head" style="margin-top:22px"><h2>' + esc(periodName) + '班级明细</h2>' +
+         '<span class="note">' + classes.length + ' 个班</span></div>';
     h += '<div class="plist">';
     classes.forEach(function (m) {
       h += '<div class="pcard" data-nav="#/class/' + m.id + '">';
       h += '<div class="pc-top"><b>' + esc(m.name) + '</b>' +
-           '<span class="muted small num">' + String(m.openDate || '').replace(/-/g, '/') + ' 开班</span>' +
+           '<span class="muted small num">' + String(m.openDate || '').replace(/-/g, '/') + ' 开班 · ' + esc(m.level === 'star1' ? '星一' : m.level === 'star2' ? '星二' : '星三') + '</span>' +
            '<span class="sp"></span>' +
-           '<span class="pc-rate num">' + pct(m.rate) + '</span></div>';
-      h += '<div class="pc-den">有效 <b>' + m.den + '</b> / 总 ' + m.total + ' 人 · 已升 <b>' + m.enrolled + '</b> 人</div>';
+           '<span class="pc-rate num">' + (m.eligible ? pct(m.rate) : '不计算升学率') + '</span></div>';
+      if (m.eligible) h += '<div class="pc-den">应升 <b>' + m.den + '</b> 人 · 已升 <b>' + m.enrolled + '</b> 人</div>';
       /* 人数构成：六个格子铺两行太散，压成一行 */
       h += '<div class="pc-inline">' +
-           '<span>单报 <b class="num">' + m.single + '</b></span>' +
-           '<span>连报 <b class="num">' + m.joint + '</b></span>' +
+           (m.eligible ? '<span>' + (m.promotionLevel === 'star2' ? '星二→星三单报' : '星一单报') + ' <b class="num">' + m.single + '</b> · ' + pct(m.singleRate) + '</span>' +
+             (m.promotionLevel === 'star2' ? '<span>星一提前报名 <b>' + m.prepaid + '</b>（不计应升）</span>' : '<span>星一连报 <b class="num">' + m.joint + '</b> · ' + pct(m.jointRate) + '</span>') : '<span>星三班 · 总 ' + m.total + ' 人</span>') +
            '<span>市场连报 <b class="num">' + m.marketJoint + '</b></span>' +
            '<span>退款 <b class="num">' + m.refund + '</b></span>' +
            '<span>延期 <b class="num">' + m.postpone + '</b></span>' +
@@ -28493,26 +28944,44 @@ async function tdNavWeek(delta) {
    * 回答三件事：我带得怎么样（率+构成）、校区内第几、比校区高/低多少。
    * 数据：getSemester（个人总览）+ listClasses（我的班明细）+ getMyRank（排名+对比）。 */
   async function renderPromoMine() {
-    var sum = await DB.getSemester();
-    var classes = await DB.listClasses();
-    var rank = await DB.getMyRank();   // { ok, rank, total, campus, rate_pct, campus_avg_pct, diff_pct }
+    if (!PROMO_VIEW.month) PROMO_VIEW.month = DB.today().slice(0, 7);
+    var sum = await DB.getPromotionMetrics(PROMO_VIEW.period, PROMO_VIEW.month);
+    var semester = await DB.getSemester();
+    var allClasses = await DB.listClasses();
+    var rank = await DB.getMyRank({ period: PROMO_VIEW.period, month: PROMO_VIEW.month });
+    sum.hasTarget = semester.hasTarget;
+    sum.targetRate = semester.targetRate;
+    sum.targetCount = sum.hasTarget ? Math.ceil(sum.den * sum.targetRate) : 0;
+    sum.gapCount = Math.max(0, sum.targetCount - sum.enrolled);
+    sum.met = !!sum.hasTarget && sum.rate >= sum.targetRate;
+    sum.progress = sum.hasTarget && sum.targetRate ? Math.min(1, sum.rate / sum.targetRate) : 0;
+    var byId = {};
+    sum.classes.forEach(function (c) { byId[c.id] = c; });
+    var cutoff = promoCutoffDate();
+    var classes = allClasses.map(function (c) {
+      var metric = byId[c.id];
+      var opened = String(c.openDate || '').slice(0, 10);
+      if (!metric && !(c.level === 'star3' && (!opened || opened <= cutoff))) return null;
+      return metric ? Object.assign({}, c, metric) : c;
+    }).filter(Boolean);
 
     var h = '';
     h += '<div class="pagehead"><div class="ph-txt"><h1>我的数据</h1>' +
-         '<p class="ph-sub">' + sum.classes + ' 个班 · 有效 ' + sum.den + ' 人 · 已升 ' + sum.enrolled + ' 人</p></div></div>';
+         '<p class="ph-sub">' + esc(promoPeriodLabel()) + ' · 应升 ' + sum.den + ' 人 · 已升 ' + sum.enrolled + ' 人</p></div></div>';
+    h += promoPeriodControls();
 
     /* Hero 大卡：学期升学率 + 实际升学/应升/班级数 + 校区排名与对比 */
     h += '<div style="background:var(--brand);color:#fff;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px">';
     h += '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">';
     h += '<div style="flex:1;min-width:200px">';
-    h += '<div style="font-size:14px;opacity:.82">学期升学率</div>';
+    h += '<div style="font-size:14px;opacity:.82">' + esc(promoPeriodLabel()) + '升学率</div>';
     h += '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
-         '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + pct(sum.rate).replace('%', '') + '</span>' +
-         '<span style="font-size:22px;opacity:.85">%</span></div>';
+         '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + (sum.den ? pct(sum.rate).replace('%', '') : '—') + '</span>' +
+         (sum.den ? '<span style="font-size:22px;opacity:.85">%</span>' : '') + '</div>';
     h += '<div style="display:flex;gap:20px;margin-top:16px">';
     h += '<div><div style="font-size:20px;font-weight:600">' + sum.enrolled + '</div><div style="font-size:12px;opacity:.75">实际升学</div></div>';
     h += '<div><div style="font-size:20px;font-weight:600">' + sum.den + '</div><div style="font-size:12px;opacity:.75">应升人次</div></div>';
-    h += '<div><div style="font-size:20px;font-weight:600">' + sum.classes + '</div><div style="font-size:12px;opacity:.75">班级数</div></div>';
+    h += '<div><div style="font-size:20px;font-weight:600">' + sum.classes.length + '</div><div style="font-size:12px;opacity:.75">升学班数</div></div>';
     h += '</div>';
     /* 排名与对比一行灰字 */
     h += '<div style="margin-top:14px;font-size:12px;opacity:.8">';
@@ -28534,7 +29003,9 @@ async function tdNavWeek(delta) {
     h += '<div><div style="font-size:18px;font-weight:600">' + sum.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
     h += '<div><div style="font-size:18px;font-weight:600">' + sum.refund + '</div><div style="font-size:12px;opacity:.75">退款</div></div>';
     h += '</div>';
-    if (sum.hasTarget) {
+    if (!sum.den) {
+      h += '<div style="font-size:13px;opacity:.9">有效人数为 0，暂无法计算升学率和目标人数；请先核对班级所属学期。</div>';
+    } else if (sum.hasTarget) {
       h += '<div style="font-size:13px;opacity:.9">目标 ' + pct(sum.targetRate) + ' · 当前 ' + pct(sum.rate) +
            (sum.met ? ' · 已达标' : ' · 还差 ' + sum.gapCount + ' 人') + '</div>';
       h += '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:8px">' +
@@ -28544,11 +29015,14 @@ async function tdNavWeek(delta) {
     }
     h += '</div></div></div>';
 
+    h += promotionGradeCards(sum);
+    h += '<p class="muted small">月榜按报名日期归月，累计榜每个班的应升基数只计一次。校区排名与当前选择的期间一致。</p>';
+
     /* 我的班明细列表 */
     h += '<div style="background:var(--card);border:1px solid var(--line-soft);border-radius:var(--radius);overflow:hidden">';
     h += '<div style="padding:14px 18px;font-weight:600;font-size:15px;color:var(--ink);border-bottom:1px solid var(--line-soft)">我的班</div>';
     if (!classes.length) {
-      h += '<div style="padding:16px;font-size:13px;color:var(--ink-3)">还没有班级</div>';
+      h += '<div style="padding:16px;font-size:13px;color:var(--ink-3)">所选期间没有已开班级</div>';
     } else {
       /* 表头 */
       h += '<div style="display:grid;grid-template-columns:minmax(0,1fr) 60px 60px 60px 80px;gap:8px;padding:10px 18px;font-size:11px;color:var(--ink-3);background:var(--bg-c)">' +
@@ -28560,7 +29034,7 @@ async function tdNavWeek(delta) {
              '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + lvName + '</span>' +
              '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + c.den + '</span>' +
              '<span style="text-align:right;font-size:13px;color:var(--ink-2)">' + c.enrolled + '</span>' +
-             '<span style="text-align:right;font-size:14px;font-weight:600;color:var(--brand-deep)">' + pct(c.rate) + '</span>' +
+             '<span style="text-align:right;font-size:14px;font-weight:600;color:var(--brand-deep)">' + (c.eligible ? pct(c.rate) : '不适用') + '</span>' +
              '</div>';
       });
     }
@@ -28791,6 +29265,29 @@ async function tdNavWeek(delta) {
     var t = e.target;
     if (!t || !t.hasAttribute) return;
 
+    if (t.hasAttribute('data-classlevelchange')) {
+      var classLevelId = t.getAttribute('data-classlevelchange');
+      var classLevelValue = t.value;
+      if (!classLevelValue) { await renderClass(classLevelId); return; }
+      var classLevelResult = await DB.updateClass(classLevelId, { level: classLevelValue });
+      if (!classLevelResult.ok) {
+        toast(classLevelResult.error || '班级星级修改失败');
+        await renderClass(classLevelId);
+        return;
+      }
+      try { await DB.todoSyncTemplates([classLevelValue]); } catch (e) {}
+      await renderClass(classLevelId);
+      toast('班级星级已更新为' + DB.todoLevelName(classLevelValue));
+      return;
+    }
+
+    if (t.hasAttribute('data-promo-month')) {
+      PROMO_VIEW.month = t.value;
+      if ((S.currentHash || '').indexOf('#/promo/mine') === 0) await renderPromoMine();
+      else await renderPromo();
+      return;
+    }
+
     /* 排课时间段的时间：改完立即写回状态，否则点时长/周几按钮重渲染会把时间重置 */
     if (t.hasAttribute('data-planslottime')) {
       var pSi = parseInt(t.getAttribute('data-planslottime'), 10);
@@ -28947,6 +29444,15 @@ async function tdNavWeek(delta) {
   document.addEventListener('click', async function (e) {
     var t = e.target;
 
+    var promoPeriod = t.closest && t.closest('[data-promo-period]');
+    if (promoPeriod) {
+      PROMO_VIEW.period = promoPeriod.getAttribute('data-promo-period') === 'month' ? 'month' : 'total';
+      if (!PROMO_VIEW.month) PROMO_VIEW.month = DB.today().slice(0, 7);
+      if ((S.currentHash || '').indexOf('#/promo/mine') === 0) await renderPromoMine();
+      else await renderPromo();
+      return;
+    }
+
     /* 从其它表自动补全：程序先抽候选，AI 对着原文核对一遍，只补认可的 */
     if (t.closest && t.closest('[data-afauto]')) {
       var afSid = S.currentHash.indexOf('#/student/') === 0
@@ -29054,6 +29560,8 @@ async function tdNavWeek(delta) {
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
     if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
+    var removeAiImage = t.closest && t.closest('[data-ai-remove-image]');
+    if (removeAiImage) { aiRemovePendingImage(+removeAiImage.dataset.aiRemoveImage); return; }
     if (t.closest && t.closest('[data-ai-file]')) { aiFileClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');
@@ -29607,24 +30115,19 @@ async function tdNavWeek(delta) {
     }
     if (t.closest('[data-docreatestu]')) {
       var nsCid = document.getElementById('nsClass').value;
-      /* 已报级别（2026-12-10）：勾选框，可能一个都不勾（未报名） */
-      var nsLvs = [];
-      document.querySelectorAll('[data-nslv]').forEach(function (el) {
-        if (el.checked) nsLvs.push(el.getAttribute('data-nslv'));
-      });
+      var nsLevel = document.getElementById('nsLevel').value;
       if (S.newStuMode === 'batch') {
         var raw = document.getElementById('nsBatch').value || '';
         var parsed2 = DB.parseStudentBatch(raw);
         if (!parsed2.rows.length) { toast('先粘贴名单'); return; }
         var rows2 = parsed2.rows.map(function (r) {
-          return { name: r.name, enName: r.enName, enrollLevels: nsLvs };
+          return { name: r.name, enName: r.enName, enrollLevel: nsLevel };
         });
         var bres = await DB.createStudents(rows2, nsCid);
         S.newStuOpen = false;
         S.stuClass = nsCid;
         await go('#/students');
-        var kindTip = DB.enrollKindLabel(DB.enrollKindOf(nsLvs, DB.classStarIndex((S.newStuClasses.filter(function (c) { return c.id === nsCid; })[0] || {}).level)));
-        toast('已添加 ' + bres.added + ' 人（已报 ' + (DB.enrollLevelsLabel(nsLvs) || '未勾选') + ' → ' + kindTip + '）' +
+        toast('已添加 ' + bres.added + ' 人（已报级别：' + nsLevel + '）' +
           (bres.failed.length ? '，' + bres.failed.length + ' 个失败' : ''));
         return;
       }
@@ -29635,7 +30138,7 @@ async function tdNavWeek(delta) {
       var nsMK = !!(document.getElementById('nsMK') || {}).checked;
       var sres = await DB.createStudent({
         classId: nsCid, name: nsName, enName: nsEn, statusId: nsSt,
-        enrollLevels: nsLvs, marketJoint: nsMJ, maker: nsMK
+        enrollLevel: nsLevel, marketJoint: nsMJ, maker: nsMK
       });
       if (!sres.ok) { toast(sres.error || '添加失败'); return; }
       S.newStuOpen = false;
@@ -31551,31 +32054,24 @@ async function tdNavWeek(delta) {
       await renderStudent(sid);
       return;
     }
-    /* 已报级别（2026-12-10）：点一下勾/取消，单报连报由数据层自动判。
-     * 归期：面板上已选学期就用它，没选就默认本学期（升学率按学期归口，缺归期会掉报表）。 */
-    var setlvl = t.closest('[data-setlvl]');
-    if (setlvl && sid) {
-      var lvName = setlvl.getAttribute('data-setlvl');
-      var lvNow = [];
-      document.querySelectorAll('[data-setlvl].on').forEach(function (b) {
-        lvNow.push(b.getAttribute('data-setlvl'));
-      });
-      var had = lvNow.indexOf(lvName) >= 0;
-      lvNow = had ? lvNow.filter(function (x) { return x !== lvName; }) : lvNow.concat([lvName]);
-      var ptBtn2 = document.querySelector('[data-promterm].on');
-      var ptm2 = ptBtn2 ? ptBtn2.getAttribute('data-promterm') : '';
-      var patEl2 = document.getElementById('promAt');
-      var pat2 = patEl2 ? patEl2.value : '';
-      var lres = await DB.setEnrollLevels(sid, lvNow, { promotedTerm: ptm2, promotedAt: pat2 });
-      if (!lres.ok) { toast(lres.error || '改不了'); return; }
-      S.promotingTo = null;
+    var prepaidBtn = t.closest('[data-prepaid]');
+    if (prepaidBtn && sid) {
+      var prepaidResult = await DB.setStar3Prepaid(sid, prepaidBtn.getAttribute('data-prepaid') === '1');
+      if (!prepaidResult.ok) { toast(prepaidResult.error); return; }
       await renderStudent(sid);
-      if (lres.kind) {
-        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') +
-          ' → 自动判定为「' + (lres.kind === 2 ? '连报' : '单报') + '·' + (lres.promotedTerm || '') + '」');
-      } else {
-        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') + '（还没往后续报，阶段不变）');
-      }
+      toast('星三报名归属已修正，升学统计同步更新');
+      return;
+    }
+    var setc3 = t.closest('[data-setc3]');
+    if (setc3 && sid) {
+      var option = setc3.getAttribute('data-setc3');
+      var student = await DB.getStudent(sid);
+      var selected = (student.consult3 || []).slice();
+      selected = selected.indexOf(option) >= 0 ? selected.filter(function (x) { return x !== option; }) : selected.concat([option]);
+      var result = await DB.setConsult3(sid, selected);
+      if (!result.ok) { toast(result.error || '改不了'); return; }
+      await renderStudent(sid);
+      toast('三咨：' + (result.selections.join('、') || '已取消，返回二咨·父母支持'));
       return;
     }
     var setst = t.closest('[data-setst]');
@@ -31801,24 +32297,23 @@ async function tdNavWeek(delta) {
       return;
     }
 
-    /* 点「已报级别」（2026-12-10）：只改暂存，确认改动才落库并重排 */
-    var lvb = t.closest('[data-lvl]');
-    if (lvb) {
-      var lvSid = lvb.getAttribute('data-sid');
-      var lvName2 = lvb.getAttribute('data-lvl');
-      var pl = await ensurePendingEdit(lvSid);
-      if (!pl) return;
-      var has2 = pl.levels.indexOf(lvName2) >= 0;
-      pl.levels = has2 ? pl.levels.filter(function (x) { return x !== lvName2; })
-                       : pl.levels.concat([lvName2]);
-      /* 只留一条 enroll op：连点三下不该在时间线里堆三条 */
-      pl.ops = pl.ops.filter(function (o) { return o.kind !== 'enroll'; });
-      pl.ops.push({ kind: 'enroll', levels: pl.levels.slice() });
+    /* 三咨多选先暂存，确认后才保存。 */
+    var c3b = t.closest('[data-c3]');
+    if (c3b) {
+      var c3Sid = c3b.getAttribute('data-sid');
+      var choice = c3b.getAttribute('data-c3');
+      var pc3 = await ensurePendingEdit(c3Sid);
+      if (!pc3) return;
+      pc3.consult3 = DB.normalizeConsult3(pc3.consult3.indexOf(choice) >= 0
+        ? pc3.consult3.filter(function (x) { return x !== choice; }) : pc3.consult3.concat([choice]));
+      pc3.statusId = DB.consult3Stage(pc3.consult3, pc3.classStar) || 4;
+      /* 只保留最终的阶段操作，确保先选三咨再点退款时以最后的选择为准。 */
+      pc3.ops = pc3.ops.filter(function (o) { return o.kind !== 'consult3' && o.kind !== 'status'; });
+      if (pc3.consult3.length) pc3.ops.push({ kind: 'consult3', selections: pc3.consult3.slice() });
+      else pc3.ops.push({ kind: 'status', to: 4 });
       S.scrollY = window.scrollY;
       await refreshRoster();
-      var kk2 = DB.enrollKindOf(pl.levels, pl.classStar);
-      toast('已报级别：' + (DB.enrollLevelsLabel(pl.levels) || '未勾选') +
-        ' → ' + DB.enrollKindLabel(kk2) + '，点确认改动才生效');
+      toast('三咨：' + (pc3.consult3.join('、') || '已取消') + '，点确认改动才生效');
       return;
     }
 
@@ -31831,6 +32326,8 @@ async function tdNavWeek(delta) {
       if (!pd) return;
       if (pd.statusId === to) return;
       pd.statusId = to;
+      pd.consult3 = [];
+      pd.ops = pd.ops.filter(function (o) { return o.kind !== 'consult3' && o.kind !== 'status'; });
       pd.ops.push({ kind: 'status', to: to });
       S.scrollY = window.scrollY;
       await refreshRoster();
@@ -31845,7 +32342,7 @@ async function tdNavWeek(delta) {
       var had = !!(S.pendingEdit && S.pendingEdit.ops.length);
       /* 去向不改排序：只有真动过阶段 / 标记才说「按新阶段重排」，否则老师会以为名单该动没动 */
       var hadSort = !!(S.pendingEdit && S.pendingEdit.ops.some(function (o) {
-        return o.kind === 'status' || o.kind === 'flag';
+        return o.kind === 'status' || o.kind === 'consult3' || o.kind === 'flag';
       }));
       if (!(await applyPendingEdit())) return;
       S.openPanel = null;
@@ -32598,13 +33095,21 @@ async function tdNavWeek(delta) {
         '<span class="rp-badge ' + stateCls + '">' + stateTxt + '</span>' +
         '<div class="rp-hero-txt"><b>每日提醒</b><span>' + stateSub + '</span></div>' +
       '</div>' +
-      (isAdmin && gwSwitch !== null
-        ? '<button class="' + (gwSwitch ? 'btn-ghost rp-danger' : 'btn-primary') +
-          '" id="rpGlobalSw">' + (gwSwitch ? '关闭全站提醒' : '重新开启全站提醒') + '</button>'
-        : '') +
-      (isAdmin && gwSwitch === false
-        ? '<div class="rp-warn">全站提醒已被管理员关闭，下面的发送设置暂不生效；重新开启后自动恢复。扫码绑定和微信对话不受影响。</div>'
-        : '') +
+      '</div>';
+
+    /* ---------- 星使引导卡：提醒/问答/读写的新通道 ----------
+     * 先验证阶段：只做引导跳转，不动下面 ClawBot 的绑定与发送逻辑。
+     * 老师在星使绑好后，通知走星使推送（服务端 XINGSHI_PUSH_ENABLED=1 已开），
+     * 问答和数据读写也走星使助手；ClawBot 这边保持原样兜底，验证通过再切。 */
+    h += '<div class="card rp-xingshi">' +
+      '<img class="rp-xs-logo" src="./icons/xingshi-logo.png" alt="星使">' +
+      '<div class="rp-xs-txt">' +
+        '<b>微信提醒已升级到「星使」</b>' +
+        '<span>转到星使后，待办提醒、查学生、改状态、排课、加规划，都能在微信里直接说。' +
+        '点右边去绑定，绑好后在星使助手里打开「星禾·教师智能工作台」即可。</span>' +
+      '</div>' +
+      '<a class="btn-primary rp-xs-btn" href="https://ai-assistant.xinghexingsui.com/" ' +
+        'target="_blank" rel="noopener noreferrer">去星使绑定 →</a>' +
       '</div>';
 
     h += '<div class="rp-grid">';
@@ -32673,36 +33178,14 @@ async function tdNavWeek(delta) {
     h += '</div>';
     h += '</div>';
 
-    h += '<p class="rp-note">提醒走微信「ClawBot」发到你自己微信，是微信官方提供的通道，不挂机器人、不封号。' +
-      '微信限制一条会话最多连发 10 条，所以每条提醒末尾都会请你回一个「1」，回了就能继续收。<br>' +
+    h += '<p class="rp-note">' +
+      '上面这张卡是「星使」——新通道，绑好后提醒、问答、读写都在星使助手里，平台背书、没有 10 条限制。' +
+      '当前还在验证切换，下面这套 ClawBot 仍是默认通道：提醒末尾要回「1」重置额度。<br>' +
       '手机上可以在 App「更多 → 微信提醒」里改同一份设置。不填登录密码也能用：App 每次打开会自动同步数据；' +
       '填了密码，服务端每天发之前会拉一次最新数据。</p>';
 
     view.innerHTML = h;
     renderAllModals();
-
-    /* 管理员全站开关：改完立刻重渲染，状态直接反映出来 */
-    var gswBtn = document.getElementById('rpGlobalSw');
-    if (gswBtn) gswBtn.addEventListener('click', async function () {
-      var want = !gwSwitch;
-      if (!want && !confirm('关闭后所有老师都收不到每日提醒。确认关闭？')) return;
-      gswBtn.disabled = true;
-      gswBtn.textContent = '正在保存…';
-      try {
-        var res = await fetch('/api/admin/config/wechat-reminder', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: want })
-        });
-        var j = await res.json().catch(function () { return null; });
-        if (j && j.ok) { toast(want ? '已重新开启全站提醒' : '已关闭全站提醒'); await renderRemindPush(); }
-        else { toast((j && (j.message || j.error)) || '保存失败'); gswBtn.disabled = false; }
-      } catch (e) {
-        toast('连不上服务：' + String((e && e.message) || e));
-        gswBtn.disabled = false;
-      }
-    });
 
     /* ---------- 微信绑定（扫码 → 发一句话 → 自动落库） ---------- */
     var rpPollTimer = null;
@@ -32726,7 +33209,19 @@ async function tdNavWeek(delta) {
       var r = await rpPost('register', body);
       try { if (r.ok) localStorage.setItem('cici_rp_bound', '1'); } catch (e) { /* 隐私模式忽略 */ }
       await renderRemindPush();
-      toast(r.ok ? '微信绑定成功，提醒会直接发给你' : (r.message || '绑上了，但设置没保存下来'));
+      if (r.ok) {
+        /* 绑定成功给明确反馈：结果框 + toast 双保险，老师一眼能看到「已绑定」。 */
+        var bindOut = document.getElementById('rpOut');
+        if (bindOut) {
+          bindOut.style.display = '';
+          bindOut.innerHTML = '✓ <b>微信绑定成功</b><br>' +
+            '提醒已按默认设置开启（每天 06:00 汇总、待办前提前提醒、21:00 收尾）。' +
+            '你可以在右边「发送设置」里改时间，改完点保存即可。';
+        }
+        toast('✓ 微信绑定成功，提醒会直接发到你微信');
+      } else {
+        toast(r.message || '绑上了，但设置没保存下来，请点「保存设置」重试');
+      }
     }
     function rpStartPoll() {
       rpStopPoll();
@@ -32792,9 +33287,13 @@ async function tdNavWeek(delta) {
       rpOut((r.title ? '【' + r.title + '】\n\n' : '') + (r.content || ''));
     });
 
+    /* 保存设置：只做 register 一件事，finally 保证按钮一定恢复。
+     * 数据同步 / 测试预览都不在主流程里 —— 预览有独立按钮，同步由打开工作台自动完成。
+     * 2026-12-11 重写：之前把 sync(20s) + test(13s) 串在主流程，任一环卡住按钮就永远停在「正在设置…」。 */
     document.getElementById('rpSave').addEventListener('click', async function () {
       if (!bound) { toast('先点上面的「生成二维码」绑定微信'); return; }
       var btn = document.getElementById('rpSave');
+      var normalText = '保存设置';
       btn.disabled = true;
       btn.textContent = '正在设置…';
       var body = {
@@ -32806,52 +33305,38 @@ async function tdNavWeek(delta) {
         wrapTime: document.getElementById('rpWrapTime').value || '21:00',
         enabled: document.getElementById('rpOn').checked
       };
+      var pass = (document.getElementById('rpPass') || {}).value || '';
       if (pass) body.password = pass;
-      /* ① 先保存设置：这一步最关键，不能被数据上传拖累（以前先传快照，快照一大就整条链断掉） */
-      var r = await rpPost('register', body);
-      if (!r.ok) {
-        btn.disabled = false;
-        btn.textContent = bound ? '保存设置' : '开启并发送测试';
-        toast(r.message || '保存失败');
-        rpOut('设置没保存成功：' + (r.message || '未知错误'));
-        return;
-      }
-
-      /* ② 再把数据推给服务端：瘦身 + 限体积，超了就跳过，绝不阻断设置 */
-      var note = '';
       try {
-        var dump = await DB.exportAll();
-        if (dump) {
+        /* 唯一的 await：register。rpPost 自带 15s 超时，一定返回。 */
+        var r = await rpPost('register', body, { timeout: 15000 });
+        if (!r.ok) {
+          toast(r.message || '保存失败');
+          rpOut('设置没保存成功：' + (r.message || '未知错误'));
+          return;
+        }
+        var bits = ['✓ 设置已保存'];
+        if (r.hasPassword) bits.push('登录密码已接收');
+        toast(r.hasPassword ? '✓ 设置已保存，密码已接收' : '✓ 设置已保存，提醒会按新设置发');
+        rpOut(bits.join(' · ') + '\n下次发送时间看上面的状态条。要预览提醒内容，点「预览今日待办」或「预览收尾」。');
+        /* 快照同步完全离开保存按钮的等待链，避免数据库导出延迟让按钮卡住。 */
+        Promise.resolve().then(async function () {
+          var dump = await DB.exportAll();
+          if (!dump) return;
           var slim = rpSlim(dump);
           var size = -1;
-          try { size = JSON.stringify(slim).length; } catch (e2) { size = -1; }
-          if (size < 0) {
-            note = '设置已保存。数据太大没法上传快照，打开手机 App 会自动同步。';
-          } else if (size > 3.5 * 1024 * 1024) {
-            note = '设置已保存。数据有 ' + (size / 1024 / 1024).toFixed(1) + 'MB，太大没法上传快照。两个办法：① 填一次登录密码，服务端每天自己拉最新数据；② 打开手机 App 同步一次。';
-          } else {
-            var sr = await rpPost('sync', { payload: slim }, { timeout: 20000 });
-            if (!sr.ok) note = '设置已保存，但快照没传上去（' + (sr.message || '') + '）。打开手机 App 会自动同步。';
+          try { size = JSON.stringify(slim).length; } catch (e) { size = -1; }
+          if (size >= 0 && size <= 3.5 * 1024 * 1024) {
+            await rpPost('sync', { payload: slim }, { timeout: 20000 });
           }
-        }
-      } catch (e) { /* 同步失败不影响设置 */ }
-
-      /* ③ 测试推送 */
-      var t = await rpPost('test', {}, { timeout: 25000 });
-      btn.disabled = false;
-      /* 用服务端返回的状态回话，别用本地猜测：老师需要「确认被接收了」 */
-      var savedBits = ['设置已保存'];
-      if (r.hasPassword) savedBits.push('登录密码已接收');
-      if (token) savedBits.push('token 已更新');
-      var savedNote = '✓ ' + savedBits.join(' · ') + (r.hasPassword && r.passAt ? '（' + r.passAt + '）' : '');
-      /* 先重渲染（状态变了），再把测试结果写回结果框；反过来会被重渲染冲掉 */
-      await renderRemindPush();
-      if (t.ok) {
-        toast(r.hasPassword ? '已保存，密码已接收；微信马上会收到测试消息' : '已保存；微信马上会收到测试消息');
-        rpOut(savedNote + '\n\n' + (note ? note + '\n\n' : '') +
-          (t.empty ? '今天没有待办，正式提醒也不会发。' : ((t.title ? '【' + t.title + '】\n\n' : '') + (t.content || ''))));
-      } else {
-        rpOut(savedNote + '\n\n' + (note ? note + '\n\n' : '') + '但测试消息没发出去：' + (t.message || '未知错误'));
+        }).catch(function () { /* 同步失败不影响设置 */ });
+      } catch (e) {
+        toast('连不上服务，设置没保存：' + String((e && e.message) || e));
+        rpOut('设置没保存成功：连不上服务，请重试。');
+      } finally {
+        /* 无论如何都恢复按钮 —— 根治「正在设置…」卡死 */
+        btn.disabled = false;
+        btn.textContent = normalText;
       }
     });
 
@@ -38934,11 +39419,21 @@ var qrcode = function() {
 
   /* ==================== 数据 PK 榜（管理员，2026-12-06） ====================
    * 数据来自 /api/admin/rank。口径与老师端「升学」页 metricsOf 一致：
-   *   应升 den = 班级 effective_count（已剔市场连报）
-   *   升学 enrolled = 单报(st=3) + 连报(st=2)；退款不算
+   *   应升 den = 星一有效人数＋星二有效人数（剔除星一已提前报星三）
+   *   升学 enrolled = 星一单报＋星一连报＋星二新增单报，星三不参与
    * 榜单结构参照 campus-rank：Hero 大屏 + 维度切换 + 前三领奖台 + 并列名次 1,2,2,4。 */
 
-  var RANK_VIEW = { dim: 'campus', scope: 'total' };
+  var RANK_VIEW = { dim: 'campus', scope: 'total', level: 'all', period: 'total', month: '' };
+
+  function rankMonthOptions(selected) {
+    var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1, out = '';
+    for (var i = 0; i < 12; i++) {
+      var value = y + '-' + String(m).padStart(2, '0');
+      out += '<option value="' + value + '"' + (value === selected ? ' selected' : '') + '>' + value.replace('-', '年') + '月</option>';
+      m--; if (m < 1) { m = 12; y--; }
+    }
+    return out;
+  }
 
   function rankMedal(rank) {
     if (rank === 1) return 'background:var(--warn-soft);color:var(--warn-deep)';
@@ -38961,7 +39456,7 @@ var qrcode = function() {
     h += '<div style="background:var(--brand);color:#fff;border-radius:var(--radius);padding:22px 24px;margin-bottom:18px">';
     h += '<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">';
     h += '<div style="flex:1;min-width:220px">';
-    h += '<div style="font-size:14px;opacity:.82">集团整体升学率</div>';
+    h += '<div style="font-size:14px;opacity:.82">' + (RANK_VIEW.level === 'star2' ? '星二→星三单报率' : RANK_VIEW.level === 'star1' ? '星一升学率' : '星一＋星二综合升学率') + '</div>';
     h += '<div style="display:flex;align-items:baseline;gap:6px;margin-top:6px">' +
          '<span style="font-size:52px;font-weight:700;line-height:1;letter-spacing:-.02em">' + bigRate + '</span>' +
          '<span style="font-size:22px;opacity:.85">' + unit + '</span></div>';
@@ -38969,7 +39464,7 @@ var qrcode = function() {
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.enrolled + '</div><div style="font-size:12px;opacity:.75">已升学</div></div>';
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.den + '</div><div style="font-size:12px;opacity:.75">应升</div></div>';
     h += '<div><div style="font-size:20px;font-weight:600">' + totals.single + '</div><div style="font-size:12px;opacity:.75">单报</div></div>';
-    h += '<div><div style="font-size:20px;font-weight:600">' + totals.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
+    if (RANK_VIEW.level !== 'star2') h += '<div><div style="font-size:20px;font-weight:600">' + totals.joint + '</div><div style="font-size:12px;opacity:.75">连报</div></div>';
     h += '</div></div>';
     h += '<div style="flex:1;min-width:220px;border-left:1px solid rgba(255,255,255,.2);padding-left:24px">';
     h += '<div style="font-size:14px;font-weight:600;opacity:.9;margin-bottom:12px">各阶段升学进度</div>';
@@ -38979,6 +39474,7 @@ var qrcode = function() {
       h += '<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">' +
            '<span>' + esc(s.name) + '</span>' +
            '<span style="opacity:.85">' + s.enrolled + ' / ' + s.den + ' · ' + s.rate_pct + '</span></div>';
+      h += '<div style="font-size:12px;opacity:.85;margin-bottom:4px">单报 ' + s.single + (s.name === '星一' ? ' · 连报 ' + s.joint : '') + '</div>';
       h += '<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden">' +
            '<div style="height:100%;width:' + w + '%;background:#fff;border-radius:4px"></div></div>';
       h += '</div>';
@@ -39033,10 +39529,13 @@ var qrcode = function() {
     }
     ADMIN_VIEW.mode = 'rank';
     view.innerHTML = '<div class="empty">正在汇总升学 PK 数据…</div>';
+    if (!RANK_VIEW.month) RANK_VIEW.month = DB.today().slice(0, 7);
 
     var data = null;
     try {
-      var r = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var query = new URLSearchParams({ level: RANK_VIEW.level, period: RANK_VIEW.period });
+      if (RANK_VIEW.period === 'month') query.set('month', RANK_VIEW.month);
+      var r = await fetch('/api/admin/rank?' + query.toString(), { credentials: 'same-origin' });
       var j = await r.json();
       if (j && j.ok) data = j;
     } catch (e) {}
@@ -39048,9 +39547,26 @@ var qrcode = function() {
 
     var h = '';
     h += '<div class="pagehead"><div class="ph-txt"><h1>数据 PK 榜</h1>' +
-         '<p class="ph-sub">集团升学转化横向对比 · 按校区 / 片区 / 老师排名。应升为 0 的老师不参与排名。排除老师到「PK 配置」设置。</p></div></div>';
+         '<p class="ph-sub">' + (RANK_VIEW.period === 'month' ? esc(RANK_VIEW.month.replace('-', '年') + '月月榜') : '累计总榜') + ' · 星一：单报＋连报；星二：本级新增星三单报；星三不参与</p></div></div>';
 
+    h += '<div class="segctrl" style="margin-bottom:12px">' +
+         '<button class="' + (RANK_VIEW.period === 'month' ? 'on' : '') + '" data-rank-period="month">月榜</button>' +
+         '<button class="' + (RANK_VIEW.period === 'total' ? 'on' : '') + '" data-rank-period="total">累计总榜</button></div>';
+    if (RANK_VIEW.period === 'month') {
+      h += '<div style="margin-bottom:14px"><select class="sel" data-rank-month="1">' + rankMonthOptions(RANK_VIEW.month) + '</select></div>';
+    }
+
+    h += '<div class="segctrl" style="margin-bottom:16px">';
+    [{key:'all',name:'星一＋星二'}, {key:'star1',name:'星一班'}, {key:'star2',name:'星二班'}].forEach(function (item) {
+      h += '<button class="' + (RANK_VIEW.level === item.key ? 'on' : '') + '" data-rank-level="' + item.key + '">' + item.name + '</button>';
+    });
+    h += '</div>';
     h += rankHero(data.totals, data.stages);
+    h += '<p class="muted small">' + esc(data.denominator_basis || '') + '。按升学率排名，单报榜、连报榜按人数排名；综合率按应升人数加权。</p>';
+    if (data.totals.undated) h += '<p class="muted small">有 ' + data.totals.undated + ' 条历史升学记录缺少具体日期，暂未归入月榜。累计总榜仍按现有状态统计。</p>';
+    if (data.teachers.some(function (t) { return t.overridden; })) {
+      h += '<p class="muted small">部分老师的综合榜使用管理员人工修正值；分级榜与阶段进度使用班级自动统计值。</p>';
+    }
 
     var dims = [
       { key: 'campus', label: '校区榜', count: data.campuses.length },
@@ -39074,10 +39590,11 @@ var qrcode = function() {
     if (RANK_VIEW.dim === 'teacher') {
       var scopes = [
         { key: 'total', label: '总榜' },
-        { key: 'single', label: '单报榜' },
+        { key: 'single', label: RANK_VIEW.level === 'star2' ? '星二→星三单报榜' : '单报榜' },
         { key: 'joint', label: '连报榜' }
       ];
       h += '<div style="display:flex;gap:6px;margin-bottom:14px">';
+      scopes = scopes.filter(function (s) { return RANK_VIEW.level !== 'star2' || s.key !== 'joint'; });
       scopes.forEach(function (s) {
         var on = RANK_VIEW.scope === s.key;
         h += '<button style="padding:5px 14px;border-radius:var(--radius-btn);font-size:13px;cursor:pointer;' +
@@ -39433,7 +39950,7 @@ var qrcode = function() {
 
     var rank = null, ov = null;
     try {
-      var r1 = await fetch('/api/admin/rank', { credentials: 'same-origin' });
+      var r1 = await fetch('/api/admin/rank?level=' + encodeURIComponent(RANK_VIEW.level), { credentials: 'same-origin' });
       var j1 = await r1.json();
       if (j1 && j1.ok) rank = j1;
       var r2 = await fetch('/api/admin/rank/overrides', { credentials: 'same-origin' });
@@ -39560,6 +40077,13 @@ var qrcode = function() {
   }
 
   /* 点击事件：总览点老师 → 老师页点班级 → 返回按钮回上一级 */
+  document.addEventListener('change', async function (e) {
+    var monthSelect = e.target && e.target.closest('[data-rank-month]');
+    if (!monthSelect) return;
+    RANK_VIEW.month = monthSelect.value;
+    await renderAdminRank();
+  });
+
   document.addEventListener('click', async function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
@@ -39582,6 +40106,20 @@ var qrcode = function() {
       return;
     }
 
+    var rl = t.closest('[data-rank-level]');
+    if (rl) {
+      RANK_VIEW.level = rl.getAttribute('data-rank-level');
+      RANK_VIEW.scope = 'total';
+      await renderAdminRank();
+      return;
+    }
+    var rp = t.closest('[data-rank-period]');
+    if (rp) {
+      RANK_VIEW.period = rp.getAttribute('data-rank-period') === 'month' ? 'month' : 'total';
+      RANK_VIEW.scope = 'total';
+      await renderAdminRank();
+      return;
+    }
     var rd = t.closest('[data-rank-dim]');
     if (rd) {
       RANK_VIEW.dim = rd.getAttribute('data-rank-dim');

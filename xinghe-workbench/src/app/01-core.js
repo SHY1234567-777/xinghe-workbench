@@ -105,22 +105,16 @@
       var v = {};
       for (var k in s) v[k] = s[k];
       var info = DB.statusById(p.statusId) || DB.statusById(9);
-      /* 暂存里动过「已报级别」：名单上的阶段标签也跟着显示自动判定结果，
-       * 不然老师勾了星二，行里还写着「父母知道」，会以为没生效。 */
-      var pendingEnroll = p.ops.some(function (o) { return o.kind === 'enroll'; });
-      if (pendingEnroll) {
-        var ek = DB.enrollKindOf(p.levels, p.classStar);
-        if (ek.statusId) info = DB.statusById(ek.statusId) || info;
-      }
       v.statusId = info.id;
       v.statusKey = info.key;
-      v.statusName = info.name;
+      v.statusName = p.consult3.length ? '三咨·' + p.consult3.join('、') : info.name;
       v.statusShort = info.short;
       v.statusOrder = info.order;
       v.flags = p.flags;
+      v.consult3 = p.consult3;
+      v.promotion = DB.promotionOutcome({ current_status: p.statusId, consult3_statuses: p.consult3, market_joint: p.flags.market_joint,
+        star3_prepaid: !!(s.promotion && s.promotion.prepaid) || (p.classStar === 1 && p.consult3.indexOf('连报') >= 0) }, { level: 'star' + (p.classStar + 1) });
       v.note = p.note;
-      v.enrollLevels = p.levels;
-      v.enrollKind = DB.enrollKindOf(p.levels, p.classStar);
       v.new2Status = p.new2.status;
       v.new2Star = p.new2.star;
       v.new2Teacher = p.new2.teacher;
@@ -142,7 +136,7 @@
   /* 名单提示语：有暂存改动时明确告诉老师"现在还没重排" */
   function orderHint(base) {
     var p = S.pendingEdit;
-    var sortOps = p && p.ops.some(function (o) { return o.kind === 'status' || o.kind === 'flag'; });
+    var sortOps = p && p.ops.some(function (o) { return o.kind === 'status' || o.kind === 'consult3' || o.kind === 'flag'; });
     return sortOps ? ' · 改动未确认，名单暂不重排' : (base || '');
   }
 
@@ -167,14 +161,13 @@
       pageKey: S.currentHash || '',
       order: (S.rosterOrderKey === (S.currentHash || '') ? S.rosterOrder.slice() : []),
       statusId: s.statusId,
+      consult3: (s.consult3 || []).slice(),
+      classStar: s.promotion ? s.promotion.level : s.classStar,
       flags: fl,
       note: s.note || '',
       origNote: s.note || '',
       new2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
       origNew2: { status: s.new2Status || 'none', star: s.new2Star || '', teacher: s.new2Teacher || '' },
-      levels: (s.enrollLevels || []).slice(),
-      origLevels: (s.enrollLevels || []).slice(),
-      classStar: typeof s.classStar === 'number' ? s.classStar : -1,
       ops: []
     };
     return S.pendingEdit;
@@ -185,24 +178,17 @@
   async function applyPendingEdit() {
     var p = S.pendingEdit;
     if (!p) return true;
-    var enrollOp = null;
     for (var i = 0; i < p.ops.length; i++) {
       var op = p.ops[i];
-      /* 已报级别放最后执行：它会按级别重算单报/连报，
-       * 先跑的话可能被后面的阶段点击覆盖掉。 */
-      if (op.kind === 'enroll') { enrollOp = op; continue; }
       var r = null;
-      if (op.kind === 'status') r = await DB.setStatus(p.sid, op.to, '改状态面板确认');
+      if (op.kind === 'status') {
+        var current = await DB.getStudent(p.sid);
+        if (current.statusId !== op.to) r = await DB.setStatus(p.sid, op.to, '改状态面板确认');
+      }
+      else if (op.kind === 'consult3') r = await DB.setConsult3(p.sid, op.selections, { reason: '改状态面板确认' });
       else if (op.kind === 'flag') r = await DB.setFlag(p.sid, op.key, op.val, '改状态面板确认');
       else if (op.kind === 'new2') r = await DB.setNew2(p.sid, p.new2.status, p.new2.star, p.new2.teacher, '改状态面板确认');
       if (r && r.ok === false) { toast(r.error || '保存失败'); return false; }
-    }
-    if (enrollOp) {
-      var er = await DB.setEnrollLevels(p.sid, enrollOp.levels, {
-        reason: '改状态面板确认',
-        promotedTerm: DB.currentTerm()
-      });
-      if (er && er.ok === false) { toast(er.error || '已报级别保存失败'); return false; }
     }
     if (p.note !== p.origNote) {
       var nr = await DB.setStudentNote(p.sid, p.note);
@@ -326,18 +312,14 @@
         var fl = s.flags || {};
         t += '<tr class="panel-row"><td colspan="' + cols + '"><div class="panel">';
         DB.STAGE_GROUPS.forEach(function (g) {
-          /* 三咨组（2026-12-10）：改成勾「已报级别」，单报/连报自动判。 */
           if (g.name === '三咨') {
-            var lvS = (pendingOf(s.id) ? pendingOf(s.id).levels : s.enrollLevels) || [];
-            var st2c = pendingOf(s.id) ? pendingOf(s.id).classStar : s.classStar;
-            var kk = DB.enrollKindOf(lvS, typeof st2c === 'number' ? st2c : -1);
-            t += '<div class="prow"><span class="plabel">已报级别</span>';
-            DB.STAR_LEVELS.forEach(function (x) {
-              var on = lvS.indexOf(x) >= 0;
-              t += '<button class="fb' + (on ? ' on' : '') + '" data-lvl="' + x + '" data-sid="' + s.id + '"' +
-                   ' title="勾上表示已经交钱报了' + x + '（可多选）">' + x + (on ? ' ✓' : '') + '</button>';
+            var selected = s.consult3 || [];
+            t += '<div class="prow"><span class="plabel">三咨</span>';
+            DB.CONSULT3_OPTIONS.forEach(function (x) {
+              var on = selected.indexOf(x) >= 0;
+              t += '<button class="fb' + (on ? ' on' : '') + '" data-c3="' + x + '" data-sid="' + s.id + '" aria-pressed="' + on + '"' +
+                   ' title="' + (x === '连报' ? '在星一阶段连续报了星二和星三' : x + '（可多选）') + '">' + x + (on ? ' ✓' : '') + '</button>';
             });
-            t += '<span class="lvlkind' + (kk.statusId ? ' on' : '') + '">判定：' + DB.enrollKindLabel(kk) + '</span>';
             t += '</div>';
             return;
           }
@@ -354,6 +336,7 @@
           });
           t += '</div>';
         });
+        t += '<div class="pnote">' + esc(promotionDescription(s.promotion)) + (s.promotion && s.promotion.level === 1 ? ' · 星三归属可在学生档案的改状态面板修正' : '') + '</div>';
         t += '<div class="prow"><span class="plabel">标记</span>';
         DB.FLAGS.forEach(function (f) {
           if (f.group) return;   /* 分组标记已放进对应阶段组，别在这里重复 */
@@ -383,7 +366,7 @@
              'placeholder="沟通进展、家长态度、约的下次时间…（' +
              (pendingOf(s.id) && pendingOf(s.id).ops.length ? '点别处先暂存，确认改动才保存' : '点别处自动保存') +
              '）">' + esc(s.note || '') + '</textarea></div>';
-        t += '<div class="pnote">阶段只能选一个；「确认成长」可与二咨任一阶段同时存在，市场连报和创客是通用标签、可跟任意阶段同时存在。点状态 / 标记只是先选好，名单先不动；点「确认改动」才保存并按新阶段重新排序，点错了用下面的「撤销本次」。</div>';
+        t += '<div class="pnote">三咨可多选；「连报」表示在星一阶段连续报了星二和星三。其他阶段单选；「确认成长」、市场连报和创客可与阶段同时存在。点「确认改动」保存并重新排序，点「撤销本次」取消改动。</div>';
         t += '<div class="pdone">' +
              (pendingOf(s.id) && pendingOf(s.id).ops.length
                ? '<button class="btn-ghost" data-act="undoedit" data-sid="' + s.id + '">撤销本次</button>' : '') +
@@ -422,6 +405,22 @@
     return (v * 100).toFixed(2);
   }
   function pct(v) { return pctNum(v) === '—' ? '—' : pctNum(v) + '%'; }
+
+  function promotionDescription(p) {
+    if (!p) return '';
+    if (p.level === 2) return '星三班不计算升学率';
+    if (p.prepaid) return '星一已提前报星三 · 不计星二应升和升学人数';
+    if (p.incomplete) return '仅勾选已报星三，需核对是否也已报星二';
+    if (!p.eligible) return '市场连报 · 不计升学率';
+    return (p.level === 0 ? '星一：' : '星二→星三：') + ({ none: '没报', single: '单报', joint: '连报' }[p.kind]);
+  }
+  function promotionGradeCards(m) {
+    return '<div class="kpis">' +
+      '<div class="kpi"><div class="k">星一升学率</div><div class="v num">' + pct(m.star1Den ? (m.star1Single + m.star1Joint) / m.star1Den : null) +
+      '</div><div class="hint">（单报 ' + (m.star1Single || 0) + ' + 连报 ' + (m.star1Joint || 0) + '）/ 应升 ' + (m.star1Den || 0) + '</div></div>' +
+      '<div class="kpi"><div class="k">星二→星三单报率</div><div class="v num">' + pct(m.star2Den ? m.star2Single / m.star2Den : null) +
+      '</div><div class="hint">新增单报 ' + (m.star2Single || 0) + ' / 应升 ' + (m.star2Den || 0) + ' · 提前报名剔除 ' + (m.prepaid || 0) + '</div></div></div>';
+  }
 
   /* 一节课的到课文案：全员到课 / 缺 2 人 / 请假 1 人 / 缺 2 · 假 1。
    * 三态从 2026-12-06 起：absentCount=缺勤，leaveCount=请假。

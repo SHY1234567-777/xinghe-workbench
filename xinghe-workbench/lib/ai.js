@@ -91,7 +91,7 @@ async function chat(cfg, messages, tools, opts) {
 
 /* 纯抽取用：不走小星的对话护栏，直接 system+user 拿 JSON。
  * 用于周自评/信息表的字段精修——按给定字段表从原文里抠值。 */
-async function chatRaw(cfg, system, user, maxTokens) {
+async function chatRaw(cfg, system, user, maxTokens, timeout, retried) {
   if (!cfg || !cfg.apiKey) {
     return { ok: false, code: 'NoKey', message: '服务端没有配置 DeepSeek 密钥，AI 暂不可用' };
   }
@@ -110,7 +110,7 @@ async function chatRaw(cfg, system, user, maxTokens) {
     (cfg.baseUrl || 'https://api.deepseek.com') + '/chat/completions',
     { Authorization: 'Bearer ' + cfg.apiKey },
     JSON.stringify(body),
-    cfg.timeout || 60000
+    timeout || cfg.timeout || 60000
   );
   if (r.status === 0) return { ok: false, code: 'Network', message: 'AI 服务连不上：' + r.body };
   let j = null;
@@ -122,7 +122,15 @@ async function chatRaw(cfg, system, user, maxTokens) {
   }
   const ch = j.choices && j.choices[0];
   const txt = ch && ch.message && typeof ch.message.content === 'string' ? ch.message.content : '';
-  if (!txt) return { ok: false, code: 'Empty', message: 'AI 没返回内容' };
+  if (!txt && ch && ch.finish_reason === 'length' && !retried) {
+    /* 推理型模型可能先消耗输出额度进行推理，最终 JSON 尚未生成就触及 token 上限。
+     * 仅在明确被截断时扩大额度重试一次，避免空结果直接显示成无法操作的失败。 */
+    return chatRaw(cfg, system, user, Math.max((maxTokens || 2000) * 4, 6000), timeout, true);
+  }
+  if (!txt) {
+    const reason = ch && ch.finish_reason ? '（结束原因：' + ch.finish_reason + '）' : '';
+    return { ok: false, code: 'Empty', message: 'AI 返回了空内容' + reason + '，请稍后重试' };
+  }
   let out = null;
   try { out = JSON.parse(txt); } catch (e) { out = null; }
   if (!out) return { ok: false, code: 'BadJSON', message: 'AI 返回内容解析不出 JSON' };

@@ -29,8 +29,8 @@
   ];
 
   /* ================= 状态模型 v2（2026-11-27） =================
-   * 一个「主阶段」（互斥，8 个取值）+ 两个「独立标记」（市场连报 / 创客）。
-   * 标记可以跟任意阶段同时存在；阶段之间互斥，同一时间只能有一个。
+   * 一个「主阶段」（8 个统计取值）+ 三咨多选 + 独立标记。
+   * 三咨可选已报星二、已报星三、连报；其他阶段互斥，标记可与阶段共存。
    *
    * 刻意沿用老 12 态的 id，不重新编号 —— 历史日志、云端数据、手机 App
    * 都不用改，改的只是「这个 id 叫什么 / 算不算已报名 / 什么颜色」：
@@ -48,7 +48,7 @@
     { id: 8,  key: 'c1_aware',    name: '一咨·父母知道',   short: '父母知道',   group: '一咨', order: 2, enrolled: false, urgent: false },
     { id: 6,  key: 'c2_oppose',   name: '二咨·父母不支持', short: '父母不支持', group: '二咨', order: 3, enrolled: false, urgent: true  },
     { id: 4,  key: 'c2_support',  name: '二咨·父母支持',   short: '父母支持',   group: '二咨', order: 4, enrolled: false, urgent: false },
-    { id: 3,  key: 'c3_single',   name: '三咨·单报',       short: '单报',       group: '三咨', order: 5, enrolled: true,  urgent: false },
+    { id: 3,  key: 'c3_single',   name: '三咨·已报星二/星三', short: '已报星二/星三', group: '三咨', order: 5, enrolled: true,  urgent: false },
     { id: 2,  key: 'c3_joint',    name: '三咨·连报',       short: '连报',       group: '三咨', order: 6, enrolled: true,  urgent: false },
     { id: 11, key: 'sp_refund',   name: '退款',            short: '退款',       group: '特殊', order: 7, enrolled: false, urgent: false },
     { id: 12, key: 'sp_postpone', name: '延期',            short: '延期',       group: '特殊', order: 8, enrolled: false, urgent: false }
@@ -119,22 +119,93 @@
     { key: 'sp', name: '特殊' }
   ];
 
-  /* ================= 已报级别（2026-12-10） =================
-   * 三咨组的「单报 / 连报」不再让老师直接点，改成勾「已报级别」：
-   * 星一 / 星二 / 星三，可多选，表示这个学生已经交钱报名的级别。
-   *
-   * 单报还是连报由「超出本班级别的个数」推出来 —— 这是唯一口径：
-   *   星一班 + 星二            → 单报（往后只续了一级）
-   *   星一班 + 星二 + 星三     → 连报（往后连报两级）
-   *   星二班 + 星三            → 单报（星二阶段只续了星三一级）
-   *   星二班 + 星二 + 星三     → 单报（星二本身算「当前」，不算往后）
-   *   星三班 + 星三            → 单报（末级班，勾了就是报名）
-   *   一级都没往后续           → 不算已报名，阶段保持原样
-   *
-   * 班级没定级（level 认不出来）时退化成按勾选个数判：1 个单报、2 个以上连报，
-   * 这样至少不会把报名的人算成没报名。 */
+  /* ================= 已报级别与三咨 =================
+   * 新建学生只选星一/星二/星三中的一级，默认星一，不据此自动推进三咨。
+   * 旧的 enroll_levels 和单报/连报转换函数保留，兼容历史数据及旧接口。
+   * 新界面使用 consult3_statuses 独立记录三个可多选状态。 */
   var STAR_LEVELS = ['星一', '星二', '星三'];
   var STAR_ORDER = { '星一': 0, '星二': 1, '星三': 2 };
+
+  /* 三咨可多选，和建档时的已报级别分别保存。
+   * current_status 保留 2/3，供历史阶段和升学统计按学生去重。 */
+  var CONSULT3_OPTIONS = ['已报星二', '已报星三', '连报'];
+  function normalizeConsult3(list) {
+    return CONSULT3_OPTIONS.filter(function (x) { return Array.isArray(list) && list.indexOf(x) >= 0; });
+  }
+  function consult3Stage(list, classStar) {
+    var selected = normalizeConsult3(list);
+    var both = selected.indexOf('已报星二') >= 0 && selected.indexOf('已报星三') >= 0;
+    return selected.indexOf('连报') >= 0 || (classStar !== 1 && both) ? 2 : (selected.length ? 3 : 0);
+  }
+  function consult3Of(s) {
+    if (!s) return [];
+    var cls = (db.classes || []).filter(function (c) { return c.id === s.class_id; })[0];
+    return promotionSelections(s, cls);
+  }
+
+  function studentStatusName(s, st) {
+    var selected = consult3Of(s);
+    return (st === 2 || st === 3) && selected.length ? '三咨·' + selected.join('、') : stageOf(st).name;
+  }
+
+  /* 升学按业绩班级的级别解释，不能只看旧的 current_status=2/3。 */
+  function promotionLevel(cls) {
+    var i = classStarIndex(cls && cls.level);
+    if (i < 0) i = classStarIndex(cls && cls.name);
+    return i < 0 ? 0 : i;
+  }
+  function promotionSelections(s, cls, status) {
+    var st = stageIdOf(status == null ? (s.current_status == null ? s.initial_status : s.current_status) : status);
+    if (st !== 2 && st !== 3) return [];
+    if (Array.isArray(s.consult3_statuses)) return normalizeConsult3(s.consult3_statuses);
+    if (st === 2) return ['连报'];
+    var lv = Array.isArray(s.enroll_levels) ? s.enroll_levels : levelsFromLegacyLabel(s.enroll_level);
+    if (promotionLevel(cls) === 1) {
+      return lv.indexOf('星三') >= 0 || !lv.length ? ['已报星二', '已报星三'] : ['已报星二'];
+    }
+    var out = [];
+    if (lv.indexOf('星二') >= 0) out.push('已报星二');
+    if (lv.indexOf('星三') >= 0) out.push('已报星三');
+    return out.length ? out : ['已报星二'];
+  }
+  function star3Prepaid(s, cls) {
+    if (promotionLevel(cls) !== 1) return false;
+    if (typeof s.star3_prepaid === 'boolean') return s.star3_prepaid;
+    if (Array.isArray(s.entry_consult3)) {
+      return s.entry_consult3.indexOf('连报') >= 0 || s.entry_consult3.indexOf('已报星三') >= 0;
+    }
+    /* 无交接记录的历史双级别按星二新增单报；明确「连报」才按提前报名。 */
+    if (Array.isArray(s.consult3_statuses)) return s.consult3_statuses.indexOf('连报') >= 0;
+    return +s.current_status === 2 || +s.initial_status === 2;
+  }
+  function promotionOutcome(s, cls, status) {
+    var level = promotionLevel(cls), selected = promotionSelections(s, cls, status);
+    var prepaid = star3Prepaid(s, cls);
+    var eligible = level !== 2 && !s.market_joint && !prepaid;
+    var kind = 'none';
+    if (eligible && level === 0) {
+      if (selected.indexOf('连报') >= 0 || (selected.indexOf('已报星二') >= 0 && selected.indexOf('已报星三') >= 0)) kind = 'joint';
+      else if (selected.indexOf('已报星二') >= 0) kind = 'single';
+    } else if (eligible && level === 1 && selected.indexOf('已报星三') >= 0) kind = 'single';
+    return { level: level, eligible: eligible, prepaid: prepaid, kind: kind, enrolled: kind !== 'none',
+      incomplete: eligible && level === 0 && selected.length === 1 && selected[0] === '已报星三' };
+  }
+
+  function promotionSnapshot(s, cls) {
+    return { studentId: s.id, name: s.name, at: todayStr(), status: s.current_status,
+      consult3_statuses: promotionSelections(s, cls), market_joint: !!s.market_joint,
+      star3_prepaid: star3Prepaid(s, cls), promoted_term: s.promoted_term || '', promoted_at: s.promoted_at || '' };
+  }
+  function enterPromotionClass(s, fromCls, toCls) {
+    var selected = promotionSelections(s, fromCls);
+    var sameLevel = promotionLevel(fromCls) === promotionLevel(toCls);
+    var oldPrepaid = star3Prepaid(s, fromCls);
+    s.consult3_statuses = selected;
+    s.entry_consult3 = selected.slice();
+    s.star3_prepaid = promotionLevel(toCls) === 1 && (sameLevel ? oldPrepaid
+      : selected.indexOf('连报') >= 0 || selected.indexOf('已报星三') >= 0);
+    if (!sameLevel) { s.promoted_term = ''; s.promoted_at = ''; }
+  }
 
   /* 班级 level 字段（star1/star2/star3）或班名 → 0/1/2，认不出返回 -1 */
   function classStarIndex(level) {

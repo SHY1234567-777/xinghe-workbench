@@ -205,19 +205,49 @@ async function messagesList(accountId, conversation, sinceIso, untilIso, maxPage
 
 /* ---------- 解析器：src/data 里的片段是唯一事实源，这里原样加载 ----------
  * 片段是浏览器脚本（var + 函数声明，顶层无副作用），包一个 Function 壳就能在
- * Node 里跑。改了解析器只改 src/data，服务端自动跟上，不存在两份拷贝。 */
+ * Node 里跑。改了解析器只改 src/data，服务端自动跟上，不存在两份拷贝。
+ *
+ * 2026-12-11 修复：老师电脑的本地助手包（%LOCALAPPDATA%\XingheAgent）只有
+ * lib/wechat.js + agent + bridge，既没有 src/data 也没有 index.html，原来死读
+ * src/data/*.js 必报 ENOENT。改为三级来源：
+ *   1. src/data/*.js       —— 开发机 / 服务器，直接读，事实源。
+ *   2. 同目录的解析器快照 —— 打包时由 tools/build-parser-snapshot.js 从 src/data
+ *      自动生成 lib/_parser-snapshot.js，随包分发，老师端用它。
+ *   3. 内嵌兜底            —— 万一快照也丢了，给出明确错误。
+ * 快照由脚本生成、不手改，改解析器后重新打包即同步，不会两份拷贝漂移。 */
+const PARSER_FILES = ['src/data/02-fields.js', 'src/data/03-parse-profile.js',
+  'src/data/04-weekly.js', 'src/data/06-parse-checkin.js'];
+
+function parserCodeFromSnapshot() {
+  const p = path.join(__dirname, '_parser-snapshot.js');
+  if (!fs.existsSync(p)) return null;
+  return fs.readFileSync(p, 'utf8');
+}
 
 let PARSER = null;
 function parser() {
   if (PARSER) return PARSER;
   const stubs = { db: {}, pad: n => (n < 10 ? '0' : '') + n };
-  const code = ['src/data/02-fields.js', 'src/data/03-parse-profile.js',
-    'src/data/04-weekly.js', 'src/data/06-parse-checkin.js']
-    .map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  let code, from;
+  try {
+    code = PARSER_FILES.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+    from = 'src/data';
+  } catch (e) {
+    if (e.code !== 'ENOENT') throw e;
+    const snap = parserCodeFromSnapshot();
+    if (snap === null) {
+      const err = new Error('解析规则缺失：本机既没有 src/data，也没有随包分发的解析快照 _parser-snapshot.js。请重装最新版本地助手。');
+      err.code = 'ParserMissing';
+      throw err;
+    }
+    code = snap;
+    from = 'snapshot';
+  }
   const fn = new Function('db', 'pad', 'addDays', 'todayStr', 'weekStart', code +
     ';return { parseHomeworkText: parseHomeworkText, recognizeWith: recognizeWith, parseWeeklyTitle: parseWeeklyTitle, WEEKLY_FIELDS: WEEKLY_FIELDS, PROFILE_FIELDS: PROFILE_FIELDS };');
   PARSER = fn(stubs.db, stubs.pad,
     d => d, () => '1970-01-01', d => d);
+  PARSER.__from = from;
   return PARSER;
 }
 
@@ -361,7 +391,8 @@ async function pullProfileDirect(accountId, hours) {
       if (!looksLikeProfile(body)) continue;
       if (body.indexOf('你的名字') >= 0) continue;
       const rec = P.recognizeWith(body, P.PROFILE_FIELDS);
-      if (rec.items.length < 6) continue;            /* 真信息表至少能认出 6 个字段 */
+      /* 先按信息表结构纳入预览。老师的字段叫法可能和默认解析规则不同，
+       * 不能因默认只认出少量字段就提前丢弃，否则后续 AI 模板核对也没有机会处理。 */
       profiles.push({
         id: String(m.id), sender: m.sender || '', senderName: m.sender_name || '',
         conversationName: m.conversation_name || '', timeMs: m.time_ms || 0,

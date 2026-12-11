@@ -4,6 +4,29 @@
     var t = e.target;
     if (!t || !t.hasAttribute) return;
 
+    if (t.hasAttribute('data-classlevelchange')) {
+      var classLevelId = t.getAttribute('data-classlevelchange');
+      var classLevelValue = t.value;
+      if (!classLevelValue) { await renderClass(classLevelId); return; }
+      var classLevelResult = await DB.updateClass(classLevelId, { level: classLevelValue });
+      if (!classLevelResult.ok) {
+        toast(classLevelResult.error || '班级星级修改失败');
+        await renderClass(classLevelId);
+        return;
+      }
+      try { await DB.todoSyncTemplates([classLevelValue]); } catch (e) {}
+      await renderClass(classLevelId);
+      toast('班级星级已更新为' + DB.todoLevelName(classLevelValue));
+      return;
+    }
+
+    if (t.hasAttribute('data-promo-month')) {
+      PROMO_VIEW.month = t.value;
+      if ((S.currentHash || '').indexOf('#/promo/mine') === 0) await renderPromoMine();
+      else await renderPromo();
+      return;
+    }
+
     /* 排课时间段的时间：改完立即写回状态，否则点时长/周几按钮重渲染会把时间重置 */
     if (t.hasAttribute('data-planslottime')) {
       var pSi = parseInt(t.getAttribute('data-planslottime'), 10);
@@ -160,6 +183,15 @@
   document.addEventListener('click', async function (e) {
     var t = e.target;
 
+    var promoPeriod = t.closest && t.closest('[data-promo-period]');
+    if (promoPeriod) {
+      PROMO_VIEW.period = promoPeriod.getAttribute('data-promo-period') === 'month' ? 'month' : 'total';
+      if (!PROMO_VIEW.month) PROMO_VIEW.month = DB.today().slice(0, 7);
+      if ((S.currentHash || '').indexOf('#/promo/mine') === 0) await renderPromoMine();
+      else await renderPromo();
+      return;
+    }
+
     /* 从其它表自动补全：程序先抽候选，AI 对着原文核对一遍，只补认可的 */
     if (t.closest && t.closest('[data-afauto]')) {
       var afSid = S.currentHash.indexOf('#/student/') === 0
@@ -267,6 +299,8 @@
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
     if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
+    var removeAiImage = t.closest && t.closest('[data-ai-remove-image]');
+    if (removeAiImage) { aiRemovePendingImage(+removeAiImage.dataset.aiRemoveImage); return; }
     if (t.closest && t.closest('[data-ai-file]')) { aiFileClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');
@@ -820,24 +854,19 @@
     }
     if (t.closest('[data-docreatestu]')) {
       var nsCid = document.getElementById('nsClass').value;
-      /* 已报级别（2026-12-10）：勾选框，可能一个都不勾（未报名） */
-      var nsLvs = [];
-      document.querySelectorAll('[data-nslv]').forEach(function (el) {
-        if (el.checked) nsLvs.push(el.getAttribute('data-nslv'));
-      });
+      var nsLevel = document.getElementById('nsLevel').value;
       if (S.newStuMode === 'batch') {
         var raw = document.getElementById('nsBatch').value || '';
         var parsed2 = DB.parseStudentBatch(raw);
         if (!parsed2.rows.length) { toast('先粘贴名单'); return; }
         var rows2 = parsed2.rows.map(function (r) {
-          return { name: r.name, enName: r.enName, enrollLevels: nsLvs };
+          return { name: r.name, enName: r.enName, enrollLevel: nsLevel };
         });
         var bres = await DB.createStudents(rows2, nsCid);
         S.newStuOpen = false;
         S.stuClass = nsCid;
         await go('#/students');
-        var kindTip = DB.enrollKindLabel(DB.enrollKindOf(nsLvs, DB.classStarIndex((S.newStuClasses.filter(function (c) { return c.id === nsCid; })[0] || {}).level)));
-        toast('已添加 ' + bres.added + ' 人（已报 ' + (DB.enrollLevelsLabel(nsLvs) || '未勾选') + ' → ' + kindTip + '）' +
+        toast('已添加 ' + bres.added + ' 人（已报级别：' + nsLevel + '）' +
           (bres.failed.length ? '，' + bres.failed.length + ' 个失败' : ''));
         return;
       }
@@ -848,7 +877,7 @@
       var nsMK = !!(document.getElementById('nsMK') || {}).checked;
       var sres = await DB.createStudent({
         classId: nsCid, name: nsName, enName: nsEn, statusId: nsSt,
-        enrollLevels: nsLvs, marketJoint: nsMJ, maker: nsMK
+        enrollLevel: nsLevel, marketJoint: nsMJ, maker: nsMK
       });
       if (!sres.ok) { toast(sres.error || '添加失败'); return; }
       S.newStuOpen = false;
@@ -2764,31 +2793,24 @@
       await renderStudent(sid);
       return;
     }
-    /* 已报级别（2026-12-10）：点一下勾/取消，单报连报由数据层自动判。
-     * 归期：面板上已选学期就用它，没选就默认本学期（升学率按学期归口，缺归期会掉报表）。 */
-    var setlvl = t.closest('[data-setlvl]');
-    if (setlvl && sid) {
-      var lvName = setlvl.getAttribute('data-setlvl');
-      var lvNow = [];
-      document.querySelectorAll('[data-setlvl].on').forEach(function (b) {
-        lvNow.push(b.getAttribute('data-setlvl'));
-      });
-      var had = lvNow.indexOf(lvName) >= 0;
-      lvNow = had ? lvNow.filter(function (x) { return x !== lvName; }) : lvNow.concat([lvName]);
-      var ptBtn2 = document.querySelector('[data-promterm].on');
-      var ptm2 = ptBtn2 ? ptBtn2.getAttribute('data-promterm') : '';
-      var patEl2 = document.getElementById('promAt');
-      var pat2 = patEl2 ? patEl2.value : '';
-      var lres = await DB.setEnrollLevels(sid, lvNow, { promotedTerm: ptm2, promotedAt: pat2 });
-      if (!lres.ok) { toast(lres.error || '改不了'); return; }
-      S.promotingTo = null;
+    var prepaidBtn = t.closest('[data-prepaid]');
+    if (prepaidBtn && sid) {
+      var prepaidResult = await DB.setStar3Prepaid(sid, prepaidBtn.getAttribute('data-prepaid') === '1');
+      if (!prepaidResult.ok) { toast(prepaidResult.error); return; }
       await renderStudent(sid);
-      if (lres.kind) {
-        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') +
-          ' → 自动判定为「' + (lres.kind === 2 ? '连报' : '单报') + '·' + (lres.promotedTerm || '') + '」');
-      } else {
-        toast('已报级别：' + (DB.enrollLevelsLabel(lres.levels) || '未勾选') + '（还没往后续报，阶段不变）');
-      }
+      toast('星三报名归属已修正，升学统计同步更新');
+      return;
+    }
+    var setc3 = t.closest('[data-setc3]');
+    if (setc3 && sid) {
+      var option = setc3.getAttribute('data-setc3');
+      var student = await DB.getStudent(sid);
+      var selected = (student.consult3 || []).slice();
+      selected = selected.indexOf(option) >= 0 ? selected.filter(function (x) { return x !== option; }) : selected.concat([option]);
+      var result = await DB.setConsult3(sid, selected);
+      if (!result.ok) { toast(result.error || '改不了'); return; }
+      await renderStudent(sid);
+      toast('三咨：' + (result.selections.join('、') || '已取消，返回二咨·父母支持'));
       return;
     }
     var setst = t.closest('[data-setst]');
@@ -3014,24 +3036,23 @@
       return;
     }
 
-    /* 点「已报级别」（2026-12-10）：只改暂存，确认改动才落库并重排 */
-    var lvb = t.closest('[data-lvl]');
-    if (lvb) {
-      var lvSid = lvb.getAttribute('data-sid');
-      var lvName2 = lvb.getAttribute('data-lvl');
-      var pl = await ensurePendingEdit(lvSid);
-      if (!pl) return;
-      var has2 = pl.levels.indexOf(lvName2) >= 0;
-      pl.levels = has2 ? pl.levels.filter(function (x) { return x !== lvName2; })
-                       : pl.levels.concat([lvName2]);
-      /* 只留一条 enroll op：连点三下不该在时间线里堆三条 */
-      pl.ops = pl.ops.filter(function (o) { return o.kind !== 'enroll'; });
-      pl.ops.push({ kind: 'enroll', levels: pl.levels.slice() });
+    /* 三咨多选先暂存，确认后才保存。 */
+    var c3b = t.closest('[data-c3]');
+    if (c3b) {
+      var c3Sid = c3b.getAttribute('data-sid');
+      var choice = c3b.getAttribute('data-c3');
+      var pc3 = await ensurePendingEdit(c3Sid);
+      if (!pc3) return;
+      pc3.consult3 = DB.normalizeConsult3(pc3.consult3.indexOf(choice) >= 0
+        ? pc3.consult3.filter(function (x) { return x !== choice; }) : pc3.consult3.concat([choice]));
+      pc3.statusId = DB.consult3Stage(pc3.consult3, pc3.classStar) || 4;
+      /* 只保留最终的阶段操作，确保先选三咨再点退款时以最后的选择为准。 */
+      pc3.ops = pc3.ops.filter(function (o) { return o.kind !== 'consult3' && o.kind !== 'status'; });
+      if (pc3.consult3.length) pc3.ops.push({ kind: 'consult3', selections: pc3.consult3.slice() });
+      else pc3.ops.push({ kind: 'status', to: 4 });
       S.scrollY = window.scrollY;
       await refreshRoster();
-      var kk2 = DB.enrollKindOf(pl.levels, pl.classStar);
-      toast('已报级别：' + (DB.enrollLevelsLabel(pl.levels) || '未勾选') +
-        ' → ' + DB.enrollKindLabel(kk2) + '，点确认改动才生效');
+      toast('三咨：' + (pc3.consult3.join('、') || '已取消') + '，点确认改动才生效');
       return;
     }
 
@@ -3044,6 +3065,8 @@
       if (!pd) return;
       if (pd.statusId === to) return;
       pd.statusId = to;
+      pd.consult3 = [];
+      pd.ops = pd.ops.filter(function (o) { return o.kind !== 'consult3' && o.kind !== 'status'; });
       pd.ops.push({ kind: 'status', to: to });
       S.scrollY = window.scrollY;
       await refreshRoster();
@@ -3058,7 +3081,7 @@
       var had = !!(S.pendingEdit && S.pendingEdit.ops.length);
       /* 去向不改排序：只有真动过阶段 / 标记才说「按新阶段重排」，否则老师会以为名单该动没动 */
       var hadSort = !!(S.pendingEdit && S.pendingEdit.ops.some(function (o) {
-        return o.kind === 'status' || o.kind === 'flag';
+        return o.kind === 'status' || o.kind === 'consult3' || o.kind === 'flag';
       }));
       if (!(await applyPendingEdit())) return;
       S.openPanel = null;

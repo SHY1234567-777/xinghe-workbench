@@ -45,21 +45,50 @@ def _write_req(args):
 # ── 写操作 mutate 逻辑 ──────────────────────────────────────
 
 
-def test_update_status_mutates_payload():
+def test_update_stage_mutates_payload():
     payload = _payload()
-    r = xingshi._do_update_status(payload, "c246bb7f", {"name": "张三", "status": "同意"})
+    r = xingshi._do_update_stage(payload, "c246bb7f", {"name": "张三", "stage": "二咨·父母支持"})
     assert r["student"] == "张三"
-    assert r["from"] == "不同意"  # 6 → 不同意
-    assert r["to"] == "同意"
+    assert r["from"] == "二咨·父母不支持"  # v2: 6
+    assert r["to"] == "二咨·父母支持"
     assert payload["students"][0]["current_status"] == 4
     assert len(payload["status_logs"]) == 1
     assert payload["status_logs"][0]["to_status"] == 4
 
 
-def test_update_status_unknown_status():
+def test_update_stage_unknown_status():
     payload = _payload()
     with pytest.raises(ConnectorError) as ei:
-        xingshi._do_update_status(payload, "c246bb7f", {"name": "张三", "status": "不存在"})
+        xingshi._do_update_stage(payload, "c246bb7f", {"name": "张三", "stage": "不存在"})
+    assert ei.value.code == Code.INVALID_ARGUMENT
+
+
+def test_update_consult3_multi_select():
+    """三咨多选：已报星二 + 已报星三 可同时存，current_status 反算为 3。"""
+    payload = _payload()
+    r = xingshi._do_update_consult3(
+        payload, "c246bb7f", {"name": "张三", "selections": ["已报星二", "已报星三"]}
+    )
+    assert r["student"] == "张三"
+    assert payload["students"][0]["consult3_statuses"] == ["已报星二", "已报星三"]
+    # 班级 1011 认不出级别 → class_star=0，both → 连报=2
+    assert payload["students"][0]["current_status"] == 2
+    assert payload["status_logs"][0]["dim"] == "stage"
+    assert payload["status_logs"][0]["to_consult3"] == ["已报星二", "已报星三"]
+
+
+def test_update_consult3_joint():
+    """三咨「连报」→ current_status=2。"""
+    payload = _payload()
+    xingshi._do_update_consult3(payload, "c246bb7f", {"name": "张三", "selections": ["连报"]})
+    assert payload["students"][0]["consult3_statuses"] == ["连报"]
+    assert payload["students"][0]["current_status"] == 2
+
+
+def test_update_consult3_rejects_bad_option():
+    payload = _payload()
+    with pytest.raises(ConnectorError) as ei:
+        xingshi._do_update_consult3(payload, "c246bb7f", {"name": "张三", "selections": ["野鸡选项"]})
     assert ei.value.code == Code.INVALID_ARGUMENT
 
 

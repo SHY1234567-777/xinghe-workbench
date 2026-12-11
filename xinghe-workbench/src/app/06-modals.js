@@ -708,7 +708,7 @@
            DB.STATUSES.filter(function (st) { return st.id !== 3 && st.id !== 2; }).map(function (st) {
              return '<option value="' + st.id + '"' + (st.id === 9 ? ' selected' : '') + '>' + esc(st.name) + '</option>';
            }).join('') + '</select>' +
-           '<div class="hint">新学生默认「一咨·父母不知道」。「三咨·单报 / 连报」不在这一栏选 —— 下面勾「已报级别」会自动判定。</div></div></div>';
+           '<div class="hint">新学生默认「一咨·父母不知道」。建档后可在改状态面板勾选三咨状态。</div></div></div>';
       h += '<div class="fld"><label>标记</label><div class="nsflags">' +
            '<label class="ck"><input type="checkbox" id="nsMJ"> 市场连报<span>市场部成交时已连报，不进有效人数</span></label>' +
            '<label class="ck"><input type="checkbox" id="nsMK"> 创客<span>纯标签，不影响统计</span></label>' +
@@ -722,19 +722,11 @@
            '</div></div>';
     }
 
-    /* 已报级别（2026-12-10）：星一/星二/星三 可多选，单报/连报由数据层自动判。
-     * 默认勾上本班的级别 —— 加到星一班的人至少报了星一，老师只需补勾往后的。 */
-    var curCls = classes.filter(function (c) { return c.id === cur; })[0] || {};
-    var defStar = DB.classStarIndex(curCls.level);
-    if (defStar < 0) defStar = DB.classStarIndex(curCls.name);
-    var defLv = defStar >= 0 ? DB.STAR_LEVELS[defStar] : '';
-    h += '<div class="fld"><label>已报级别</label><div><div class="nslvs">' +
+    /* 单个、批量添加共用同一个级别选择，初始默认星一。 */
+    h += '<div class="fld"><label>已报级别</label><div><select id="nsLevel">' +
          DB.STAR_LEVELS.map(function (x) {
-           return '<label class="ck"><input type="checkbox" data-nslv="' + x + '"' +
-                  (x === defLv ? ' checked' : '') + '> ' + x + '</label>';
-         }).join('') +
-         '</div><div class="hint">勾这个学生<b>已经交钱报名</b>的级别，可多选；单报还是连报不用自己选，系统按班级自动判：' +
-         '星一班勾「星二」＝单报，勾「星二+星三」＝连报；星二班勾「星三」＝单报。</div></div></div>';
+           return '<option value="' + x + '">' + x + '</option>';
+         }).join('') + '</select></div></div>';
 
     h += '</div>';
     h += '<div class="fb-foot"><span class="note">' +
@@ -751,20 +743,8 @@
       updateNsPreview();
       nb.focus();
     }
-    /* 换班时把「已报级别」的默认勾选跟着换成本班级别（不动已填的名字，不重绘） */
     var nsSel = document.getElementById('nsClass');
-    if (nsSel) {
-      nsSel.addEventListener('change', function () {
-        S.newStuClass = nsSel.value;
-        var c2 = classes.filter(function (c) { return c.id === nsSel.value; })[0] || {};
-        var s2 = DB.classStarIndex(c2.level);
-        if (s2 < 0) s2 = DB.classStarIndex(c2.name);
-        var want = s2 >= 0 ? DB.STAR_LEVELS[s2] : '';
-        document.querySelectorAll('[data-nslv]').forEach(function (el) {
-          el.checked = (el.getAttribute('data-nslv') === want);
-        });
-      });
-    }
+    if (nsSel) nsSel.addEventListener('change', function () { S.newStuClass = nsSel.value; });
   }
 
   function updateNsPreview() {

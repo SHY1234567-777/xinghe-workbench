@@ -209,6 +209,10 @@
     return out;
   }
 
+  function compactStudentMatchName(value) {
+    return String(value || '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+  }
+
   /* 名称匹配：别名 > 全名 > 英文名 > 包含关系。
    * 返回每一项带 studentId（可能为 null，等人工指定）。 */
   function matchHomeworkNames(parsed, classId, students, aliases, taskCountOverride) {
@@ -220,6 +224,7 @@
     else if (parsed && parsed.taskCount) need = +parsed.taskCount || 0;
     var list = parsed.entries.map(function (e) {
       var hit = null;
+      var entryName = compactStudentMatchName(e.name);
 
       /* 1. 记住过的别名 */
       var aliasKey = classId + '||' + e.name;
@@ -229,16 +234,19 @@
 
       /* 2/3. 全名或英文名完全相同 */
       if (!hit) {
-        hit = mine.filter(function (s) {
-          return s.name === e.name || (s.en_name && s.en_name.toLowerCase() === e.name.toLowerCase());
-        })[0] || null;
+        var exact = mine.filter(function (s) {
+          return entryName && (compactStudentMatchName(s.name) === entryName ||
+            (compactStudentMatchName(s.en_name).length >= 3 && compactStudentMatchName(s.en_name) === entryName));
+        });
+        if (exact.length === 1) hit = exact[0];
       }
 
       /* 4. 包含关系：接龙表用「欣怡」对应系统里的「张欣怡」
        *    只在唯一命中时才算，避免「宇轩」同时吃掉两个同名学生 */
-      if (!hit && e.name.length >= 2) {
+      if (!hit && entryName.length >= 2) {
         var cands = mine.filter(function (s) {
-          return s.name.indexOf(e.name) >= 0 || e.name.indexOf(s.name) >= 0;
+          var rosterName = compactStudentMatchName(s.name);
+          return rosterName && (rosterName.indexOf(entryName) >= 0 || entryName.indexOf(rosterName) >= 0);
         });
         if (cands.length === 1) hit = cands[0];
       }
@@ -526,7 +534,7 @@
     var mine = db.students.filter(function (s) { return s.class_id === classId; });
     /* 已经整班升上去的人还留在本班的账上：
      * 不然人一走，分母缩水，升学率会凭空变高，历史数据就废了。 */
-    var out = cls.transfers_out || [];
+    var out = (cls.transfers_out || []).filter(function (t) { return !mine.some(function (s) { return s.id === t.studentId; }); });
     var mj = 0;
     mine.forEach(function (s) { if (s.market_joint) mj += 1; });
     out.forEach(function (t) { if (t.market_joint || +t.status === 1) mj += 1; });

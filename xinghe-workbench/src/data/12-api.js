@@ -271,6 +271,11 @@
       var j = null;
       try { j = await res.json(); } catch (e) { j = null; }
       if (!j) return { ok: false, message: '微信数据服务没返回内容（' + res.status + '）' };
+      /* 桥接层把失败装进 { ok:false, error:{code,message} }，而各弹层只读顶层 message。
+       * 不提升的话老师只看到「拉取失败」四个字，真实原因全被吞掉（2026-12-11）。 */
+      if (j.ok === false && !j.message && j.error && j.error.message) {
+        j.message = '[' + (j.error.code || 'Error') + '] ' + j.error.message;
+      }
       return j;
     } catch (e) {
       return { ok: false, code: 'Network', message: '连不上本地小助手（' + String(e && e.message || e) +
@@ -278,35 +283,47 @@
     }
   }
 
-  /* 发送者群昵称 → 学生。真实群昵称都是装饰性的（「懵逼的张小明—Quinn6.17」），
-   * 真名嵌在里面，所以按包含关系匹配：
-   *   1) 全名 / 英文名完全相同（少见）
-   *   2) 学生中文名出现在昵称里（主路径）
-   *   3) 英文名（≥3 字母，防误伤）出现在昵称里
-   * 多个命中时取名字最长的那个；长度并列才算歧义，留给老师手动对应。 */
+  /* 备注和微信昵称通常会在真名前后加描述，名册也可能只录了简称。
+   * 先认精确姓名，再按包含关系认简称/全名。 */
   function matchSenderToStudent(senderName, mine) {
     var name = String(senderName || '').trim();
     if (!name) return null;
-    var hits = mine.filter(function (s) {
-      return s.name === name || (s.en_name && s.en_name.toLowerCase() === name.toLowerCase());
+    var compact = compactStudentMatchName(name);
+    var exactHits = mine.filter(function (s) {
+      return compact && (compactStudentMatchName(s.name) === compact ||
+        (compactStudentMatchName(s.en_name).length >= 3 && compactStudentMatchName(s.en_name) === compact));
     });
-    if (!hits.length) {
-      hits = mine.filter(function (s) { return s.name && name.indexOf(s.name) >= 0; });
-    }
-    if (!hits.length) {
-      hits = mine.filter(function (s) {
-        return s.en_name && s.en_name.length >= 3 &&
-          name.toLowerCase().indexOf(String(s.en_name).toLowerCase()) >= 0;
-      });
-    }
+    var hits = exactHits.length ? exactHits : mine.filter(function (s) {
+      var cn = compactStudentMatchName(s.name);
+      var en = compactStudentMatchName(s.en_name);
+      return (cn && compact.indexOf(cn) >= 0) || (en.length >= 3 && compact.indexOf(en) >= 0);
+    });
     if (!hits.length) return null;
-    if (hits.length > 1) {
-      hits = hits.slice().sort(function (a, b) { return (b.name || '').length - (a.name || '').length; });
-      if (hits[0].name.length === hits[1].name.length) {
-        return { student: hits[0], ambiguous: true, candidates: hits };
-      }
+    if (hits.length > 1 && !exactHits.length) {
+      var score = function (s) {
+        return Math.max(compactStudentMatchName(s.name).length, compactStudentMatchName(s.en_name).length);
+      };
+      hits = hits.slice().sort(function (a, b) { return score(b) - score(a); });
+      if (score(hits[0]) === score(hits[1])) return { student: null, ambiguous: true, candidates: hits };
     }
+    if (hits.length > 1 && exactHits.length) return { student: null, ambiguous: true, candidates: hits };
     return { student: hits[0], ambiguous: false };
+  }
+
+  /* 私聊表单可能把真实姓名写在正文标题/姓名字段里，微信备注则来自会话联系人。
+   * 先用表单里的自报姓名，再用备注和会话名兜底。忽略空格和标点，兼容「张 小明」「张小明同学」等写法。 */
+  function matchWechatSubmissionToStudent(row, mine) {
+    var fields = row.fields || {};
+    var candidates = [fields.name_cn, row.titleName, row.senderName, row.conversationName];
+    var ambiguous = null;
+    for (var i = 0; i < candidates.length; i++) {
+      var raw = String(candidates[i] || '').trim();
+      if (!raw) continue;
+      var hit = matchSenderToStudent(raw, mine);
+      if (hit && hit.student) return hit;
+      if (hit && hit.ambiguous) ambiguous = hit;
+    }
+    return ambiguous;
   }
 
   /* 把一段时间内的「接龙转发」合并成一份名单。
@@ -600,6 +617,12 @@
     new2Label: new2Label,
     STAGE_GROUPS: STAGE_GROUPS,
     STAR_LEVELS: STAR_LEVELS,
+    CONSULT3_OPTIONS: CONSULT3_OPTIONS,
+    normalizeConsult3: normalizeConsult3,
+    consult3Stage: consult3Stage,
+    promotionOutcome: promotionOutcome,
+    promotionMetricsOf: promotionMetricsOf,
+    promotionLevel: promotionLevel,
     classStarIndex: classStarIndex,
     normalizeEnrollLevels: normalizeEnrollLevels,
     levelsFromStatus: levelsFromStatus,
@@ -686,9 +709,14 @@
     },
 
     /* 我的校区排名（2026-12-06）：只返回自己的名次和校区人数，不泄露他人。 */
-    async getMyRank() {
+    async getMyRank(opts) {
       try {
-        var r = await fetch('/api/my/rank', { credentials: 'same-origin' });
+        var o = opts || {};
+        var query = new URLSearchParams();
+        if (o.period) query.set('period', o.period);
+        if (o.month) query.set('month', o.month);
+        var suffix = query.toString();
+        var r = await fetch('/api/my/rank' + (suffix ? '?' + suffix : ''), { credentials: 'same-origin' });
         var j = await r.json();
         return (j && j.ok) ? j : { ok: false };
       } catch (e) {
@@ -762,11 +790,9 @@
         st.new2_status = 'started';
         st.new2_star = String(to.star || '');
         st.new2_teacher = String(to.teacher || '').slice(0, 12);
-        fromCls.transfers_out.push({
-          studentId: st.id, name: st.name, at: at,
-          status: stageIdOf(st.current_status), toClassId: toClassId,
-          transferId: tid, toTeacher: String(to.teacher || '')
-        });
+        fromCls.transfers_out.push(Object.assign(promotionSnapshot(st, fromCls), {
+          toClassId: toClassId, transferId: tid, toTeacher: String(to.teacher || '')
+        }));
         sent.push({ id: st.id, name: st.name, transferId: tid });
       }
       save();
@@ -832,6 +858,7 @@
       var cls = db.classes.filter(function (x) { return x.id === classId; })[0];
       if (!cls) return false;
       cls.in_term = !!val;
+      cls.term_id = val ? currentTerm() : 'none';
       save();
       return true;
     },
@@ -1423,6 +1450,20 @@
       return { name: mmdd, openDate: openDate };
     },
 
+    /* 从教务班级的级别字段、课程名称或班名识别星级。 */
+    eduClassLevel(ec) {
+      if (!ec) return '';
+      var course = ec.course || {};
+      var candidates = [ec.level, course.level, ec.course_name, course.name, ec.name];
+      for (var i = 0; i < candidates.length; i++) {
+        var value = String(candidates[i] || '').trim();
+        if (/^star[123]$/.test(value)) return value;
+        var inferred = todoLevelFromName(value);
+        if (inferred) return inferred;
+      }
+      return '';
+    },
+
     /* 由教务班级列表重建 eduSync 快照（首页班级卡片读它显示「已上 N/M 课」）。
      * 快照里的 classId 是本地班级 id，按 edu_class_id 对齐；对不上的班不进快照。 */
     buildEduSnapshot(eduList) {
@@ -1549,7 +1590,8 @@
     async eduImportResolve(decisions) {
       ensure();
       var d = decisions || {};
-      var importedClass = 0, importedStu = 0, mergedStu = 0, updatedClass = 0, updatedStu = 0, skipped = 0;
+      var importedClass = 0, importedStu = 0, mergedStu = 0, updatedClass = 0,
+        updatedClassLevel = 0, updatedStu = 0, skipped = 0;
 
       if (d.mode === 'full' || !d.classActions) {
         /* 大同步：全量建班 + 建学生 */
@@ -1557,8 +1599,8 @@
           if (!item || item.action === 'skip') { skipped += 1; return; }
           var ec = item.edu;
           var nm = DB.eduClassInfo(ec);
-          /* 级别从 course.name 认，认不出默认 star1 */
-          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          /* 只在教务信息能明确识别时设置星级，避免未知课程被误标为星1。 */
+          var lvl = DB.eduClassLevel(ec);
           var c = {
             id: 'c' + Date.now() + Math.floor(Math.random() * 100),
             name: nm.name,
@@ -1568,7 +1610,7 @@
             campus: (ec.campus && ec.campus.name) || '',
             edu_type: (ec.type === 'online') ? 'online' : 'offline',
             edu_class_no: ec.class_no || '',
-            term_id: (db.term && db.term.id) || 't1',
+            term_id: termOf(nm.openDate) || termOf(todayStr()),
             in_term: true,
             start_date: nm.openDate,
             open_date: nm.openDate,
@@ -1659,14 +1701,14 @@
           var ec = a.edu;
           if (!ec) return;
           var nm = DB.eduClassInfo(ec);
-          var lvl = todoLevelFromName((ec.course && ec.course.name) || '') || 'star1';
+          var lvl = DB.eduClassLevel(ec);
           var c = {
             id: 'c' + Date.now() + Math.floor(Math.random() * 100),
             name: nm.name, edu_class_id: ec.id || '',
             campus: (ec.campus && ec.campus.name) || '',
             edu_type: (ec.type === 'online') ? 'online' : 'offline',
             edu_class_no: ec.class_no || '',
-            term_id: (db.term && db.term.id) || 't1',
+            term_id: termOf(nm.openDate) || termOf(todayStr()),
             in_term: true, start_date: nm.openDate, open_date: nm.openDate,
             level: lvl, lesson_no: 1, lesson_anchor_week: weekStart(todayStr()), lesson_base_no: 1,
             todo_from: 1, total_students: 0, market_joint_count: 0, effective_count: 0,
@@ -1724,11 +1766,19 @@
         }
       });
 
-      /* 统一补缺失字段：已关联的班（有 edu_class_id）如果 edu_type/campus/edu_class_no
-       * 还空着（老数据关联时没补），这里按教务数据补上。只补空值，不覆盖已有。 */
+      /* 统一补缺失字段：已关联的班按教务数据补上班级信息和可识别的星级。
+       * 只补空值，不覆盖老师已填的值。 */
       (d.eduClasses || []).forEach(function (ec) {
         var linked = db.classes.filter(function (c) { return c.edu_class_id && c.edu_class_id === ec.id; })[0];
         if (!linked) return;
+        if (!linked.level) {
+          var eduLevel = DB.eduClassLevel(ec);
+          if (eduLevel) {
+            linked.level = eduLevel;
+            updatedClass += 1;
+            updatedClassLevel += 1;
+          }
+        }
         if (!linked.campus && ec.campus && ec.campus.name) linked.campus = ec.campus.name;
         if (!linked.edu_type && ec.type) linked.edu_type = (ec.type === 'online') ? 'online' : 'offline';
         if (!linked.edu_class_no && ec.class_no) linked.edu_class_no = ec.class_no;
@@ -1740,8 +1790,10 @@
         ok: true, mode: 'light',
         importedClass: importedClass, importedStu: importedStu,
         mergedStu: mergedStu, updatedClass: updatedClass, updatedStu: updatedStu, skipped: skipped,
+        updatedClassLevel: updatedClassLevel,
         message: '同步完成' +
           (importedClass ? '：新增 ' + importedClass + ' 个班' : '') +
+          (updatedClassLevel ? '、补齐 ' + updatedClassLevel + ' 个班级星级' : '') +
           (importedStu ? '、' + importedStu + ' 名学生' : '') +
           (mergedStu ? '、合并 ' + mergedStu + ' 名学生' : '') +
           (skipped ? '、跳过 ' + skipped + ' 项' : '')
@@ -2950,7 +3002,9 @@
           classId: s.class_id,
           closed: closed,
           statusId: sta.id,
-          statusName: sta.name,
+          statusName: studentStatusName(s, sta.id),
+          consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
           flags: fl,
           nextAction: f.next_action || '',
           nextDate: f.next_date || '',
@@ -3747,9 +3801,12 @@
       var sum = tm ? {
         classes: tm.classes, den: tm.den, enrolled: tm.enrolled,
         single: tm.single, joint: tm.joint,
-        refund: 0, postpone: 0
+        refund: tm.refund, postpone: tm.postpone,
+        star1Den: tm.star1Den, star1Single: tm.star1Single, star1Joint: tm.star1Joint,
+        star2Den: tm.star2Den, star2Single: tm.star2Single, prepaid: tm.prepaid
       } : {
-        classes: 0, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0
+        classes: 0, den: 0, enrolled: 0, single: 0, joint: 0, refund: 0, postpone: 0,
+        star1Den: 0, star1Single: 0, star1Joint: 0, star2Den: 0, star2Single: 0, prepaid: 0
       };
       sum.rate = sum.den ? sum.enrolled / sum.den : 0;
       /* 目标口径是升学率百分比（0~1），不是人数。 */
@@ -3777,21 +3834,21 @@
       return termMetricsOf(db.classes, db.students, cutoff || todayStr());
     },
 
+    async getPromotionMetrics(period, month, cutoff) {
+      ensure();
+      return promotionMetricsOf(db.classes, db.students, period || 'total', month || '', cutoff || todayStr());
+    },
+
     async listClasses(cutoff) {
       ensure();
       var c = cutoff || todayStr();
       var logsByStudent = groupLogs();
       return db.classes.map(function (cls) {
         var m = metricsOf(cls, logsByStudent, c);
-        m.inTerm = !!cls.in_term;
+        m.inTerm = classTermOf(cls) !== 'none';
         m.closed = !!cls.closed;
         m.openDate = cls.open_date;
-        m.termId = (function () {
-          var t = cls.term_id || cls.term;
-          if (t === 'none') return 'none';
-          if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
-          return termOf(cls.open_date || cls.start_date) || '';
-        })();
+        m.termId = classTermOf(cls);
         m.schedule = cls.schedule || null;
         m.plan = cls.plan || [];   /* 班级规划事项（2026-11-27），全程视图要用 */
         /* 教务班级级信息（2026-12-09）：校区 / 线上线下 / 班号，首页班级卡片要显示 */
@@ -3815,14 +3872,9 @@
       var logsByStudent = groupLogs();
       var m = metricsOf(cls, logsByStudent, c);
       m.openDate = cls.open_date;
-      m.inTerm = !!cls.in_term;
+      m.inTerm = classTermOf(cls) !== 'none';
       m.closed = !!cls.closed;
-      m.termId = (function () {
-        var t = cls.term_id || cls.term;
-        if (t === 'none') return 'none';   /* 明确「不算任何学期」 */
-        if (t && /^\d{4}(春|秋)$/.test(String(t))) return String(t);
-        return termOf(cls.open_date || cls.start_date) || '';
-      })();
+      m.termId = classTermOf(cls);
       m.schedule = cls.schedule || null;
       m.plan = cls.plan || [];
       m.transfersOut = (cls.transfers_out || []).length;
@@ -3871,7 +3923,9 @@
             crossClass: s.class_id !== s.revenue_class_id,
             statusId: st,
             statusKey: info.key,
-            statusName: info.name,
+            statusName: studentStatusName(s, st),
+            consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
             statusShort: info.short,
             statusOrder: info.order,
             enrolled: info.enrolled,
@@ -3964,7 +4018,9 @@
         })(),
         statusId: st,
         statusKey: info.key,
-        statusName: info.name,
+        statusName: studentStatusName(s, st),
+        consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
         statusShort: info.short,
         enrolled: info.enrolled,
         flags: fl,
@@ -4409,6 +4465,8 @@
       if (!s) return { ok: false, error: '学生不存在' };
       statusId = +statusId;
       if (!isStageId(statusId)) return { ok: false, error: '状态不存在' };
+      var previousConsult3 = consult3Of(s);
+      if (classStarOf(s) === 1 && typeof s.star3_prepaid !== 'boolean') s.star3_prepaid = star3Prepaid(s, { level: 'star2' });
       var from = stageIdOf(s.current_status);
       if (from === statusId) return { ok: false, error: '状态未变化' };
       /* 升学时间：切到单报(3)/连报(2)时，必须有 promoted_at 或 promoted_term，
@@ -4436,6 +4494,9 @@
         }
       }
       s.current_status = statusId;
+      /* 老接口仍可改阶段；离开三咨时取消三咨勾选。 */
+      delete s.consult3_statuses;
+      s.consult3_statuses = consult3Of(s);
       s.status_updated_at = todayStr();
       db.status_logs.push({
         id: studentId + '-l' + db.status_logs.length,
@@ -4443,6 +4504,7 @@
         dim: 'stage',
         from_status: from,
         to_status: statusId,
+        from_consult3: previousConsult3, to_consult3: s.consult3_statuses.slice(),
         changed_at: todayStr(),
         changed_by: 'cici',
         reason: reason || ''
@@ -4457,7 +4519,74 @@
       };
     },
 
-    /* 改「已报级别」（2026-12-10）：界面上的唯一入口。
+    /* 三咨三个选项独立勾选；同一个学生只计一次已升学。 */
+    async setConsult3(studentId, selections, opts) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s) return { ok: false, error: '学生不存在' };
+      if (!Array.isArray(selections) || selections.some(function (x) { return CONSULT3_OPTIONS.indexOf(x) < 0; })) {
+        return { ok: false, error: '请选择已报星二、已报星三或连报' };
+      }
+      var o = opts || {};
+      var selected = normalizeConsult3(selections);
+      var previous = consult3Of(s);
+      var cls = db.classes.filter(function (c) { return c.id === s.class_id; })[0];
+      var beforeOutcome = promotionOutcome(s, cls);
+      var prepaid = promotionLevel(cls) === 1 && (star3Prepaid(s, cls) || selected.indexOf('连报') >= 0);
+      var afterOutcome = promotionOutcome(Object.assign({}, s, { current_status: 3, consult3_statuses: selected, star3_prepaid: prepaid }), cls);
+      var from = stageIdOf(s.current_status);
+      var to = consult3Stage(selected, promotionLevel(cls)) || ((from === 2 || from === 3) ? 4 : from);
+      var changed = JSON.stringify(previous) !== JSON.stringify(selected);
+      if (!changed && from === to) return { ok: true, changed: false, selections: selected, statusId: to };
+      /* 切换三咨选项保留已有升学归期，避免改标签把历史业绩搬到本学期。 */
+      if (afterOutcome.enrolled) {
+        var newlyPromoted = !beforeOutcome.enrolled;
+        var at = o.promotedAt || (!newlyPromoted ? s.promoted_at : '') || '';
+        var tm = (o.promotedAt ? termOf(o.promotedAt) : o.promotedTerm) || (!newlyPromoted ? s.promoted_term : '') || (at ? termOf(at) : currentTerm());
+        if ((at && !/^\d{4}-\d{2}-\d{2}$/.test(at)) || !/^\d{4}(春|秋)$/.test(tm)) {
+          return { ok: false, error: '升学时间格式不对' };
+        }
+        s.promoted_at = at;
+        s.promoted_term = tm;
+      } else {
+        s.promoted_at = '';
+        s.promoted_term = '';
+      }
+      if (promotionLevel(cls) === 1) s.star3_prepaid = prepaid;
+      s.consult3_statuses = selected;
+      s.current_status = to;
+      s.status_updated_at = todayStr();
+      db.status_logs.push({
+        id: studentId + '-l' + db.status_logs.length, student_id: studentId,
+        dim: 'stage', from_status: from, to_status: to,
+        from_consult3: previous, to_consult3: selected.slice(),
+        changed_at: todayStr(), changed_by: 'cici',
+        reason: o.reason || ('三咨改为：' + (selected.join('、') || '未选择，返回二咨·父母支持'))
+      });
+      recalcClass(s.class_id);
+      save();
+      return { ok: true, changed: true, selections: selected, statusId: to };
+    },
+
+    async setStar3Prepaid(studentId, value) {
+      ensure();
+      var s = db.students.filter(function (x) { return x.id === studentId; })[0];
+      if (!s || classStarOf(s) !== 1) return { ok: false, error: '仅星二班可修正提前报名归属' };
+      var cls = { level: 'star2' }, from = star3Prepaid(s, cls);
+      s.star3_prepaid = !!value;
+      if (!value && consult3Of(s).indexOf('连报') >= 0) {
+        await this.setConsult3(studentId, ['已报星二', '已报星三'], { reason: '修正为星二阶段报名' });
+      }
+      if (value) { s.promoted_term = ''; s.promoted_at = ''; }
+      else if (promotionOutcome(s, cls).enrolled && !s.promoted_term) s.promoted_term = currentTerm();
+      db.status_logs.push({ id: studentId + '-l' + db.status_logs.length, student_id: studentId,
+        dim: 'star3_prepaid', from_status: from ? 1 : 0, to_status: value ? 1 : 0,
+        changed_at: todayStr(), changed_by: 'cici', reason: '修正星三是否在星一阶段提前报名' });
+      save();
+      return { ok: true };
+    },
+
+    /* 兼容旧的级别批量接口。
      * 勾选一变，单报/连报跟着重算 —— 老师不用再自己判断该点哪个。
      *   levels: ['星一','星二',...]（顺序无所谓，内部会归一到 星一→星三）
      *   opts: { promotedAt, promotedTerm, reason }
@@ -4528,6 +4657,8 @@
         }
       }
 
+      delete s.consult3_statuses;
+      s.consult3_statuses = consult3Of(s);
       recalcClass(s.class_id);
       save();
       return {
@@ -4686,6 +4817,7 @@
        * 班名能看出日期（1011 / 1011班 / 10.11）时界面会自动填，填不出来就得手选。 */
       if (!openDate) return { ok: false, error: '请选开班日期' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(openDate)) return { ok: false, error: '开班日期格式不对' };
+      if (!termOf(openDate)) return { ok: false, error: '开班日期格式不对' };
 
       var name = String(d.name || '').trim();
       if (!name) return { ok: false, error: '请填班级名称' };
@@ -4706,8 +4838,10 @@
          * 老师可手动选；不选就按开班日期自动归学期。可随时改（见 updateClass）。 */
         term_id: (function () {
           var t = String(d.termId || '').trim();
+          if (t === 'none') return 'none';
           if (/^\d{4}(春|秋)$/.test(t)) return t;
-          return termOf(openDate) || ((db.term && db.term.id) || 't1');
+          if (d.inTerm === false) return 'none';
+          return termOf(openDate);
         })(),
         in_term: d.inTerm !== false,
         start_date: openDate,
@@ -4732,6 +4866,7 @@
         plan: normalizePlanItems(d.plan),
         note: String(d.note || '')
       };
+      c.in_term = c.term_id !== 'none';
       db.classes.push(c);
       save();
       hoSyncSoon();
@@ -4750,7 +4885,10 @@
         }
         c.name = nm;
       }
-      if ('inTerm' in patch) c.in_term = !!patch.inTerm;
+      if ('inTerm' in patch && !('termId' in patch)) {
+        c.in_term = !!patch.inTerm;
+        c.term_id = patch.inTerm ? currentTerm() : 'none';
+      }
       /* 所属学期（2026-12-09）：老师可随时改班级归哪个学期。
        * termId 传学期标签（'2026秋'）算入该学期；传 'none' 表示不算任何学期；
        * 传空/非法值则回退按开班日期自动归。 */
@@ -4758,7 +4896,8 @@
         var tt = String(patch.termId || '').trim();
         if (tt === 'none') c.term_id = 'none';
         else if (/^\d{4}(春|秋)$/.test(tt)) c.term_id = tt;
-        else if (!tt) c.term_id = termOf(c.open_date || c.start_date) || c.term_id;
+        else c.term_id = termOf(patch.openDate) || termOf(c.open_date) || termOf(c.start_date) || '';
+        c.in_term = c.term_id !== 'none';
       }
       var closedChanged = false, closedNew = false;
       if ('closed' in patch) {
@@ -4965,15 +5104,13 @@
       var mj = (typeof d.marketJoint === 'boolean') ? d.marketJoint : legacyMJ;
       var mk = (typeof d.maker === 'boolean') ? d.maker : false;
 
-      /* 已报级别（2026-12-10）：老师勾 星一/星二/星三，单报/连报由它推出来。
-       * 没传就默认只勾本班的级别（新进来的学生至少报了自己这个班）。 */
-      var star = classStarIndex(cls.level) >= 0 ? classStarIndex(cls.level) : classStarIndex(cls.name);
+      /* 建档级别独立于咨询进度：默认星一，选星二/星三不自动改变阶段。 */
       var levels = Array.isArray(d.enrollLevels)
         ? normalizeEnrollLevels(d.enrollLevels)
-        : levelsFromLegacyLabel(d.enrollLevel);
-      if (!Array.isArray(d.enrollLevels) && !levels.length && star >= 0) levels = [STAR_LEVELS[star]];
-      var kind = enrollKindOf(levels, star);
-      if (kind.statusId) statusId = kind.statusId;
+        : [d.enrollLevel == null ? '星一' : String(d.enrollLevel).trim()];
+      if (levels.length !== 1 || STAR_LEVELS.indexOf(levels[0]) < 0) {
+        return { ok: false, error: '已报级别请选择星一、星二或星三' };
+      }
 
       /* 同名同班：允许，但提醒一下（真有两个同名学生的） */
       var n = 1, sid;
@@ -4993,7 +5130,7 @@
         current_status: statusId,
         /* 建档时就已是单报/连报：归期默认本学期，不然升学率虚报不到这一期 */
         promoted_at: '',
-        promoted_term: kind.statusId ? currentTerm() : '',
+        promoted_term: (statusId === 2 || statusId === 3) ? currentTerm() : '',
         market_joint: mj,
         maker: mk,
         growth_confirmed: false,
@@ -5075,10 +5212,8 @@
         if (mv.action !== 'move') continue;
 
         var cur = stageIdOf(st.current_status === undefined || st.current_status === null ? st.initial_status : st.current_status);
-        from.transfers_out.push({
-          studentId: st.id, name: st.name, at: todayStr(),
-          status: cur, market_joint: !!st.market_joint, toClassId: toId
-        });
+        from.transfers_out.push(Object.assign(promotionSnapshot(st, from), { toClassId: toId }));
+        enterPromotionClass(st, from, to);
         st.class_id = toId;
         st.revenue_class_id = toId;
         st.status_updated_at = todayStr();
@@ -5552,13 +5687,13 @@
       var rows = (r.weeklies || []).map(function (w) {
         var hit = null, fromAlias = false;
         /* 老师上次手动对应过的发送者直接复用（群昵称和花名册姓氏不一致时靠这个） */
-        var aliasId = wkAliases[w.senderName];
+        var aliasId = wkAliases[w.senderName] || wkAliases[w.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(w.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(w, students);
         var fields = {};
         (w.fields || []).forEach(function (f) { fields[f.key] = String(f.value || ''); });
         var d = fmtWxDate(w.timeMs);
@@ -5608,6 +5743,7 @@
         if (!r.taken) { skippedOff += 1; return; }
         if (!r.studentId) { skippedNoMatch += 1; return; }
         if (r.senderName) db.wkAliases[r.senderName] = r.studentId;
+        if (r.conversationName) db.wkAliases[r.conversationName] = r.studentId;
         var f = r.fields || {};
         var hasAny = WEEKLY_FIELDS.some(function (x) { return String(f[x.key] || '').trim(); });
         if (!hasAny) { skippedEmpty += 1; return; }
@@ -5750,13 +5886,13 @@
       var wkAliases = db.wkAliases || {};
       var out = (rows || []).map(function (r) {
         var hit = null, fromAlias = false;
-        var aliasId = wkAliases[r.senderName];
+        var aliasId = wkAliases[r.senderName] || wkAliases[r.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(r.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(r, students);
         r.studentId = hit && hit.student ? hit.student.id : null;
         r.studentName = hit && hit.student ? hit.student.name : '';
         r.classId = hit && hit.student ? hit.student.class_id : '';
@@ -5787,13 +5923,13 @@
       var wkAliases = db.wkAliases || {};
       var rows = (r.profiles || []).map(function (w) {
         var hit = null, fromAlias = false;
-        var aliasId = wkAliases[w.senderName];
+        var aliasId = wkAliases[w.senderName] || wkAliases[w.conversationName];
         if (aliasId) {
           var st = students.filter(function (x) { return x.id === aliasId; })[0];
           if (st) hit = { student: st, ambiguous: false };
           fromAlias = !!st;
         }
-        if (!hit) hit = matchSenderToStudent(w.senderName, students);
+        if (!hit) hit = matchWechatSubmissionToStudent(w, students);
         var fields = {};
         (w.fields || []).forEach(function (f) { fields[f.key] = String(f.value || ''); });
         return {
@@ -5823,7 +5959,9 @@
         var r = rows[i];
         if (!r.taken) { skippedOff += 1; continue; }
         if (!r.studentId) { skippedNoMatch += 1; continue; }
-        if (r.senderName) { db.wkAliases = db.wkAliases || {}; db.wkAliases[r.senderName] = r.studentId; }
+        db.wkAliases = db.wkAliases || {};
+        if (r.senderName) db.wkAliases[r.senderName] = r.studentId;
+        if (r.conversationName) db.wkAliases[r.conversationName] = r.studentId;
         var hasAny = Object.keys(r.fields || {}).some(function (k) { return String(r.fields[k] || '').trim(); });
         if (!hasAny) { skippedEmpty += 1; continue; }
         var res = await this.applyRecognition(r.studentId, r.fields, { rawText: String(r.raw || '') });
@@ -6196,7 +6334,9 @@
             var k = classStarIndex(cls.level);
             return k >= 0 ? k : classStarIndex(cls.name);
           })(),
-          statusId: st, statusName: info.name, statusKey: info.key,
+          statusId: st, statusName: studentStatusName(s, st), statusKey: info.key,
+          consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
           statusOrder: info.order,
           flags: flagsOf(s),
           new2Status: n2.status,
@@ -6263,7 +6403,9 @@
             id: s.id, name: s.name, enName: s.en_name,
             className: cls ? cls.name : '',
             statusId: sta.id,
-            statusName: sta.name,
+            statusName: studentStatusName(s, sta.id),
+            consult3: consult3Of(s),
+            promotion: promotionOutcome(s, db.classes.filter(function (c) { return c.id === s.class_id; })[0]),
             flags: flagsOf(s),
             matched: fields.slice(0, 4)
           });

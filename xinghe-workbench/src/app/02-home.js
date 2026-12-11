@@ -330,10 +330,19 @@
       if (c.edu_type) metaParts.push(c.edu_type === 'online' ? '线上' : '线下');
       if (c.campus) metaParts.push(esc(c.campus));
       var metaTxt = metaParts.join(' · ');
+      var starLabel = { star1: '星1', star2: '星2', star3: '星3' }[c.level] || '';
+      if (!starLabel) {
+        var levelText = String(c.level || c.name || '');
+        var starMatch = levelText.match(/星[一二三123]/);
+        if (starMatch) starLabel = starMatch[0].replace('星一', '星1').replace('星二', '星2').replace('星三', '星3');
+      }
       h += '<button class="hclass' + (c.closed ? ' closed' : '') + '" data-nav="#/class/' + c.id + '">' +
-           '<span class="hcl-n">' + esc(c.name) + (c.closed ? '<em class="hcl-closed">已结课</em>' : '') +
-           (metaTxt ? '<em class="hcl-meta">' + metaTxt + '</em>' : '') + '</span>' +
-           '<span class="hcl-m num">' + (+c.total || 0) + ' 人 · 已升 ' + (+c.enrolled || 0) + ' 人' + (eduTxt ? ' · ' + eduTxt : '') + '</span>' +
+           '<span class="hcl-id"><span class="hcl-title"><span class="hcl-n">' + esc(c.name) + '</span>' +
+           (starLabel ? '<em class="hcl-star">' + esc(starLabel) + '</em>' : '') +
+           (c.closed ? '<em class="hcl-closed">已结课</em>' : '') + '</span>' +
+           (metaTxt ? '<span class="hcl-meta">' + metaTxt + '</span>' : '') + '</span>' +
+           '<span class="hcl-m num"><span><b>' + (+c.total || 0) + '</b> 名学生</span><span>已升学 <b>' + (+c.enrolled || 0) + '</b> 人</span>' +
+           (eduTxt ? '<span>' + eduTxt + '</span>' : '') + '</span>' +
            '<span class="hcl-t' + (cls_lessons.length ? ' on' : '') + '">' +
            (c.closed ? '数据保留 · 不排新课' : (cls_lessons.length ? '今天 ' + esc(cls_lessons[0].time || '') + ' 有课' : '今天没课')) + '</span>' +
            '</button>';
