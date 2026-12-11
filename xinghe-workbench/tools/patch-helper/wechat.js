@@ -118,8 +118,11 @@ function fromBridgeMsg(m) {
 }
 
 /* 一次进程内扫完最近私聊（周自评 / 学生信息表 / 聊天搜索都走它） */
-async function bridgeInbox(hours) {
-  const r = await runBridge({ action: 'directInbox', hours: hours, chats: 40 }, 300000);
+async function bridgeInbox(hours, chatLimit) {
+  /* 周自评和聊天联系人保留原来的轻量扫描。信息表走全量私聊扫描，
+   * 否则学生数超过最近 40 个会话时，明明在时间范围内的表也会被漏掉。 */
+  const r = await runBridge({ action: 'directInbox', hours: hours,
+    chats: chatLimit === undefined ? 40 : chatLimit }, 300000);
   if (!r.ok) return { ok: false, error: { code: r.code, message: r.message } };
   const msgs = (r.items || []).map(function (m) {
     return {
@@ -379,7 +382,9 @@ function looksLikeProfile(body) {
 async function pullProfileDirect(accountId, hours) {
   const until = new Date(Date.now() + 60 * 1000);
   const since = new Date(until.getTime() - Math.max(1, Math.min(hours || 24 * 7, 24 * 31)) * 3600 * 1000);
-  const ex = await bridgeInbox(Math.max(1, Math.min(hours || 24 * 7, 24 * 31)));
+  /* 信息表不能按「最近几个会话」截断。一个学生在范围内发过表，
+   * 就应该被读到，即使他的会话在微信列表里排到 40 名以后。 */
+  const ex = await bridgeInbox(Math.max(1, Math.min(hours || 24 * 7, 24 * 31)), 0);
   if (!ex.ok) return ex;
   try {
     const P = parser();

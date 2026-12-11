@@ -447,7 +447,12 @@ def act_direct_inbox(payload):
     ctx = open_db()
     hours = float(payload.get("hours") or 72)
     hours = max(1.0, min(hours, 24 * 31))
-    limit_chats = max(1, min(int(payload.get("chats") or 40), 120))
+    requested_chats = int(payload.get("chats", 40))
+    # chats=0 means scan every private session that can have a message in the
+    # requested window. The old hard cap of 40 dropped valid forms whenever a
+    # teacher had more than 40 active student conversations.
+    scan_all = requested_chats <= 0
+    limit_chats = 1000000 if scan_all else max(1, min(requested_chats, 120))
     until = int(time.time() * 1000)
     since = until - int(hours * 3600 * 1000)
 
@@ -458,8 +463,15 @@ def act_direct_inbox(payload):
         u = s.get("username") or ""
         if not u or "@chatroom" in u:
             continue          # 只扫私聊
-        if scanned >= limit_chats:
+        if not scan_all and scanned >= limit_chats:
             break
+        # SessionTable is ordered by recent activity. A stale session cannot
+        # contain a message in the selected window, so skip it without opening
+        # its message table. Keep scanning rather than relying on ordering for
+        # databases produced by older WeChat versions.
+        last_time = float(s.get("last_time") or 0)
+        if last_time and last_time * 1000 < since:
+            continue
         scanned += 1
         cname = names.get(u) or s.get("last_sender") or u
         for m in pull_messages(ctx, u, since, until, 400):

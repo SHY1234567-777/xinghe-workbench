@@ -3,7 +3,7 @@
 # 前提：老师电脑上已经装过「微信抓取助手包」（%LOCALAPPDATA%\XingheAgent 存在）。
 # 本补丁只更新解析相关文件，不碰 Python 环境、不重装 node、不重新设自启。
 #
-# 做的事：停旧助手 -> 备份 -> 复制 wechat.js + 解析快照 -> 修 bat 换行 ->
+# 做的事：停旧助手 -> 备份 -> 复制 wechat.js + 微信桥 + 解析快照 -> 修 bat 换行 ->
 #         重启助手 -> 自检（health + 微信授权状态）。结果写 patch-result.json。
 
 $ErrorActionPreference = "Continue"
@@ -47,9 +47,10 @@ if ($missing.Count) {
     Finish 1
 }
 $patchWechat = Join-Path $src "wechat.js"
+$patchBridge = Join-Path $src "wechat_bridge.py"
 $patchSnap = Join-Path $src "_parser-snapshot.js"
-if ((-not (Test-Path $patchWechat)) -or (-not (Test-Path $patchSnap))) {
-    Step "检查补丁文件" $false "补丁包里缺 wechat.js 或 _parser-snapshot.js，重新解压完整补丁包。"
+if ((-not (Test-Path $patchWechat)) -or (-not (Test-Path $patchBridge)) -or (-not (Test-Path $patchSnap))) {
+    Step "检查补丁文件" $false "补丁包里缺 wechat.js、wechat_bridge.py 或 _parser-snapshot.js，重新解压完整补丁包。"
     Finish 1
 }
 Step "检查前提" $true "已装助手 + 补丁文件都在"
@@ -67,9 +68,11 @@ $bak = Join-Path $dst "lib\backup-before-patch"
 try {
     New-Item -ItemType Directory -Force -Path $bak | Out-Null
     Copy-Item (Join-Path $dst "lib\wechat.js") (Join-Path $bak "wechat.js.bak") -Force -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $dst "bridge\wechat_bridge.py") (Join-Path $bak "wechat_bridge.py.bak") -Force -ErrorAction SilentlyContinue
     Copy-Item $patchWechat (Join-Path $dst "lib\wechat.js") -Force -ErrorAction Stop
+    Copy-Item $patchBridge (Join-Path $dst "bridge\wechat_bridge.py") -Force -ErrorAction Stop
     Copy-Item $patchSnap (Join-Path $dst "lib\_parser-snapshot.js") -Force -ErrorAction Stop
-    Step "更新解析文件" $true "wechat.js + _parser-snapshot.js 已就位，旧版备份在 backup-before-patch"
+    Step "更新解析文件" $true "wechat.js + wechat_bridge.py + _parser-snapshot.js 已就位，旧版备份在 backup-before-patch"
 } catch {
     Step "更新解析文件" $false $_.Exception.Message
     Finish 1
