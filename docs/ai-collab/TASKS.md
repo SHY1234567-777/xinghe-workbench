@@ -7,6 +7,7 @@
 | ID | 任务 | 负责人 | 状态 | 修改范围 | 验收条件 | 依赖或阻塞 | 最近更新 |
 |---|---|---|---|---|---|---|---|
 | COLLAB-001 | 建立项目 AI 协作文档并规定上线后同步 GitHub | Codex | 已完成 | `AGENTS.md`、`docs/ai-collab/` | 必读规则、交接、任务清单和日志说明齐备，上线闭环包含 Git 提交与推送要求 | 无 | 2026-12-11 |
+| COLLAB-002 | 在每次任务开始时识别并反馈非本次 AI 的改动 | Codex | 进行中 | `AGENTS.md`、`docs/ai-collab/RULES.md`、`HANDOFF.md`、本轮日志 | 规则要求检查最近提交、最新交接日志和工作区；发现其他协作者或归属不明的操作时，先向使用者反馈改动摘要，再继续不影响这些改动的任务；本轮文档提交并推送到 GitHub | 工作区中助手包构建脚本及产物属于另一项工作，不得混入本次提交 | 2026-12-11 |
 | SYNC-20261211-01 | 同步工作台积压的本地改动到 GitHub | Codex | 已完成 | 工作区内已存在的网关、前端、测试、工具和说明文件；协作文档单独核对 | 网关 65 项测试通过，前端构建回归通过，检查暂存内容，提交并推送后确认远端分支状态 | 无 | 2026-12-11 |
 | BUG-20261211-02 | 将问问 AI 输入区补齐为聊天式附件编辑器 | Codex | 已完成 | `xinghe-workbench/src/app/15-ai.js`、`src/app/18-events.js`、`src/app/19-login-boot.js`、`src/styles/05-pages-ai.css`、`server.js`、`lib/ai.js`、构建产物和 AI 输入回归测试 | 图片与支持的文档可先添加并预览/移除；文件选择、剪贴板和拖放均不自动发送；文字与附件同发；Enter 发送、Shift+Enter 换行；无文字时也能通用识图；完整构建回归通过 | 已上线，见 `REL-20261211-01` | 2026-12-11 |
 | REL-20261211-01 | 上线问问 AI 聊天输入及相关教师工具 | Codex | 已完成 | `xinghe-workbench/src/app/15-ai.js`、`src/app/18-events.js`、`src/app/19-login-boot.js`、`src/styles/05-pages-ai.css`、`xinghe-workbench/lib/ai.js`、`server.js`、构建脚本、AI 测试和生成的 `index.html` | 仅构建并发布本次 AI 范围；线上页面与 API 探测通过；核对暂存文件，提交并推送上线对应代码 | 生产环境验证通过；提交 `3f875de` 已推送至 `origin/master` | 2026-12-11 |
