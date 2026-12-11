@@ -62,15 +62,17 @@
   .ai-proposal li{margin:2px 0}
   .ai-ops{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
   .ai-empty{margin:auto;text-align:center;color:var(--ink-3);font-size:15.5px;line-height:1.9}
-  .ai-inputbar{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:rgba(255,255,255,.6)}
+  .ai-inputbar{display:flex;align-items:flex-end;gap:8px;padding:12px;border-top:1px solid var(--line);background:rgba(255,255,255,.6)}
   .ai-composer{display:flex;flex:1;min-width:0;flex-direction:column;gap:6px}
-  .ai-inputbar textarea{width:100%;resize:none;height:64px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;
+  .ai-inputbar textarea{width:100%;resize:none;height:64px;min-height:64px;max-height:220px;overflow-y:auto;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;
     padding:9px 11px;font:inherit;font-size:15.5px;background:#fff;color:var(--ink);outline:none}
   .ai-inputbar textarea:focus{border-color:var(--warn-line)}
-  .ai-attachments{display:flex;flex-wrap:wrap;gap:6px}
-  .ai-attachment{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink-2);font-size:13px}
-  .ai-attachment{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .ai-attachment button{flex:none;border:0;background:transparent;color:var(--ink-3);font-size:17px;line-height:1;cursor:pointer;padding:0 2px}
+  .ai-attachments{display:flex;flex-wrap:wrap;gap:8px;max-height:112px;overflow-y:auto}
+  .ai-attachment{position:relative;display:flex;flex:none;flex-direction:column;justify-content:center;gap:5px;width:104px;min-width:0;box-sizing:border-box;padding:6px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink-2);font-size:12px}
+  .ai-attachment-image img,.ai-attachment-type{width:58px;height:54px;align-self:center;border-radius:6px;object-fit:cover}
+  .ai-attachment-type{display:flex;align-items:center;justify-content:center;background:var(--line-soft);color:var(--ink-3);font-size:12px;font-weight:700}
+  .ai-attachment-name{display:block;overflow:hidden;padding-right:16px;text-overflow:ellipsis;white-space:nowrap}
+  .ai-attachment button{position:absolute;top:3px;right:3px;display:flex;width:20px;height:20px;align-items:center;justify-content:center;border:0;border-radius:50%;background:rgba(255,255,255,.94);color:var(--ink-3);font-size:17px;line-height:1;cursor:pointer;padding:0}
   /* 拖拽文件到输入框时的高亮提示 */
   .ai-inputbar.ai-dragging{outline:2px dashed var(--accent);outline-offset:-6px;background:rgba(240,247,255,.85)}
   .ai-inputbar.ai-dragging textarea{border-color:var(--accent);background:#F4F9FF}

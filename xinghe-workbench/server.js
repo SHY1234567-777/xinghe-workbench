@@ -825,7 +825,7 @@ const server = http.createServer(async function (req, res) {
       sendJSON(res, 413, { ok: false, message: '这一轮内容太多，精简一下再发' }, origin);
       return;
     }
-    const r = await ai.chat(cfg.deepseek, msgs, tools.slice(0, 24));
+    const r = await ai.chat(cfg.deepseek, msgs, tools.slice(0, 40));
     if (!r.ok) {
       sendJSON(res, 200, { ok: false, code: r.code, message: r.message }, origin);
       return;

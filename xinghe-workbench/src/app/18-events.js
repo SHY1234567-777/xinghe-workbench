@@ -299,8 +299,8 @@
     if (aiCsvEl) { aiExportTableCsv(aiCsvEl); return; }
     if (t.closest && t.closest('[data-ai-mic]')) { aiMicClick(); return; }
     if (t.closest && t.closest('[data-ai-img]')) { aiImgClick(); return; }
-    var removeAiImage = t.closest && t.closest('[data-ai-remove-image]');
-    if (removeAiImage) { aiRemovePendingImage(+removeAiImage.dataset.aiRemoveImage); return; }
+    var removeAiAttachment = t.closest && t.closest('[data-ai-remove-attachment]');
+    if (removeAiAttachment) { aiRemovePendingAttachment(+removeAiAttachment.dataset.aiRemoveAttachment); return; }
     if (t.closest && t.closest('[data-ai-file]')) { aiFileClick(); return; }
     if (t.closest && t.closest('[data-ai-cancel-run]')) { aiCancelRun(); return; }
     var aiAskEl = t.closest && t.closest('[data-ai-ask]');

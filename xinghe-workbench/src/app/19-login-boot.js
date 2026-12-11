@@ -382,7 +382,7 @@
 
   if (window.__CICI_TEST) {
     window.__ciciLogin = loginState;
-    window.__ciciAi = { state: aiState, render: renderAi, send: aiSend, confirm: aiConfirm, cancel: aiCancel, execRead: aiExecRead, execWrite: aiExecWrite, tools: AI_TOOLS, picker: aiExportPicker, undo: aiUndo, trim: aiTrimMessages, call: aiCallModel };
+    window.__ciciAi = { state: aiState, render: renderAi, send: aiSend, addAttachments: aiAddAttachments, paste: aiComposerPaste, handleDroppedFiles: aiHandleDroppedFiles, removeAttachment: aiRemovePendingAttachment, confirm: aiConfirm, cancel: aiCancel, execRead: aiExecRead, execWrite: aiExecWrite, tools: AI_TOOLS, picker: aiExportPicker, undo: aiUndo, trim: aiTrimMessages, call: aiCallModel };
   }
 
   async function doWorkBuddy() {

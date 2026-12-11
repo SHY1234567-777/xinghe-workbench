@@ -29,13 +29,36 @@
     { type: 'function', function: { name: 'listChatContacts', description: '【读】列出老师微信最近 31 天里的私聊联系人（名字、消息条数、最后联系时间、最后一句话）。分析某个学生前，先用它把学生名字对应到微信联系人——名字对得上就用搜到的联系人名去搜原文。', parameters: { type: 'object', properties: {} } } },
     { type: 'function', function: { name: 'searchChatHistory', description: '【读】读取老师与某联系人的微信聊天原文。先 listChatContacts 找准联系人名再搜，或直接用学生姓名试搜（模糊匹配会话名和发送者名）。hours=最近多少小时（默认一周，上限 31 天）；keyword 可选，按内容过滤；返回按时间排序的原文（默认最多 80 条）。适合「根据聊天记录分析学生状态」「TA 最近说过什么」这类问题。', parameters: { type: 'object', properties: { contact: { type: 'string', description: '联系人或会话名（模糊匹配）' }, hours: { type: 'number' }, keyword: { type: 'string' }, limit: { type: 'number' } }, required: ['contact'] } } },
     { type: 'function', function: { name: 'saveWeeklyBatch', description: '【写】把上一步 importFromWechat(kind=weekly) 拉到的周自评批量写入。不需要传参数；未对应到学生的自动跳过，同日多条只写最全的一条，同日期已录过的会按周次去重或挪到当前所选周次。', parameters: { type: 'object', properties: {} } } },
+    { type: 'function', function: { name: 'listQuestionnaires', description: '【读】读取问卷列表及收集进度。', parameters: { type: 'object', properties: {} } } },
+    { type: 'function', function: { name: 'getQuestionnaire', description: '【读】读取一份问卷的题目、状态、提交数和未提交名单。先用 listQuestionnaires 找 formId。', parameters: { type: 'object', properties: { formId: { type: 'string' } }, required: ['formId'] } } },
+    { type: 'function', function: { name: 'createQuestionnaire', description: '【写】按老师要求创建问卷。先列班级并确认目标班级，生成题目草稿；publish=true 时发布给学生填写。字段类型 text/textarea/radio/checkbox，单选和多选需提供至少两个 options。', parameters: { type: 'object', properties: { title: { type: 'string' }, note: { type: 'string' }, classIds: { type: 'array', items: { type: 'string' } }, audience: { type: 'string', enum: ['all', 'enrolled'] }, template: { type: 'string', enum: ['blank', 'promo'] }, fields: { type: 'array', items: { type: 'object', properties: { type: { type: 'string', enum: ['text', 'textarea', 'radio', 'checkbox'] }, label: { type: 'string' }, required: { type: 'boolean' }, hint: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } }, required: ['type', 'label'] } }, publish: { type: 'boolean' } }, required: ['title', 'classIds', 'fields'] } } },
+    { type: 'function', function: { name: 'setStudentStatus', description: '【写】更新学生升学跟进阶段。status 可用当前工作台阶段名称；转为单报或连报时必须提供 promotedAt（YYYY-MM-DD）或 promotedTerm（如 2026秋）。', parameters: { type: 'object', properties: { studentId: { type: 'string' }, status: { type: 'string' }, reason: { type: 'string' }, promotedAt: { type: 'string' }, promotedTerm: { type: 'string' } }, required: ['studentId', 'status'] } } },
+    { type: 'function', function: { name: 'saveFollowUp', description: '【写】更新一名学生的下次跟进安排。nextDate 使用 YYYY-MM-DD。', parameters: { type: 'object', properties: { studentId: { type: 'string' }, nextAction: { type: 'string' }, nextDate: { type: 'string' } }, required: ['studentId', 'nextAction', 'nextDate'] } } },
+    { type: 'function', function: { name: 'addFollowLog', description: '【写】给学生追加一条已发生的沟通记录，不代表系统已向家长发送消息。', parameters: { type: 'object', properties: { studentId: { type: 'string' }, date: { type: 'string' }, channel: { type: 'string' }, content: { type: 'string' } }, required: ['studentId', 'content'] } } },
+    { type: 'function', function: { name: 'recordLesson', description: '【写】记录某班某日的上课情况，填写缺勤/请假学生 ID 列表及课堂备注。先查班级名单确定学生 ID。保存会覆盖该班同一天已有的记录。', parameters: { type: 'object', properties: { classId: { type: 'string' }, date: { type: 'string' }, absentStudentIds: { type: 'array', items: { type: 'string' } }, leaveStudentIds: { type: 'array', items: { type: 'string' } }, note: { type: 'string' } }, required: ['classId', 'date'] } } },
+    { type: 'function', function: { name: 'setClassSchedule', description: '【写】替换一个班的每周排课规则。days 使用 ISO 星期，周一=1、周日=7。先读取班级和课表，提交完整规则列表。', parameters: { type: 'object', properties: { classId: { type: 'string' }, rules: { type: 'array', items: { type: 'object', properties: { days: { type: 'array', items: { type: 'number' } }, time: { type: 'string' }, duration: { type: 'number' } }, required: ['days', 'time'] } } }, required: ['classId', 'rules'] } } },
+    { type: 'function', function: { name: 'listTasks', description: '【读】读取指定日期范围内的待办。日期格式 YYYY-MM-DD。', parameters: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } } } } },
+    { type: 'function', function: { name: 'setTaskStatus', description: '【写】更新待办状态。先用 listTasks 找到任务 ID。status 可用 pending_followup、in_progress、pending_review、completed、skipped。', parameters: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['pending_followup', 'in_progress', 'pending_review', 'completed', 'skipped'] } }, required: ['id', 'status'] } } },
+    { type: 'function', function: { name: 'createClass', description: '【写】创建班级。开班日期、班名和级别必须由老师提供；级别为星1、星2或星3。', parameters: { type: 'object', properties: { name: { type: 'string' }, openDate: { type: 'string' }, level: { type: 'string', enum: ['星1', '星2', '星3'] }, termId: { type: 'string' }, note: { type: 'string' } }, required: ['name', 'openDate', 'level'] } } },
+    { type: 'function', function: { name: 'updateClass', description: '【写】修改班级名称、学期、课次或结课状态。结课/恢复会同步处理该班跟进待办；修改级别前系统会检查已有待办记录。', parameters: { type: 'object', properties: { classId: { type: 'string' }, name: { type: 'string' }, termId: { type: 'string' }, openDate: { type: 'string' }, level: { type: 'string', enum: ['星1', '星2', '星3'] }, lessonNo: { type: 'number' }, todoFrom: { type: 'number' }, closed: { type: 'boolean' } }, required: ['classId'] } } },
+    { type: 'function', function: { name: 'setStudentFlag', description: '【写】设置学生的独立标记。先用 getStudentOverview 核对目标学生。key 可用 market_joint、maker、growth_confirmed。', parameters: { type: 'object', properties: { studentId: { type: 'string' }, key: { type: 'string', enum: ['market_joint', 'maker', 'growth_confirmed'] }, value: { type: 'boolean' }, reason: { type: 'string' } }, required: ['studentId', 'key', 'value'] } } },
+    { type: 'function', function: { name: 'getShowRubric', description: '【读】读取课堂展示的评分维度和可用档位，录入展示评价前先调用。', parameters: { type: 'object', properties: {} } } },
+    { type: 'function', function: { name: 'listShowRecords', description: '【读】读取课堂展示评价记录，可按班级筛选。', parameters: { type: 'object', properties: { classId: { type: 'string' }, limit: { type: 'number' } } } } },
+    { type: 'function', function: { name: 'saveShowRecord', description: '【写】保存一组课堂展示评价。同班同组同日已有记录时会覆盖，先读取评分维度并确认学生名单。scores 按学生 ID 对应维度档位。', parameters: { type: 'object', properties: { classId: { type: 'string' }, date: { type: 'string' }, groupName: { type: 'string' }, lessonTopic: { type: 'string' }, members: { type: 'array', items: { type: 'string' } }, scores: { type: 'object' }, comments: { type: 'object' }, remarks: { type: 'object' }, rawText: { type: 'string' } }, required: ['classId', 'members', 'scores'] } } },
+    { type: 'function', function: { name: 'updateQuestionnaire', description: '【写】修改已有问卷标题、说明、班级、收集范围或题目。publish=true 会保存后立即发布更新。先用 listQuestionnaires/getQuestionnaire 确认目标问卷。', parameters: { type: 'object', properties: { formId: { type: 'string' }, title: { type: 'string' }, note: { type: 'string' }, classIds: { type: 'array', items: { type: 'string' } }, audience: { type: 'string', enum: ['all', 'enrolled'] }, fields: { type: 'array', items: { type: 'object' } }, publish: { type: 'boolean' } }, required: ['formId'] } } },
+    { type: 'function', function: { name: 'deleteTeacherItem', description: '【危险写入】删除老师端数据。只能在老师明确要求删除并确认预览后执行。kind 可选 student/class/task/questionnaire/lesson/showRecord，id 来自对应读取工具。班级删除会连带删除其学生和相关教学数据，问卷删除会清除本地提交及云端发布/收件箱记录。', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['student', 'class', 'task', 'questionnaire', 'lesson', 'showRecord'] }, id: { type: 'string' } }, required: ['kind', 'id'] } } },
     { type: 'function', function: { name: 'createTask', description: '【写】在待办里新建一条待办。date=YYYY-MM-DD，time=HH:MM 可省略。', parameters: { type: 'object', properties: { text: { type: 'string' }, date: { type: 'string' }, time: { type: 'string' } }, required: ['text'] } } }
   ];
-  var AI_WRITE = { fillStudentInfo: 1, fillHomework: 1, saveWeeklyBatch: 1, createTask: 1 };
+  var AI_WRITE = { fillStudentInfo: 1, fillHomework: 1, saveWeeklyBatch: 1, createTask: 1, createQuestionnaire: 1, setStudentStatus: 1, saveFollowUp: 1, addFollowLog: 1, recordLesson: 1, setClassSchedule: 1, setTaskStatus: 1, createClass: 1, updateClass: 1, setStudentFlag: 1, saveShowRecord: 1, updateQuestionnaire: 1, deleteTeacherItem: 1 };
+  var AI_NO_UNDO = { deleteTeacherItem: 1 };
 
   function aiState() {
-    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
-    if (!Array.isArray(S.aiChat.pendingImages)) S.aiChat.pendingImages = [];
+    if (!S.aiChat) S.aiChat = { msgs: [], views: [], pending: null, pendingAttachments: [], inputDraft: '', busy: false };
+    if (!Array.isArray(S.aiChat.pendingAttachments)) {
+      S.aiChat.pendingAttachments = (Array.isArray(S.aiChat.pendingImages) ? S.aiChat.pendingImages : [])
+        .map(aiMakeAttachment).filter(Boolean);
+    }
+    if (Array.isArray(S.aiChat.pendingImages)) delete S.aiChat.pendingImages;
     return S.aiChat;
   }
 
@@ -150,7 +173,7 @@
       var text = String((r && r.text) || '').trim();
       if (!text) { toast((r && r.error) || '没识别出内容，再说一次'); aiVoiceReset(); return; }
       var inp = document.getElementById('aiInput');
-      if (inp) { inp.value = (inp.value ? inp.value.replace(/\s*$/, ' ') : '') + text; inp.focus(); }
+      if (inp) { inp.value = (inp.value ? inp.value.replace(/\s*$/, ' ') : '') + text; aiState().inputDraft = inp.value; aiResizeInput(inp); inp.focus(); }
       aiVoiceReset();
       toast('转写好了，确认后发送', null, 'ok');
     } catch (e) {
@@ -167,6 +190,73 @@
   /* ===== 添加图片到待发送内容 =====
    * 先保留图片，让老师补充问题或操作要求，再由发送动作统一处理。 */
   var AI_IMG_INPUT = null;
+  var AI_FILE_INPUT = null;
+  var AI_IMAGE_MAX_BYTES = 6 * 1024 * 1024;
+  var AI_FILE_MAX_BYTES = 20 * 1024 * 1024;
+  var AI_ATTACHMENTS_MAX = 10;
+  var AI_ATTACHMENT_TEXT_LIMIT = 18000;
+
+  function aiAttachmentKind(file) {
+    var name = String((file && file.name) || '').toLowerCase();
+    var type = String((file && file.type) || '').toLowerCase();
+    if (/^image\/(png|jpeg|gif|webp|bmp)$/.test(type) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) return 'image';
+    if (/\.(xlsx|xls|csv|txt|md|markdown|docx)$/i.test(name) || (!name && type === 'text/plain')) return 'document';
+    return '';
+  }
+
+  function aiMakeAttachment(file) {
+    var kind = aiAttachmentKind(file);
+    if (!kind) return null;
+    var name = String((file && file.name) || '');
+    if (!name) {
+      var subtype = String(file.type || '').split('/')[1] || '';
+      name = kind === 'image' ? '粘贴图片.' + (subtype === 'jpeg' ? 'jpg' : (subtype || 'png')) : '粘贴文本.txt';
+    }
+    var previewUrl = '';
+    if (kind === 'image' && typeof URL !== 'undefined' && URL.createObjectURL) {
+      try { previewUrl = URL.createObjectURL(file); } catch (e) {}
+    }
+    return { file: file, name: name, kind: kind, previewUrl: previewUrl };
+  }
+
+  function aiReleaseAttachment(attachment) {
+    if (attachment && attachment.previewUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      try { URL.revokeObjectURL(attachment.previewUrl); } catch (e) {}
+    }
+  }
+
+  function aiAddAttachments(files) {
+    var st = aiState();
+    if (st.busy) { toast('正在处理上一条，稍等'); return; }
+    var added = 0, tooLargeImages = 0, tooLargeFiles = 0, unsupported = 0, tooMany = 0;
+    Array.prototype.forEach.call(files || [], function (file) {
+      if (!file) return;
+      var kind = aiAttachmentKind(file);
+      if (!kind) { unsupported++; return; }
+      if (st.pendingAttachments.length >= AI_ATTACHMENTS_MAX) { tooMany++; return; }
+      if (kind === 'image' && file.size > AI_IMAGE_MAX_BYTES) { tooLargeImages++; return; }
+      if (kind === 'document' && file.size > AI_FILE_MAX_BYTES) { tooLargeFiles++; return; }
+      var attachment = aiMakeAttachment(file);
+      if (!attachment) { unsupported++; return; }
+      st.pendingAttachments.push(attachment);
+      added++;
+    });
+
+    var notices = [];
+    if (tooLargeImages) notices.push('图片需小于 6MB');
+    if (tooLargeFiles) notices.push('文档需小于 20MB');
+    if (unsupported) notices.push('仅支持图片、Excel、Word、CSV、TXT 和 Markdown');
+    if (tooMany) notices.push('每次最多添加 10 个附件');
+    if (notices.length) toast(notices.join('；'));
+    if (!added) return;
+
+    var input = document.getElementById('aiInput');
+    if (input) st.inputDraft = input.value;
+    renderAi().then(function () {
+      var nextInput = document.getElementById('aiInput');
+      if (nextInput) nextInput.focus();
+    });
+  }
 
   function aiImgClick() {
     var st = aiState();
@@ -174,7 +264,7 @@
     if (!AI_IMG_INPUT) {
       AI_IMG_INPUT = document.createElement('input');
       AI_IMG_INPUT.type = 'file';
-      AI_IMG_INPUT.accept = 'image/*';
+      AI_IMG_INPUT.accept = 'image/png,image/jpeg,image/gif,image/webp,image/bmp';
       AI_IMG_INPUT.multiple = true;
       AI_IMG_INPUT.style.display = 'none';
       document.body.appendChild(AI_IMG_INPUT);
@@ -184,23 +274,10 @@
     AI_IMG_INPUT.click();
   }
 
-  async function aiImgSelected(e) {
+  function aiImgSelected(e) {
     var files = e.target && e.target.files ? Array.prototype.slice.call(e.target.files) : [];
-    if (!files.length) return;
-    var st = aiState();
-    if (st.busy) return;
-    files.forEach(function (f) {
-      if (!f) return;
-      if (f.size > 6 * 1024 * 1024) { toast('图片太大，压缩一下再添加（6MB 以内）'); return; }
-      st.pendingImages.push(f);
-    });
-    if (st.pendingImages.length) {
-      var input = document.getElementById('aiInput');
-      if (input) st.inputDraft = input.value;
-      await renderAi();
-      var nextInput = document.getElementById('aiInput');
-      if (nextInput) nextInput.focus();
-    }
+    if (e.target) e.target.value = '';
+    aiAddAttachments(files);
   }
 
   async function aiReadImage(file, instruction) {
@@ -218,16 +295,17 @@
     try { j = await res.json(); } catch (err) { j = null; }
     if (!j || !j.ok) throw new Error(String((j && j.message) || ('HTTP ' + res.status)));
     var text = String(j.text || '').trim();
-    if (!text || (!instruction && text.indexOf('未识别到表格') >= 0)) throw new Error('没从图片里认出表格，请换一张清晰的表格图片。');
+    if (!text) throw new Error('没能读出图片内容，请换一张清晰的图片。');
     return text;
   }
 
-  function aiRemovePendingImage(index) {
+  function aiRemovePendingAttachment(index) {
     var st = aiState();
-    st.pendingImages.splice(index, 1);
+    var removed = st.pendingAttachments.splice(index, 1)[0];
+    aiReleaseAttachment(removed);
     var input = document.getElementById('aiInput');
     if (input) st.inputDraft = input.value;
-    renderAi();
+    return renderAi();
   }
 
   function readFileAsDataUrl(file) {
@@ -239,10 +317,34 @@
     });
   }
 
-  /* ===== 发文件：解析文件（Excel/Word/CSV/TXT/MD） =====
-   * 文件转 base64 → 后端 /ai/file 解析成文字 → 文字交给 DeepSeek 走现有流程。 */
-  var AI_FILE_INPUT = null;
+  function aiResizeInput(input) {
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = Math.max(64, Math.min(input.scrollHeight || 64, 220)) + 'px';
+  }
 
+  function aiComposerPaste(e) {
+    var clipboard = e.clipboardData;
+    var items = clipboard && clipboard.items;
+    if (!items || !items.length) return;
+    var files = [];
+    for (var i = 0; i < items.length; i++) {
+      var file = items[i].getAsFile && items[i].getAsFile();
+      if (file && aiAttachmentKind(file)) files.push(file);
+    }
+    if (!files.length) return;
+
+    e.preventDefault();
+    var pastedText = clipboard.getData('text/plain');
+    var input = e.target;
+    if (pastedText && input && typeof input.setRangeText === 'function') {
+      input.setRangeText(pastedText, input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    aiAddAttachments(files);
+  }
+
+  /* ===== 添加文档到待发送内容 ===== */
   function aiFileClick() {
     var st = aiState();
     if (st.busy) return;
@@ -250,6 +352,7 @@
       AI_FILE_INPUT = document.createElement('input');
       AI_FILE_INPUT.type = 'file';
       AI_FILE_INPUT.accept = '.xlsx,.xls,.csv,.txt,.md,.markdown,.docx';
+      AI_FILE_INPUT.multiple = true;
       AI_FILE_INPUT.style.display = 'none';
       document.body.appendChild(AI_FILE_INPUT);
       AI_FILE_INPUT.addEventListener('change', aiFileSelected);
@@ -258,102 +361,33 @@
     AI_FILE_INPUT.click();
   }
 
-  async function aiFileSelected(e) {
-    var f = e.target && e.target.files && e.target.files[0];
-    if (!f) return;
-    var st = aiState();
-    if (st.busy) return;
-    if (f.size > 20 * 1024 * 1024) { toast('文件太大，精简一下再发（20MB 以内）'); return; }
-    st.busy = true;
-    st.views.push({ role: 'user', text: '[文件] ' + (f.name || '未命名文件') });
-    aiStartProgress('正在读文件…');
-    await renderAi();
-    try {
-      var dataUrl = await readFileAsDataUrl(f);
-      var base = AI_CHAT_ENDPOINT;
-      var url = base + '/file' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
-      var res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
-        body: JSON.stringify({ file: dataUrl, name: f.name })
-      });
-      var j = null;
-      try { j = await res.json(); } catch (err) { j = null; }
-      if (!j || !j.ok) {
-        st.views.push({ role: 'error', text: '读文件没成功：' + String((j && j.message) || ('HTTP ' + res.status)) });
-      } else {
-        var txt = String(j.text || '').trim();
-        if (!txt) {
-          st.views.push({ role: 'error', text: '文件里没读出文字。确认不是空的，或换一种格式（比如另存为 .xlsx 或 .csv）。' });
-        } else {
-          /* 读出的文字交给 DeepSeek：让它自己判断这是不是晨讲表/名单，
-           * 然后按姓名匹配学生、填对应字段。走现有 confirm 流程。 */
-          var instruct = '下面是从文件「' + (f.name || '') + '」里读出来的内容。' +
-            '请先判断它是什么（晨讲表/学生名单/其它），如果是晨讲表（有姓名、学校、专业、晨讲/讲师列），' +
-            '就用 searchStudents / listClasses 对应学生，然后调用 fillStudentInfo 把「晨讲」字段（chenjiang）填进对应学生档案；' +
-            '对不上的学生列出来告诉我，不要硬填。如果不是晨讲表，就按内容回答或做对应的操作。\n\n【文件内容】\n' + txt;
-          st.msgs.push({ role: 'user', content: instruct });
-          st.views.push({ role: 'note', text: '已读出 ' + txt.length + ' 字' + (j.truncated ? '（内容太长已截断前 2 万字）' : '') + '，正在处理…' });
-        }
-      }
-    } catch (err) {
-      st.views.push({ role: 'error', text: '读文件失败：' + String(err && err.message || err) });
-    }
-    aiStopProgress();
-    st.busy = false;
-    await renderAi();
-    if (!st.cancelled && st.msgs.length && st.msgs[st.msgs.length - 1].role === 'user') {
-      await aiRunLoop();
-    }
+  function aiFileSelected(e) {
+    var files = e.target && e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+    if (e.target) e.target.value = '';
+    aiAddAttachments(files);
   }
 
-  /* ===== 拖拽文件/图片进入对话框 =====
-   * 微信窗口拖文件过来 → 松开即解析。判断是图片还是文档，分别复用上面的处理逻辑。 */
+  async function aiReadDocument(attachment) {
+    var dataUrl = await readFileAsDataUrl(attachment.file);
+    var base = AI_CHAT_ENDPOINT;
+    var url = base + '/file' + (shareCode() ? ((base.indexOf('?') >= 0 ? '&' : '?') + 'sharecode=' + encodeURIComponent(shareCode())) : '');
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-asr-token': ASR_TOKEN },
+      body: JSON.stringify({ file: dataUrl, name: attachment.name })
+    });
+    var j = null;
+    try { j = await res.json(); } catch (err) { j = null; }
+    if (!j || !j.ok) throw new Error(String((j && j.message) || ('HTTP ' + res.status)));
+    var text = String(j.text || '').trim();
+    if (!text) throw new Error('文件里没读出文字，请确认文件不为空或换一种格式。');
+    return { text: text, truncated: !!j.truncated };
+  }
+
+  /* ===== 拖拽文件/图片进入对话框 ===== */
 
   function aiHandleDroppedFiles(files) {
-    if (!files || !files.length) return;
-    var st = aiState();
-    if (st.busy) { toast('正在处理上一条，稍等'); return; }
-    var imgExt = /\.(png|jpe?g|gif|webp|bmp)$/i;
-    for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      if (!f) continue;
-      var isImg = imgExt.test(f.name) || (f.type && f.type.indexOf('image/') === 0);
-      if (isImg) aiProcessImage(f);
-      else aiProcessFile(f);
-    }
-  }
-
-  /* 拖拽用：把 File 对象塞进已有的 file input 再触发 change，复用现有处理流程 */
-  function aiProcessImage(file) {
-    var dt = new DataTransfer();
-    dt.items.add(file);
-    if (!AI_IMG_INPUT) {
-      AI_IMG_INPUT = document.createElement('input');
-      AI_IMG_INPUT.type = 'file';
-      AI_IMG_INPUT.accept = 'image/*';
-      AI_IMG_INPUT.multiple = true;
-      AI_IMG_INPUT.style.display = 'none';
-      document.body.appendChild(AI_IMG_INPUT);
-      AI_IMG_INPUT.addEventListener('change', aiImgSelected);
-    }
-    AI_IMG_INPUT.files = dt.files;
-    AI_IMG_INPUT.dispatchEvent(new Event('change', { bubbles: true }));
-  }
-
-  function aiProcessFile(file) {
-    var dt = new DataTransfer();
-    dt.items.add(file);
-    if (!AI_FILE_INPUT) {
-      AI_FILE_INPUT = document.createElement('input');
-      AI_FILE_INPUT.type = 'file';
-      AI_FILE_INPUT.accept = '.xlsx,.xls,.csv,.txt,.md,.markdown,.docx';
-      AI_FILE_INPUT.style.display = 'none';
-      document.body.appendChild(AI_FILE_INPUT);
-      AI_FILE_INPUT.addEventListener('change', aiFileSelected);
-    }
-    AI_FILE_INPUT.files = dt.files;
-    AI_FILE_INPUT.dispatchEvent(new Event('change', { bubbles: true }));
+    aiAddAttachments(files);
   }
 
   function aiBindDragDrop() {
@@ -403,11 +437,21 @@
     if (name === 'getLessonRecords') return '读了上课记录 ' + ((out.records || []).length) + ' 条';
     if (name === 'getWeeklyReport') return '读了教学周报';
     if (name === 'getTerm') return '读了学期目标';
+    if (name === 'listQuestionnaires') return '读了问卷列表：' + ((out.forms || []).length) + ' 份';
+    if (name === 'getQuestionnaire') return '读了问卷：' + ((out.form && out.form.title) || '');
+    if (name === 'listTasks') return '读了待办：' + ((out.tasks || []).length) + ' 条';
+    if (name === 'getShowRubric') return '读了课堂展示评分标准';
+    if (name === 'listShowRecords') return '读了课堂展示记录：' + ((out.records || []).length) + ' 条';
+    if (name === 'createClass') return '创建班级：' + ((out.class && out.class.name) || '');
     return '读取数据';
   }
 
   function aiProposalTitle(name) {
-    var m = { fillStudentInfo: '准备填学生信息', fillHomework: '准备写作业表', createTask: '准备新建待办' };
+    var m = { fillStudentInfo: '准备填学生信息', fillHomework: '准备写作业表', createTask: '准备新建待办',
+      createQuestionnaire: '准备创建问卷', setStudentStatus: '准备更新学生阶段', saveFollowUp: '准备更新跟进安排', addFollowLog: '准备记录沟通', recordLesson: '准备记录上课情况', setClassSchedule: '准备更新排课' };
+    m.setTaskStatus = '准备更新待办状态'; m.saveShowRecord = '准备保存课堂展示评价'; m.updateQuestionnaire = '准备修改问卷';
+    m.createClass = '准备创建班级'; m.updateClass = '准备修改班级'; m.setStudentFlag = '准备更新学生标记';
+    m.deleteTeacherItem = '准备删除教师端数据';
     return m[name] || '准备执行操作';
   }
 
@@ -434,6 +478,39 @@
         '未交 ' + absent.length + ' 人' + (absent.length ? ('：' + absent.slice(0, 8).map(function (r) { return names[r.studentId] || r.studentId; }).join('、')) : '')].filter(Boolean);
     }
     if (name === 'createTask') return ['内容：' + (a.text || ''), '日期：' + (a.date || '今天'), a.time ? ('时间：' + a.time) : '无具体时间'];
+    if (name === 'createQuestionnaire') {
+      var fields = a.fields || [];
+      var lines = ['标题：' + (a.title || ''), '班级：' + (a._classNames || []).join('、'), '题目数：' + fields.length,
+        '收集范围：' + (a.audience === 'enrolled' ? '已报名学生' : '全班在读学生'), '创建后：' + (a.publish ? '立即发布' : '保存为草稿')];
+      fields.forEach(function (field, index) { lines.push((index + 1) + '. ' + field.label + '（' + field.type + (field.required ? '，必填' : '') + '）'); });
+      return lines;
+    }
+    if (name === 'setStudentStatus') return ['学生：' + (a._studentName || a.studentId), '阶段：' + (a._statusName || a.status), a.reason ? ('原因：' + a.reason) : '', a.promotedAt ? ('升学日期：' + a.promotedAt) : (a.promotedTerm ? ('升学学期：' + a.promotedTerm) : '')].filter(Boolean);
+    if (name === 'saveFollowUp') return ['学生：' + (a._studentName || a.studentId), '下次跟进：' + (a.nextAction || ''), '日期：' + (a.nextDate || '未设置')];
+    if (name === 'addFollowLog') return ['学生：' + (a._studentName || a.studentId), '日期：' + (a.date || '今天'), '渠道：' + (a.channel || '微信'), '沟通内容：' + (a.content || '')];
+    if (name === 'recordLesson') return ['班级：' + (a._className || a.classId), '日期：' + (a.date || ''), '缺勤：' + (a._absentNames || []).join('、'), '请假：' + (a._leaveNames || []).join('、'), a.note ? ('备注：' + a.note) : '', a._overwrite ? '将覆盖同班同日已有记录' : '新增上课记录'].filter(Boolean);
+    if (name === 'setClassSchedule') return ['班级：' + (a._className || a.classId), '规则数：' + ((a.rules || []).length), (a.rules || []).map(function (r) { return (r.days || []).map(function (d) { return ['','周一','周二','周三','周四','周五','周六','周日'][d] || d; }).join('、') + ' ' + r.time + '（' + (r.duration || 120) + ' 分钟）'; }).join('；'), '将替换该班当前全部每周排课规则'];
+    if (name === 'setTaskStatus') return ['待办：' + (a._taskTitle || a.id), '状态：' + a.status];
+    if (name === 'saveShowRecord') {
+      var scoreLines = (a.members || []).map(function (id) {
+        var score = a.scores && a.scores[id] || {};
+        var scoreText = Object.keys(score).filter(function (key) { return key !== 'overall' && score[key]; }).map(function (key) { return key + ' ' + score[key]; }).join('、');
+        return ((a._studentNamesById || {})[id] || id) + (scoreText ? '：' + scoreText : '：未填分');
+      });
+      return ['班级：' + (a._className || a.classId), '日期：' + (a.date || DB.today()), '小组：' + (a.groupName || ''), '主题：' + (a.lessonTopic || ''), '评价：' + scoreLines.join('；'), a._overwrite ? '将覆盖同组同日已有评价' : '新增评价'];
+    }
+    if (name === 'updateQuestionnaire') return ['问卷：' + (a._formTitle || a.formId), a.title ? '新标题：' + a.title : '', a.classIds ? '班级：' + (a._classNames || []).join('、') : '', a.fields ? '替换题目：' + a.fields.length + ' 题' : '', a.publish ? '保存后发布' : (a._wasOpen ? '保存后自动更新正在收集的问卷' : '保存问卷修改')].filter(Boolean);
+    if (name === 'createClass') return ['班级名称：' + (a.name || ''), '开班日期：' + (a.openDate || ''), '级别：' + (a.level || ''), a.termId ? '所属学期：' + a.termId : '按开班日期自动归学期', a.note ? '备注：' + a.note : ''];
+    if (name === 'updateClass') return ['班级：' + (a._className || a.classId), a.name ? '新名称：' + a.name : '', a.termId ? '学期：' + a.termId : '', a.lessonNo ? '当前课次：' + a.lessonNo : '', a.closed !== undefined ? ('结课状态：' + (a.closed ? '结课' : '开课中') + '，会同步更新跟进待办') : ''].filter(Boolean);
+    if (name === 'setStudentFlag') return ['学生：' + (a._studentName || a.studentId), '标记：' + (a._flagName || a.key), '设置为：' + (a.value ? '是' : '否'), a.reason ? '原因：' + a.reason : ''].filter(Boolean);
+    if (name === 'deleteTeacherItem') {
+      var lines = ['对象：' + (a._deleteLabel || a.id)];
+      if (a.kind === 'class' && a._impact) lines.push('将连带删除 ' + a._impact.students + ' 名学生、' + a._impact.homeworkDays + ' 天作业、' + a._impact.weeklies + ' 份周评、' + a._impact.records + ' 条学生记录和 ' + a._impact.logs + ' 条状态日志');
+      if (a.kind === 'student' && a._impact) lines.push('该学生有 ' + a._impact.logs + ' 条状态日志、' + a._impact.records + ' 条学生记录、' + a._impact.weeklies + ' 份周评');
+      if (a.kind === 'questionnaire' && a._impact) lines.push('将删除 ' + a._impact.entries + ' 份本地提交，并清除云端问卷及收件箱记录');
+      lines.push('此操作不可撤销');
+      return lines;
+    }
     return ['工具：' + name];
   }
 
@@ -446,6 +523,19 @@
     }
     if (name === 'fillHomework') return '写 ' + (a.date || '') + ' 作业（' + ((a.rows || []).length) + ' 人）';
     if (name === 'createTask') return '新建待办「' + (a.text || '') + '」';
+    if (name === 'createQuestionnaire') return (a.publish ? '发布' : '创建草稿') + '问卷「' + (a.title || '') + '」';
+    if (name === 'setStudentStatus') return '更新「' + (a._studentName || a.studentId || '') + '」阶段为' + (a._statusName || a.status || '');
+    if (name === 'saveFollowUp') return '更新「' + (a._studentName || a.studentId || '') + '」跟进安排';
+    if (name === 'addFollowLog') return '记录「' + (a._studentName || a.studentId || '') + '」的一次沟通';
+    if (name === 'recordLesson') return '记录「' + (a._className || a.classId || '') + '」' + (a.date || '') + '上课情况';
+    if (name === 'setClassSchedule') return '更新「' + (a._className || a.classId || '') + '」每周排课';
+    if (name === 'setTaskStatus') return '更新待办「' + (a._taskTitle || a.id || '') + '」状态为' + a.status;
+    if (name === 'saveShowRecord') return '保存「' + (a._className || a.classId || '') + '」课堂展示评价';
+    if (name === 'updateQuestionnaire') return '修改问卷「' + (a._formTitle || a.formId || '') + '」';
+    if (name === 'createClass') return '创建班级「' + (a.name || '') + '」';
+    if (name === 'updateClass') return '修改班级「' + (a._className || a.classId || '') + '」';
+    if (name === 'setStudentFlag') return '更新「' + (a._studentName || a.studentId || '') + '」标记';
+    if (name === 'deleteTeacherItem') return '删除教师端数据「' + (a._deleteLabel || a.id || '') + '」';
     return name;
   }
 
@@ -453,6 +543,14 @@
     a = a || {};
     if (name === 'fillStudentInfo') return a.studentId || a.classId || '';
     if (name === 'fillHomework') return a.classId || '';
+    if (name === 'createQuestionnaire' || name === 'updateQuestionnaire') return a.formId || a.title || '';
+    if (name === 'createClass') return a.name || '';
+    if (name === 'updateClass') return a.classId || '';
+    if (name === 'setStudentStatus' || name === 'saveFollowUp' || name === 'addFollowLog') return a.studentId || '';
+    if (name === 'setStudentFlag') return a.studentId || '';
+    if (name === 'recordLesson' || name === 'setClassSchedule' || name === 'saveShowRecord') return a.classId || '';
+    if (name === 'setTaskStatus') return a.id || '';
+    if (name === 'deleteTeacherItem') return a.id || '';
     return '';
   }
 
@@ -607,6 +705,24 @@
       var sem = await DB.getSemester();
       return { name: term.name || '', start: term.start_date || '', end: term.end_date || '', targetRate: sem.targetRate, rate: sem.rate, enrolled: sem.enrolled, den: sem.den };
     }
+    if (name === 'listQuestionnaires') {
+      return { forms: (await DB.listForms()).map(function (f) { return { id: f.id, title: f.title, status: f.status, classes: f.classNames, got: f.got, expect: f.expect }; }) };
+    }
+    if (name === 'getQuestionnaire') {
+      var formData = await DB.getForm(args.formId);
+      if (!formData) return { error: '问卷不存在' };
+      return { form: formData.form, got: formData.got, expect: formData.expect,
+        missing: (formData.missing || []).slice(0, 30).map(function (s) { return s.name; }),
+        entries: (formData.entries || []).slice(-30).map(function (e) { return { name: e.name, at: e.at, answers: e.answers }; }) };
+    }
+    if (name === 'listTasks') return { tasks: await DB.listTasks(args.from, args.to) };
+    if (name === 'getShowRubric') return await DB.getShowRubric();
+    if (name === 'listShowRecords') {
+      var showRows = await DB.listShowRecords({ classId: args.classId || '' });
+      return { records: showRows.slice(0, Math.min(30, parseInt(args.limit, 10) || 15)).map(function (record) {
+        return { id: record.id, className: record.className, date: record.date, groupName: record.groupName, lessonTopic: record.lessonTopic, members: record.members, scores: record.scores };
+      }) };
+    }
     if (name === 'listClasses') {
       var cs = await DB.listClasses();
       return { classes: cs.map(function (c) { return { id: c.id, name: c.name, effectiveCount: c.effectiveCount, students: c.totalStudents }; }) };
@@ -757,6 +873,109 @@
       return await DB.applyWeeklyBatch(cached.rows);
     }
     if (name === 'createTask') return await DB.addTask(args);
+    if (name === 'createQuestionnaire') {
+      var classes = await DB.listClasses();
+      var classIds = (args.classIds || []).filter(function (id, index, ids) {
+        return classes.some(function (c) { return c.id === id; }) && ids.indexOf(id) === index;
+      });
+      if (!classIds.length) return { ok: false, error: '请先选择至少一个有效班级' };
+      var fields = (args.fields || []).map(function (field) {
+        return { type: field.type, label: String(field.label || '').trim(), required: !!field.required,
+          hint: String(field.hint || ''), options: Array.isArray(field.options) ? field.options : [] };
+      });
+      if (!fields.length) return { ok: false, error: '问卷至少需要一道题' };
+      var created = await DB.createForm({ template: args.template === 'promo' ? 'promo' : '', title: args.title });
+      if (!created || !created.ok) return created || { ok: false, error: '创建问卷失败' };
+      var result = await DB.updateForm(created.id, {
+        title: args.title, note: args.note || '', classes: classIds,
+        audience: args.audience === 'enrolled' ? 'enrolled' : 'all',
+        fields: fields, status: args.publish ? 'open' : 'draft'
+      });
+      if (!result || !result.ok) return { ok: false, error: (result && result.error) || '问卷已建为草稿，但配置没有保存成功。请到问卷页检查。', id: created.id };
+      if (args.publish && result.publish && !result.publish.ok) return { ok: false, error: '问卷已保存，但发布失败：' + (result.publish.error || '请到问卷页重试发布'), id: created.id };
+      return { ok: true, id: created.id, title: args.title, status: args.publish ? 'open' : 'draft', fieldCount: fields.length };
+    }
+    if (name === 'setStudentStatus') {
+      var requestedStatus = String(args.status || '').trim();
+      var status = (DB.STATUSES || []).filter(function (item) {
+        return String(item.id) === requestedStatus || item.name === requestedStatus || item.short === requestedStatus || item.key === requestedStatus;
+      })[0];
+      if (!status) return { ok: false, error: '阶段名称无效，请使用工作台当前阶段名称' };
+      return await DB.setStatus(args.studentId, status.id, args.reason || '', args.promotedAt || '', args.promotedTerm || '');
+    }
+    if (name === 'saveFollowUp') {
+      return await DB.saveFollowUp({ studentId: args.studentId, nextAction: args.nextAction, nextDate: args.nextDate });
+    }
+    if (name === 'addFollowLog') return await DB.addFollowLog(args.studentId, { date: args.date, channel: args.channel, content: args.content });
+    if (name === 'recordLesson') {
+      var lessonClassId = await aiResolveClassId(args);
+      if (!lessonClassId) return { ok: false, error: '班级不存在，请先用班级列表确认' };
+      var roster = await DB.listStudents(lessonClassId);
+      var validIds = {};
+      roster.forEach(function (student) { validIds[student.id] = 1; });
+      var requestedIds = (args.absentStudentIds || []).concat(args.leaveStudentIds || []);
+      if (requestedIds.some(function (id) { return !validIds[id]; })) return { ok: false, error: '缺勤或请假名单包含不属于该班的学生，请重新核对名单' };
+      return await DB.saveLesson(lessonClassId, { date: args.date, absent: args.absentStudentIds || [], leave: args.leaveStudentIds || [], note: args.note || '' });
+    }
+    if (name === 'setClassSchedule') {
+      var scheduleClassId = await aiResolveClassId(args);
+      if (!scheduleClassId) return { ok: false, error: '班级不存在，请先用班级列表确认' };
+      return await DB.setClassSchedule(scheduleClassId, args.rules || []);
+    }
+    if (name === 'setTaskStatus') return await DB.setTaskStatus(args.id, args.status);
+    if (name === 'saveShowRecord') {
+      var showClassId = await aiResolveClassId(args);
+      if (!showClassId) return { ok: false, error: '班级不存在，请先用班级列表确认' };
+      var classStudents = await DB.listStudents(showClassId);
+      var studentIds = {};
+      classStudents.forEach(function (student) { studentIds[student.id] = 1; });
+      if (!(args.members || []).length || args.members.some(function (id) { return !studentIds[id]; })) {
+        return { ok: false, error: '评价名单包含不属于该班的学生，请重新核对' };
+      }
+      return await DB.saveShowRecord({ classId: showClassId, date: args.date || DB.today(), groupName: args.groupName || '',
+        lessonTopic: args.lessonTopic || '', members: args.members, scores: args.scores || {}, comments: args.comments || {},
+        remarks: args.remarks || {}, rawText: args.rawText || '' });
+    }
+    if (name === 'updateQuestionnaire') {
+      var oldForm = await DB.getForm(args.formId);
+      if (!oldForm) return { ok: false, error: '问卷不存在' };
+      var patch = {};
+      ['title', 'note', 'fields'].forEach(function (key) { if (args[key] !== undefined) patch[key] = args[key]; });
+      if (args.classIds !== undefined) {
+        var currentClasses = await DB.listClasses();
+        var validClasses = (args.classIds || []).filter(function (id, index, ids) {
+          return currentClasses.some(function (c) { return c.id === id; }) && ids.indexOf(id) === index;
+        });
+        if (!validClasses.length) return { ok: false, error: '请至少选择一个有效班级' };
+        patch.classes = validClasses;
+      }
+      if (args.audience !== undefined) patch.audience = args.audience;
+      if (args.publish) patch.status = 'open';
+      return await DB.updateForm(args.formId, patch);
+    }
+    if (name === 'createClass') return await DB.createClass({ name: args.name, openDate: args.openDate, level: args.level, termId: args.termId, note: args.note });
+    if (name === 'updateClass') {
+      var classPatch = {};
+      ['name', 'termId', 'openDate', 'level', 'lessonNo', 'todoFrom', 'closed'].forEach(function (key) {
+        if (args[key] !== undefined) classPatch[key] = args[key];
+      });
+      if (!Object.keys(classPatch).length) return { ok: false, error: '没有提供要修改的班级信息' };
+      return await DB.updateClass(args.classId, classPatch);
+    }
+    if (name === 'setStudentFlag') {
+      var flag = (DB.FLAGS || []).filter(function (item) { return item.key === args.key; })[0];
+      if (!flag) return { ok: false, error: '标记类型无效' };
+      return await DB.setFlag(args.studentId, args.key, args.value, args.reason || '');
+    }
+    if (name === 'deleteTeacherItem') {
+      if (args.kind === 'student') return await DB.deleteStudent(args.id);
+      if (args.kind === 'class') return await DB.deleteClass(args.id);
+      if (args.kind === 'task') return await DB.deleteTask(args.id);
+      if (args.kind === 'questionnaire') return await DB.deleteForm(args.id);
+      if (args.kind === 'lesson') return await DB.deleteLesson(args.id);
+      if (args.kind === 'showRecord') return await DB.deleteShowRecord(args.id);
+      return { ok: false, error: '不支持删除这种数据' };
+    }
     return { ok: false, error: '未知写入工具' };
   }
 
@@ -843,7 +1062,7 @@
   }
 
   function aiAuditHtml(arr) {
-    var h = '<div class="ai-card"><h3>操作记录</h3><div class="sub">AI 每次写入都记在这，最近一次可撤销</div>';
+    var h = '<div class="ai-card"><h3>操作记录</h3><div class="sub">AI 写入和删除都记在这；删除操作不可撤销</div>';
     if (!arr.length) { h += '<div class="sub">还没有 AI 写入记录</div>'; }
     else {
       var latest = '';
@@ -853,7 +1072,7 @@
         h += '<div class="ai-audit-item' + (e.status === 'undone' ? ' undone' : '') + '">' +
           '<b>' + esc(e.summary || e.tool) + '</b>' +
           '<div class="t">' + esc(aiTime(e.ts)) + (e.status === 'undone' ? ' · 已撤销' : '') + '</div>' +
-          (e.status === 'applied' && e.id === latest ? '<button class="mini ghost" data-ai-undo="' + esc(e.id) + '">撤销</button>' : '') +
+          (e.status === 'applied' && e.id === latest && e.before ? '<button class="mini ghost" data-ai-undo="' + esc(e.id) + '">撤销</button>' : '') +
           '</div>';
       });
       h += '</div>';
@@ -872,7 +1091,7 @@
     var tname = String((settings && settings.teacherName) || '').trim() || '老师';
 
     var h = '<div class="pagehead"><div class="ph-txt"><h1>问问AI</h1>' +
-      '<span class="ph-sub">工作台智能助教 · 会查、会析、会给方案、能出表格</span></div>' +
+      '<span class="ph-sub">工作台智能助教 · 查数据、做分析、处理教学事务、生成问卷</span></div>' +
       '<div class="ph-ops"><button class="btn-ghost" data-ai-new="1">新会话</button></div></div>';
 
     h += '<div class="ai-wrap"><div class="ai-main">' +
@@ -883,7 +1102,7 @@
     if (!st.views.length) {
       h += '<div class="ai-welcome"><div class="ai-ava-lg">星</div>' +
         '<h2>' + esc(tname) + '，我在</h2>' +
-        '<p>查事实、做诊断、给方案，也能把结果做成表格。</p>' +
+        '<p>查数据、做分析、处理教学事务，也能生成问卷和表格。</p>' +
         '<div class="ai-start">' +
         '<button class="ai-startcard" data-ai-ask="帮我诊断一下「」这个班，主要问题是什么，下一步怎么做？"><b>班级诊断</b><span>作业 / 展示 / 升学一起看</span></button>' +
         '<button class="ai-startcard" data-ai-ask="这个班为什么续报低？给我一个可执行的提升方案。"><b>找问题</b><span>为什么续报低、怎么补</span></button>' +
@@ -908,28 +1127,36 @@
     h += '</div>';
 
     h += '<div class="ai-inputbar"><div class="ai-composer">';
-    if (st.pendingImages.length) {
-      h += '<div class="ai-attachments" aria-label="待发送图片">';
-      st.pendingImages.forEach(function (file, index) {
-        h += '<span class="ai-attachment" title="' + esc(file.name || '图片') + '">🖼 ' + esc(file.name || '图片') +
-          '<button type="button" data-ai-remove-image="' + index + '" aria-label="移除图片">×</button></span>';
+    if (st.pendingAttachments.length) {
+      h += '<div class="ai-attachments" aria-label="待发送附件">';
+      st.pendingAttachments.forEach(function (attachment, index) {
+        var name = attachment.name || '附件';
+        var fileType = String(name.split('.').pop() || 'FILE').slice(0, 5).toUpperCase();
+        h += '<div class="ai-attachment' + (attachment.kind === 'image' ? ' ai-attachment-image' : ' ai-attachment-file') + '" title="' + esc(name) + '">';
+        if (attachment.kind === 'image' && attachment.previewUrl) {
+          h += '<img src="' + esc(attachment.previewUrl) + '" alt="' + esc(name) + '">';
+        } else {
+          h += '<span class="ai-attachment-type">' + (attachment.kind === 'image' ? '图片' : esc(fileType)) + '</span>';
+        }
+        h += '<span class="ai-attachment-name">' + esc(name) + '</span>' +
+          '<button type="button" data-ai-remove-attachment="' + index + '" aria-label="移除' + esc(name) + '">×</button></div>';
       });
       h += '</div>';
     }
-    h += '<textarea id="aiInput" placeholder="问我，或贴一段资料…（Enter 发送，Shift+Enter 换行）">' + esc(st.inputDraft || '') + '</textarea></div>' +
+    h += '<textarea id="aiInput" placeholder="输入消息，或添加图片和文件…（Enter 发送，Shift+Enter 换行）">' + esc(st.inputDraft || '') + '</textarea></div>' +
       '<button class="ai-mic" data-ai-mic="1" title="语音输入"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="6" y="2.4" width="4" height="7" rx="2"/><path d="M3.8 8a4.2 4.2 0 0 0 8.4 0M8 12.2v1.6"/></svg><span id="aiMicTxt"></span></button>' +
-      '<button class="ai-mic" data-ai-img="1" title="添加图片，写好要求后再发送"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
-      '<button class="ai-mic" data-ai-file="1" title="发文件（Excel/Word/CSV/TXT/MD，AI 读内容）"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h6l4 4v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9 2.5v4h4"/></svg></button>' +
+      '<button class="ai-mic" data-ai-img="1" title="添加图片，可同时输入要求"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><circle cx="5.5" cy="6" r="1.4"/><path d="M2.5 12l3.5-3.5 2.5 2.5 2-2 3 3"/></svg></button>' +
+      '<button class="ai-mic" data-ai-file="1" title="添加 Excel、Word、CSV、TXT 或 Markdown 文件"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h6l4 4v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z"/><path d="M9 2.5v4h4"/></svg></button>' +
       '<button class="btn" data-ai-send="1"' + (st.busy ? ' disabled' : '') + '>发送</button></div>';
     h += '</div>'; /* ai-main */
 
     h += '<div class="ai-side">' +
       '<div class="ai-card"><h3>小星能做什么</h3><div class="sub">' +
-      '<b>查</b>：班级、学生档案、作业、课堂展示、跟进<br>' +
+      '<b>查</b>：班级、学生档案、作业、课堂记录、问卷和跟进<br>' +
       '<b>析</b>：交叉看作业 / 出勤 / 展示 / 升学，找原因和风险<br>' +
-      '<b>谋</b>：给分优先级的可执行方案<br>' +
-      '<b>产</b>：表格（可导出 CSV）、方案、沟通稿<br>' +
-      '<span style="color:var(--ink-3)">写数据仍要你确认；不做删除、清空、改账号。</span>' +
+      '<b>办</b>：填档案、记作业和出勤、更新阶段与跟进、排课、评价课堂展示、管理待办<br>' +
+      '<b>产</b>：创建和修改问卷、表格（可导出 CSV）、方案、沟通稿<br>' +
+      '<span style="color:var(--ink-3)">写入或发布前会展示内容并等你确认；删除需明确提出，确认后不可撤销。</span>' +
       '</div></div>' +
       '<div class="ai-card"><h3>快捷指令</h3><div class="sub">点一下把模板填进输入框</div>' +
       '<div class="ai-chips" style="flex-direction:column">' +
@@ -941,6 +1168,15 @@
       '</div></div>' + aiAuditHtml(audit) + '</div>';
 
     view.innerHTML = h;
+    var composerInput = document.getElementById('aiInput');
+    if (composerInput) {
+      composerInput.addEventListener('input', function () {
+        st.inputDraft = composerInput.value;
+        aiResizeInput(composerInput);
+      });
+      composerInput.addEventListener('paste', aiComposerPaste);
+      aiResizeInput(composerInput);
+    }
     var box = document.getElementById('aiChat');
     if (box) box.scrollTop = box.scrollHeight;
     aiBindDragDrop();
@@ -950,6 +1186,8 @@
     var el = document.getElementById('aiInput');
     if (!el) return;
     el.value = text;
+    aiState().inputDraft = text;
+    aiResizeInput(el);
     el.focus();
     try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) {}
   }
@@ -1067,6 +1305,119 @@
               }
             } catch (e) {}
           }
+          if (nm === 'createQuestionnaire') {
+            try {
+              var formClasses = await DB.listClasses();
+              args._classNames = (args.classIds || []).map(function (id) {
+                var match = formClasses.filter(function (c) { return c.id === id; })[0];
+                return match ? match.name : id;
+              });
+            } catch (e) {}
+          }
+          if (nm === 'setStudentStatus' || nm === 'saveFollowUp') {
+            try { var targetStudent = await DB.getStudent(args.studentId); if (targetStudent) args._studentName = targetStudent.name; } catch (e) {}
+            if (nm === 'setStudentStatus') {
+              var requested = String(args.status || '').trim();
+              var foundStatus = (DB.STATUSES || []).filter(function (item) {
+                return String(item.id) === requested || item.name === requested || item.short === requested || item.key === requested;
+              })[0];
+              if (foundStatus) args._statusName = foundStatus.name;
+            }
+          }
+          if (nm === 'addFollowLog') {
+            try { var logStudent = await DB.getStudent(args.studentId); if (logStudent) args._studentName = logStudent.name; } catch (e) {}
+          }
+          if (nm === 'recordLesson') {
+            try {
+              var lessonClass = await DB.getClass(args.classId);
+              if (lessonClass) args._className = lessonClass.name;
+              var lessonRoster = await DB.listStudents(args.classId);
+              var rosterNames = {};
+              lessonRoster.forEach(function (student) { rosterNames[student.id] = student.name; });
+              args._absentNames = (args.absentStudentIds || []).map(function (id) { return rosterNames[id] || ('未匹配：' + id); });
+              args._leaveNames = (args.leaveStudentIds || []).map(function (id) { return rosterNames[id] || ('未匹配：' + id); });
+              args._overwrite = (await DB.listLessons(args.classId)).some(function (lesson) { return lesson.date === args.date; });
+            } catch (e) {}
+          }
+          if (nm === 'setClassSchedule') {
+            try { var scheduleClass = await DB.getClass(args.classId); if (scheduleClass) args._className = scheduleClass.name; } catch (e) {}
+          }
+          if (nm === 'setTaskStatus') {
+            try {
+              var taskRows = await DB.listTasks();
+              var targetTask = taskRows.filter(function (task) { return task.id === args.id; })[0];
+              if (targetTask) args._taskTitle = targetTask.text || targetTask.title || '';
+            } catch (e) {}
+          }
+          if (nm === 'saveShowRecord') {
+            try {
+              var showClass = await DB.getClass(args.classId);
+              if (showClass) args._className = showClass.name;
+              var showStudents = await DB.listStudents(args.classId);
+              var namesById = {};
+              showStudents.forEach(function (student) { namesById[student.id] = student.name; });
+              args._studentNamesById = namesById;
+              args._memberNames = (args.members || []).map(function (id) { return namesById[id] || ('未匹配：' + id); });
+              var groupKey = (args.members || []).join('+');
+              var sameRecords = await DB.listShowRecords({ classId: args.classId });
+              args._overwrite = sameRecords.some(function (record) { return record.date === (args.date || DB.today()) && record.groupKey === groupKey; });
+            } catch (e) {}
+          }
+          if (nm === 'updateQuestionnaire') {
+            try {
+              var editingForm = await DB.getForm(args.formId);
+              if (editingForm) { args._formTitle = editingForm.form.title; args._wasOpen = editingForm.form.status === 'open'; }
+              if (args.classIds) {
+                var editingClasses = await DB.listClasses();
+                args._classNames = args.classIds.map(function (id) {
+                  var cls = editingClasses.filter(function (item) { return item.id === id; })[0];
+                  return cls ? cls.name : id;
+                });
+              }
+            } catch (e) {}
+          }
+          if (nm === 'updateClass') {
+            try { var editedClass = await DB.getClass(args.classId); if (editedClass) args._className = editedClass.name; } catch (e) {}
+          }
+          if (nm === 'setStudentFlag') {
+            try { var flaggedStudent = await DB.getStudent(args.studentId); if (flaggedStudent) args._studentName = flaggedStudent.name; } catch (e) {}
+            var flagDefinition = (DB.FLAGS || []).filter(function (item) { return item.key === args.key; })[0];
+            if (flagDefinition) args._flagName = flagDefinition.name;
+          }
+          if (nm === 'deleteTeacherItem') {
+            try {
+              if (args.kind === 'student') {
+                var delStudent = await DB.getStudent(args.id);
+                var studentStats = await DB.studentImpact(args.id);
+                args._deleteLabel = delStudent ? delStudent.name + '（' + (delStudent.className || '') + '）' : args.id;
+                args._impact = studentStats;
+              } else if (args.kind === 'class') {
+                var delClass = await DB.getClass(args.id);
+                args._deleteLabel = delClass ? delClass.name : args.id;
+                args._impact = await DB.classImpact(args.id);
+              } else if (args.kind === 'task') {
+                var delTasks = await DB.listTasks();
+                var delTask = delTasks.filter(function (task) { return task.id === args.id; })[0];
+                args._deleteLabel = delTask ? ((delTask.text || delTask.title || '待办') + ' · ' + (delTask.date || '')) : args.id;
+              } else if (args.kind === 'questionnaire') {
+                var delForm = await DB.getForm(args.id);
+                if (delForm) {
+                  args._deleteLabel = delForm.form.title;
+                  args._impact = { entries: (delForm.entries || []).length };
+                }
+              } else if (args.kind === 'lesson') {
+                var delClasses = await DB.listClasses();
+                for (var ci = 0; ci < delClasses.length; ci++) {
+                  var classLessons = await DB.listLessons(delClasses[ci].id);
+                  var delLesson = classLessons.filter(function (lesson) { return lesson.id === args.id; })[0];
+                  if (delLesson) { args._deleteLabel = delClasses[ci].name + ' · ' + delLesson.date + ' 上课记录'; break; }
+                }
+              } else if (args.kind === 'showRecord') {
+                var delShow = await DB.getShowRecord(args.id);
+                if (delShow) args._deleteLabel = (delShow.className || '') + ' · ' + delShow.date + ' · ' + (delShow.groupName || '课堂展示评价');
+              }
+            } catch (e) {}
+          }
           st.pending = { id: c.id, name: nm, args: args };
           st.views.push({ role: 'proposal', name: nm, args: args, done: false });
           break;
@@ -1093,37 +1444,53 @@
     var el = document.getElementById('aiInput');
     if (!el) return;
     var text = String(el.value || '').trim();
-    if (!text && !st.pendingImages.length) return;
-    var images = st.pendingImages.slice();
-    st.pendingImages = [];
+    if (!text && !st.pendingAttachments.length) return;
+    var attachments = st.pendingAttachments.slice();
+    st.pendingAttachments = [];
     st.inputDraft = '';
     el.value = '';
-    if (images.length) {
+    el.style.height = '64px';
+
+    if (attachments.length) {
       st.busy = true;
-      aiStartProgress('正在读图片…');
+      aiStartProgress('正在读取附件…');
       await renderAi();
-      var recognized = [];
+      var recognized = [], totalChars = 0, truncated = false;
       var failed = [];
-      for (var i = 0; i < images.length; i++) {
-        aiStage('正在读图片 ' + (i + 1) + '/' + images.length + '…');
+      for (var i = 0; i < attachments.length; i++) {
+        var attachment = attachments[i];
+        aiStage('正在读取附件 ' + (i + 1) + '/' + attachments.length + '…');
         try {
-          var imageText = await aiReadImage(images[i], text);
-          recognized.push('【' + (images[i].name || '图片') + '】\n' + imageText);
-        } catch (imageError) {
-          failed.push((images[i].name || '图片') + '：' + String(imageError && imageError.message || imageError));
+          var result = attachment.kind === 'image'
+            ? { text: await aiReadImage(attachment.file, text), truncated: false }
+            : await aiReadDocument(attachment);
+          var remaining = Math.max(0, AI_ATTACHMENT_TEXT_LIMIT - totalChars);
+          var content = String(result.text || '');
+          var included = content.slice(0, remaining);
+          recognized.push('【' + attachment.name + '】\n' + included);
+          totalChars += included.length;
+          if (result.truncated || included.length < content.length) truncated = true;
+        } catch (attachmentError) {
+          failed.push(attachment.name + '：' + String(attachmentError && attachmentError.message || attachmentError));
         }
       }
       aiStopProgress();
       st.busy = false;
-      if (failed.length) st.views.push({ role: 'error', text: '部分图片没读成功：' + failed.join('；') });
-      if (!recognized.length) {
+      if (failed.length) {
+        st.pendingAttachments = attachments;
+        var retryInput = document.getElementById('aiInput');
+        if (retryInput) { retryInput.value = text; aiResizeInput(retryInput); }
+        st.inputDraft = text;
+        st.views.push({ role: 'error', text: '附件没有全部读取成功，内容暂未发送。' + failed.join('；') + '。可以重试，或移除无法读取的附件。' });
         await renderAi();
         return;
       }
-      var prompt = text || '请识别图片内容并告诉我重点。';
-      prompt += '\n\n【图片识别内容】\n' + recognized.join('\n\n');
+      var prompt = text || '请阅读附件内容并概括重点。';
+      prompt += '\n\n【附件识别内容】\n' + recognized.join('\n\n');
+      if (truncated) prompt += '\n\n（附件内容较长，已截取部分内容。）';
       st.msgs.push({ role: 'user', content: prompt });
-      st.views.push({ role: 'user', text: (text ? text + '\n\n' : '') + '已附图片：' + images.map(function (f) { return f.name || '图片'; }).join('、') });
+      st.views.push({ role: 'user', text: (text ? text + '\n\n' : '') + '已附加：' + attachments.map(function (item) { return item.name; }).join('、') });
+      attachments.forEach(aiReleaseAttachment);
     } else {
       st.msgs.push({ role: 'user', content: text });
       st.views.push({ role: 'user', text: text });
@@ -1138,7 +1505,7 @@
     st.busy = true;
     st.pending = null;
     for (var i = st.views.length - 1; i >= 0; i--) { if (st.views[i].role === 'proposal') { st.views[i].done = true; break; } }
-    var before = await DB.aiSnapshot();
+    var before = AI_NO_UNDO[p.name] ? null : await DB.aiSnapshot();
     var r = await aiExecWrite(p.name, p.args);
     if (!r || r.ok === false) {
       st.msgs.push({ role: 'tool', tool_call_id: p.id, content: JSON.stringify({ ok: false, error: (r && r.error) || '执行失败' }) });
@@ -1225,7 +1592,8 @@
   }
 
   function aiNewChat() {
-    S.aiChat = { msgs: [], views: [], pending: null, pendingImages: [], inputDraft: '', busy: false };
+    aiState().pendingAttachments.forEach(aiReleaseAttachment);
+    S.aiChat = { msgs: [], views: [], pending: null, pendingAttachments: [], inputDraft: '', busy: false };
     renderAi();
   }
 
