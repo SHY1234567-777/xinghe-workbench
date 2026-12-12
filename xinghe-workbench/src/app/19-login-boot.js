@@ -1,3 +1,21 @@
+  DB.configureAutoFill({
+    verify: aiVerifyAutoFill,
+    onResult: function (result) {
+      S.studentAutoFill = S.studentAutoFill || {};
+      S.studentAutoFill[result.studentId] = result;
+      if (S.currentHash !== '#/student/' + result.studentId) return;
+      var status = document.querySelector('[data-autofill-status]');
+      if (status) status.textContent = studentAutoFillMessage(result);
+      /* 核验在后台完成，输入期间只更新状态，避免重绘吞掉老师的草稿。 */
+      var active = document.activeElement;
+      if (!result.busy && result.count && !S.editingProfile && !S.weeklyForm && !S.recForm &&
+          !S.recAi && !S.pasteOpen && !S.statusPanel &&
+          !(active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) {
+        renderStudent(result.studentId);
+      }
+    }
+  });
+
   /* ---------- 登录页 ----------
    * 数据在云端，按账号隔离，所以进来先登录。
    * 输入框全程不重建：打字时只改状态，倒计时只改按钮文字，避免打断输入法。 */

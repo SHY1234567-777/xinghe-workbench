@@ -101,6 +101,14 @@
   async function route(passedHash) {
     var raw = passedHash || location.hash || '#/';
     var hash = HASH_ALIAS[raw] || raw;
+    if (hash.indexOf('#/student/') === 0 && S.studentPageHash !== hash) {
+      S.studentPageHash = hash;
+      S.tab = 'overview';
+      S.weeklyForm = false; S.weeklyEditId = null;
+      S.recForm = false; S.editLogId = null; S.recAi = false;
+    } else if (hash.indexOf('#/student/') !== 0) {
+      S.studentPageHash = '';
+    }
     S.currentHash = hash;
     /* 登录门禁：没登录不许进任何页面。
      * 不加这道判断的话，从侧栏点「学生信息 / 作业」就绕过去了，

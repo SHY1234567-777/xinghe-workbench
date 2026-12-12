@@ -203,24 +203,10 @@
       var afOld = afBtn.textContent;
       afBtn.textContent = 'AI 核对中…';
       try {
-        var afScan = await DB.scanAutoFill(afSid);
-        var afUse = afScan.items.filter(function (x) { return x.confidence !== 'low'; });
-        if (!afUse.length) { toast('别的表里没有能补的空字段'); return; }
-
-        var afCheck = await aiVerifyAutoFill(afUse, afScan.evidence);
-        var afFinal, afNote;
-        if (afCheck.ok) {
-          afFinal = afCheck.kept.map(function (i) { return afUse[i]; });
-          afNote = afCheck.rejected ? '，AI 剔除 ' + afCheck.rejected + ' 项' : '';
-        } else {
-          /* AI 没连上：只补原文标签明确命中的，语义推断的一概不补 */
-          afFinal = afUse.filter(function (x) { return x.confidence === 'high'; });
-          afNote = '（AI 没连上，只补了原文明确写的）';
-        }
-        if (!afFinal.length) { toast('AI 核对后没有可以安全补的字段'); return; }
-        var afRes = await DB.applyAutoFill(afSid, afFinal);
-        await renderStudent(afSid);
-        toast('已自动补上 ' + afRes.count + ' 项' + afNote);
+        var afRes = await DB.autoFillStudent(afSid);
+        if (!afRes.ok) { toast('补全暂未完成，请稍后重试'); return; }
+        if (S.currentHash === '#/student/' + afSid) await renderStudent(afSid);
+        toast(afRes.count ? '已自动补上 ' + afRes.count + ' 项' : '核对完成，暂无可补全的空字段');
       } catch (e) {
         toast('补全失败：' + String(e && e.message || e));
       } finally {
@@ -2407,6 +2393,13 @@
       S.weeklyForm = false; S.weeklyEditId = null; S.statusPanel = false;
       S.pasteOpen = false;
       await renderStudent(sid);
+      var sourceId = tb.getAttribute('data-source');
+      if (sourceId) {
+        var source = Array.prototype.find.call(document.querySelectorAll('[data-source-id]'), function (el) {
+          return el.getAttribute('data-source-id') === sourceId;
+        });
+        if (source) { source.open = true; source.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      }
       return;
     }
 

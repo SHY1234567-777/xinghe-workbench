@@ -14,7 +14,7 @@
            editingProfile: false, recForm: false, editingRecord: null, statusPanel: false,
            pasteOpen: false, pasteResult: null, pasteChecked: {}, pasteOverwrite: false, pasteText: '',
            pasteMode: 'profile',
-           tab: 'info', recFormType: null, editLogId: null,
+           tab: 'overview', recFormType: null, editLogId: null,
            stuSearch: '', stuClass: null, stuStatus: 0, stuFill: 'all', stuUrgent: false,
            hwClass: null, hwDate: null, hwAbsent: {}, hwOnlyAbsent: false, exportOpen: false,
            impOpen: false, impText: '', impPreview: null, impRows: [], impTaskCount: 1,

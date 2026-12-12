@@ -63,6 +63,7 @@ function runPreflight() {
   console.log('[preflight] 全部通过\n');
 }
 
+TESTS.push('tools/test-student-profile.js');
 runPreflight();
 
 const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\uFEFF/, '');

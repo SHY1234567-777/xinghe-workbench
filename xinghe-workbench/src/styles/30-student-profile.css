@@ -1,0 +1,83 @@
+/* 学生页概览与独立表的阅读布局。 */
+.student-header > .tag{order:1;flex-basis:100%;background:none;border:0;padding:2px 0;white-space:normal}
+.student-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.student-pane .addbar{flex-wrap:wrap}
+.student-pane .addbar .tip{max-width:100%;overflow-wrap:anywhere}
+.student-tabs{overflow:visible;flex-wrap:wrap;align-items:center;position:relative;gap:3px}
+.student-tabs > .tab{padding:10px 13px}
+.student-more{position:relative;margin-left:auto}
+.student-more > summary{cursor:pointer;list-style:none}
+.student-more > summary::-webkit-details-marker{display:none}
+.student-more-menu{position:absolute;right:0;top:100%;z-index:30;min-width:185px;padding:6px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #00000012}
+.student-more-menu .tab{width:100%;justify-content:space-between;border:0;border-radius:6px;margin:0}
+.student-more-menu .tab:hover{background:var(--brand-soft)}
+.student-autofill{margin:-3px 0 13px;min-height:20px}
+.student-overview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+.student-card{background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:20px 24px;min-width:0}
+.student-card > header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.student-card h2{font-size:18px;margin:0;color:var(--ink);font-weight:650}
+.student-card h3{font-size:14px;font-weight:600;color:var(--ink-2);margin:0 0 7px}
+.student-card p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.75;color:var(--ink)}
+.student-focus{border-top:3px solid var(--brand)}
+.student-focus-item + .student-focus-item{border-top:1px solid var(--line-soft);margin-top:18px;padding-top:18px}
+.student-source{display:inline-block;color:var(--brand);font-size:13px;padding:5px 0;text-align:left;line-height:1.6}
+.student-source:hover{text-decoration:underline}
+.student-focus-item .student-source{margin-top:7px}
+.student-metrics{display:grid;gap:15px}
+.student-metrics > div{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding-bottom:15px;border-bottom:1px solid var(--line-soft);align-items:baseline}
+.student-metrics > div:last-child{border:0;padding-bottom:0}
+.student-metrics span{color:var(--ink-2);font-size:14px}
+.student-metrics strong{font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.student-metrics small{color:var(--ink-3);font-size:12px;line-height:1.7}
+.student-metrics .student-source{justify-self:end}
+.student-background{padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.student-background:last-child{border:0;padding-bottom:0}
+.student-background > span{display:block;font-size:13px;color:var(--ink-3);margin-bottom:4px}
+.student-background .frow{display:block;padding:0;border:0}
+.student-background .frow > .fk{display:none}
+.student-recent + .student-recent{border-top:1px solid var(--line-soft);padding-top:14px;margin-top:14px}
+.student-recent h3{margin-top:4px}
+.student-card .student-empty{font-size:14px;color:var(--ink-3);padding:8px 0}
+.profile-missing{grid-column:1/-1;padding:12px 0}
+.profile-missing > summary{cursor:pointer;color:var(--ink-3);font-size:14px;line-height:1.8}
+.profile-missing > summary span{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:17px}
+.profile-missing[open] > summary span{display:none}
+.profile-missing .pf2{padding-top:10px}
+.profile-missing .frow{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px}
+.profile-long summary{cursor:pointer;white-space:pre-wrap}
+.profile-long summary span{font-size:13px;color:var(--brand);white-space:nowrap}
+.profile-long[open] summary{font-size:0}
+.profile-long[open] summary span{font-size:13px}
+.profile-long[open] summary span::after{content:' / 收起'}
+.profile-long > div{white-space:pre-wrap;line-height:1.75}
+.student-record > summary{cursor:pointer;list-style:none}
+.student-record > summary::-webkit-details-marker{display:none}
+.student-record .record-chevron{font-size:12px;color:var(--ink-3);white-space:nowrap;margin-left:auto}
+.student-record .wk-score{margin-left:0}
+.student-record .wk-ops{justify-content:flex-end;padding:3px 0 8px}
+.student-record .log-ops{opacity:1;justify-content:flex-end;margin-top:10px}
+.student-record .log-content{display:none}
+.student-record[open] .log-content{display:block}
+.student-record .record-preview{font-size:14px;line-height:1.7;color:var(--ink-3);margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.student-record[open] .record-preview{display:none}
+.student-record[data-source-id]{scroll-margin-top:24px}
+@media(max-width:1000px){
+  .student-tabs > .tab{padding:9px 10px;font-size:14px}
+  .student-overview{gap:12px}
+  .student-card{padding:17px}
+}
+@media(max-width:700px){
+  .student-overview{grid-template-columns:minmax(0,1fr)}
+  .student-more{margin-left:0}
+  .student-more-menu{right:auto;left:0}
+  .student-card h2{font-size:17px}
+  .student-record .wk-head{flex-wrap:wrap;gap:7px}
+  .student-card{padding:16px}
+  .profile-missing .frow{grid-template-columns:1fr;gap:3px}
+  .student-pane .addbar .sp{display:none}
+  .student-pane .addbar .tip{flex-basis:100%}
+  .student-pane .addbar button{white-space:normal;max-width:100%}
+  .student-header > .sp{display:none}
+  .student-head-actions{flex-basis:100%}
+  .student-header > .tag{order:0}
+}

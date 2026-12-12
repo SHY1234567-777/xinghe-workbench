@@ -607,8 +607,61 @@
     return levelsFromLegacyLabel(s.enroll_level);
   }
 
+  /* 保存原始资料后排队补全。每个学生串行核验，写入前重新扫描，
+   * 防止核验期间资料被修改后仍写入旧候选。映射与置信度沿用原规则。 */
+  var autoFillVerifier = null;
+  var autoFillObserver = null;
+  var autoFillQueues = {};
+
+  function queueStudentAutoFill(studentId) {
+    ensure();
+    var ownerDb = db;
+    var previous = autoFillQueues[studentId] || Promise.resolve();
+    var pending = previous.then(async function () {
+      if (db !== ownerDb) return { ok: true, count: 0 };
+      var scan = await DB.scanAutoFill(studentId);
+      var items = scan.items.filter(function (it) { return it.confidence !== 'low'; });
+      if (!items.length) return { ok: true, count: 0 };
+      if (autoFillObserver) autoFillObserver({ studentId: studentId, busy: true });
+      var check = autoFillVerifier ? await autoFillVerifier(items, scan.evidence) : { ok: false };
+      if (db !== ownerDb) return { ok: true, count: 0 };
+      var accepted = check.ok
+        ? check.kept.map(function (index) { return items[index]; })
+        : items.filter(function (it) { return it.confidence === 'high'; });
+      var current = await DB.scanAutoFill(studentId);
+      accepted = accepted.filter(function (it) {
+        return current.evidence === scan.evidence && current.items.some(function (now) {
+          return now.key === it.key && now.value === it.value && now.source === it.source &&
+            now.confidence === it.confidence;
+        });
+      });
+      var result = await DB.applyAutoFill(studentId, accepted);
+      result.studentId = studentId;
+      result.fallback = !check.ok;
+      if (autoFillObserver) autoFillObserver(result);
+      return result;
+    }).catch(function () {
+      var result = { ok: false, studentId: studentId, count: 0 };
+      if (autoFillObserver) autoFillObserver(result);
+      return result;
+    });
+    autoFillQueues[studentId] = pending;
+    pending.then(function () {
+      if (autoFillQueues[studentId] === pending) delete autoFillQueues[studentId];
+    });
+    return pending;
+  }
+
   /* ================= 对外 API ================= */
   var DB = {
+    configureAutoFill(options) {
+      autoFillVerifier = options.verify;
+      autoFillObserver = options.onResult;
+    },
+
+    autoFillStudent(studentId) {
+      return queueStudentAutoFill(studentId);
+    },
     STATUSES: STATUSES,
     FLAGS: FLAGS,
     NEW2_STARS: NEW2_STARS,
@@ -4066,6 +4119,7 @@
       db.profileTouchedAt = db.profileTouchedAt || {};
       db.profileTouchedAt[studentId] = todayStr();
       save();
+      queueStudentAutoFill(studentId);
       return { ok: true };
     },
 
@@ -4202,6 +4256,7 @@
       if (!v) delete db.handoffs[studentId][key];
       else db.handoffs[studentId][key] = v;
       save();
+      queueStudentAutoFill(studentId);
       return { ok: true };
     },
 
@@ -4297,6 +4352,7 @@
       };
       db.records.push(rec);
       save();
+      queueStudentAutoFill(studentId);
       return { ok: true, id: rec.id };
     },
 
@@ -4310,6 +4366,7 @@
       if ('date' in patch) r.date = patch.date;
       if ('photos' in patch) r.photos = Array.isArray(patch.photos) ? patch.photos : [];
       save();
+      queueStudentAutoFill(r.student_id);
       return { ok: true };
     },
 
@@ -4379,6 +4436,7 @@
         db.pastes.push({ id: 'p' + Date.now(), student_id: studentId, kind: 'weekly', raw_text: data.rawText, created_at: todayStr() });
       }
       save();
+      queueStudentAutoFill(studentId);
       return { ok: true, id: rec.id, weekNo: rec.week_no };
     },
 
@@ -4390,6 +4448,7 @@
         if (f.key in fields) w.fields[f.key] = String(fields[f.key] || '');
       });
       save();
+      queueStudentAutoFill(w.student_id);
       return { ok: true };
     },
 
@@ -4445,6 +4504,7 @@
         created_at: todayStr()
       });
       save();
+      queueStudentAutoFill(studentId);
       return { ok: true, written: written, skipped: skipped };
     },
 

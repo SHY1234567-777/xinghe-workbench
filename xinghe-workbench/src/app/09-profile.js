@@ -14,7 +14,9 @@
     if (f.key === 'self_drive' && v) {
       disp = '<span class="drive"><b class="num">' + esc(v) + '</b><i style="--w:' + (Number(v) * 10) + '%"></i><span class="muted small">/ 10</span></span>';
     } else {
-      disp = esc(v);
+      disp = long && v.length > 120
+        ? '<details class="profile-long"><summary>' + esc(v.slice(0, 100)) + '… <span>展开全文</span></summary><div>' + esc(v) + '</div></details>'
+        : esc(v);
     }
     return '<div class="frow' + (long ? ' long' : '') + '"><span class="fk">' + esc(f.label) +
            '</span><div class="fv' + (v ? '' : ' nil') + '">' + (v ? disp : '—') + '</div></div>';
@@ -117,14 +119,23 @@
     h += '<button class="btn-ghost" data-pasteopen="1">粘贴识别 · 一键导入</button>';
     h += '<button class="btn-ghost" data-afauto="1" title="别的表里已经写过、信息表还空着的字段，自动补上">从其它表自动补全</button>';
     h += '<span class="sp"></span>';
-    h += '<span class="tip">自动把录音 / 周自评里已有的信息补进空白字段</span>';
     h += '</div>';
 
     DB.PROFILE_GROUPS.forEach(function (g) {
       if (g.hidden) return;
       var fields = DB.PROFILE_FIELDS.filter(function (f) { return f.group === g.key; });
       h += '<section class="pgroup"><h3>' + esc(g.name) + '<span class="cnt">' + fields.length + ' 项</span></h3><div class="pgbody pf2">';
-      fields.forEach(function (f) { h += fieldRow(f, d.profile[f.key], editing); });
+      var shown = editing ? fields : fields.filter(function (f) { return String(d.profile[f.key] || '').trim(); });
+      shown.forEach(function (f) { h += fieldRow(f, d.profile[f.key], editing); });
+      if (!editing) {
+        var missing = fields.filter(function (f) { return !String(d.profile[f.key] || '').trim(); });
+        if (missing.length) {
+          h += '<details class="profile-missing"><summary>待补充 ' + missing.length + ' 项<span>' +
+            missing.map(function (f) { return esc(f.label); }).join('、') + '</span></summary><div class="pf2">';
+          missing.forEach(function (f) { h += fieldRow(f, '', false); });
+          h += '</div><button class="btn-ghost" data-editpf="1">补充资料</button></details>';
+        }
+      }
       h += '</div></section>';
     });
 
@@ -182,24 +193,24 @@
       h += '<div class="empty-block">还没有周自评<br>点上面「粘贴识别周自评」，把学生发来的那一段整段粘进来</div>';
     }
 
-    weeklies.forEach(function (w) {
+    weeklies.forEach(function (w, index) {
       if (S.weeklyForm && S.weeklyEditId === w.id) return;
-      h += '<div class="wk"><div class="wk-head">' +
+      h += '<details class="wk student-record" data-source-id="' + esc(w.id) + '"' + (index === 0 ? ' open' : '') + '><summary class="wk-head">' +
            '<span class="wk-no">第 ' + w.weekNo + ' 周</span>';
       if (w.score !== null) {
         h += '<span class="wk-score"><b>' + w.score + '</b>/ 10</span>';
       } else {
         h += '<span class="wk-score muted">未打分</span>';
       }
-      h += '<div class="wk-ops"><button data-edweekly="' + w.id + '">编辑</button>' +
-           '<button class="del" data-delweekly="' + w.id + '">删除</button></div></div>';
-      h += '<div class="wk-body">';
+      h += '<span class="small muted">' + esc(w.date || '') + '</span><span class="record-chevron">展开 / 收起</span></summary>';
+      h += '<div class="wk-body"><div class="wk-ops"><button data-edweekly="' + w.id + '">编辑</button>' +
+           '<button class="del" data-delweekly="' + w.id + '">删除</button></div>';
       DB.WEEKLY_FIELDS.forEach(function (f) {
         var v = w.fields[f.key];
         h += '<div class="wk-row' + (f.key === 'score' ? ' score' : '') + '"><span class="wk-k">' + esc(f.label) + '</span>' +
              '<span class="wk-v' + (v ? '' : ' muted') + '">' + (v ? esc(v) : '—') + '</span></div>';
       });
-      h += '</div></div>';
+      h += '</div></details>';
     });
     return h;
   }
@@ -274,16 +285,19 @@
     if (!recs.length) {
       h += '<div class="empty-block">还没有' + label + '记录<br>点上面「新增一条' + label + '」，把内容粘进来就行</div>';
     }
-    recs.forEach(function (r) {
+    recs.forEach(function (r, index) {
       if (S.recForm && S.editLogId === r.id) return;
-      h += '<div class="log"><div class="log-top">' +
+      h += '<details class="log student-record" data-source-id="' + esc(r.id) + '"' + (index === 0 ? ' open' : '') + '><summary class="log-top">' +
            '<span class="log-date num">' + r.date.replace(/-/g, '/') + '</span>' +
            '<span class="log-title">' + (r.title ? esc(r.title) : '<span class="muted">无标题</span>') + '</span>' +
-           '<div class="log-ops"><button data-edlog="' + r.id + '">编辑</button>' +
-           '<button class="del" data-dellog="' + r.id + '">删除</button></div></div>' +
+           '<span class="record-chevron">展开 / 收起</span></summary>';
+      var preview = String(r.body || '').split(/\r?\n/).filter(function (line) { return line.trim(); })[0] || '';
+      h += '<p class="record-preview">' + esc(preview.slice(0, 120)) + (preview.length > 120 ? '…' : '') + '</p>' +
+           '<div class="log-content"><div class="log-ops"><button data-edlog="' + r.id + '">编辑</button>' +
+           '<button class="del" data-dellog="' + r.id + '">删除</button></div>' +
            (r.body ? '<div class="log-body">' + esc(r.body) + '</div>' : '') +
            logPhotoWallHtml(r.photos, r.id) +
-           '</div>';
+           '</div></details>';
     });
     h += '</div>';
     return h;
@@ -682,7 +696,82 @@
     return h;
   }
 
+  function studentSourceButton(tab, id, label) {
+    return '<button class="student-source" data-tab="' + tab + '" data-source="' + esc(id || '') + '">' + esc(label) + ' ↗</button>';
+  }
+
+  function studentAutoFillMessage(result) {
+    if (!result) return '保存后自动补全重合的空白字段';
+    if (result.busy) return '正在核对并补全重合信息…';
+    if (!result.ok) return '资料已保存，补全暂未完成，可点「从其它表自动补全」重试';
+    if (result.count) return '已自动补全 ' + result.count + ' 项' + (result.fallback ? ' · 本次使用原文明确字段' : '');
+    return '重合信息已核对';
+  }
+
+  function renderStudentOverview(d, weeklies, voices, chats, hw, att) {
+    var latest = weeklies[0];
+    var voice = voices[0];
+    var focus = [];
+    if (latest && latest.fields.hardest) {
+      focus.push({ label: '本周练口语最吃力的地方', text: latest.fields.hardest,
+        tab: 'weekly', id: latest.id, source: '第 ' + latest.weekNo + ' 周自评 · ' + latest.date });
+    }
+    if (voice) {
+      var lines = String(voice.body || '').split(/\r?\n/);
+      var section = '';
+      var concerns = [];
+      lines.forEach(function (line) {
+        var title = line.trim().match(/^【(.+)】$/);
+        if (title) { section = title[1]; return; }
+        if ((section === '困难与卡点' || section === '重点关注') && line.trim()) concerns.push(line.trim());
+      });
+      if (concerns.length) focus.push({ label: '最近录音中的困难与重点关注', text: concerns.join('\n'),
+        tab: 'voice', id: voice.id, source: '录音信息表 · ' + voice.date });
+    }
+    var h = '<div class="student-overview"><section class="student-card student-focus"><header><h2>当前关注</h2></header>';
+    if (!focus.length) h += '<p class="student-empty">近期记录中还没有可展示的困难与重点关注。</p>';
+    focus.forEach(function (item) {
+      h += '<article class="student-focus-item"><h3>' + esc(item.label) + '</h3><p>' + esc(item.text) + '</p>' +
+        studentSourceButton(item.tab, item.id, item.source) + '</article>';
+    });
+    h += '</section><section class="student-card student-performance"><header><h2>近期学习表现</h2></header><div class="student-metrics">';
+    var range = hw.weeks && hw.weeks.length ? hw.weeks[0].weekStart + ' 至 ' + hw.weeks[hw.weeks.length - 1].weekEnd : '';
+    var hwTone = hw.rate === null ? '--ink-3' : (hw.rate < 0.7 ? '--danger' : (hw.rate < 0.9 ? '--warn' : '--ok'));
+    var attTone = att.rate === null ? '--ink-3' : (att.rate < 0.8 ? '--danger' : (att.rate < 0.9 ? '--warn' : '--ok'));
+    h += '<div><span>近 4 周作业</span><strong style="color:var(' + hwTone + ')">' + (hw.rate === null ? '暂无记录' : pctNum(hw.rate) + '%') + '</strong><small>' +
+      (hw.rate === null ? '' : '已完成 ' + hw.done + ' / ' + hw.total + ' 次<br>') + esc(range) + '</small></div>';
+    h += '<div><span>课堂出勤</span><strong style="color:var(' + attTone + ')">' + (att.rate === null ? '暂无记录' : pctNum(att.rate) + '%') + '</strong><small>本班累计 · 到课 ' + att.attended +
+      ' / ' + (att.total - att.leave) + ' 次' + (att.leave ? ' · 请假 ' + att.leave + ' 次' : '') + '</small>' + studentSourceButton('atten', '', '查看考勤') + '</div>';
+    h += '<div><span>最近周自评</span><strong>' + (latest ? '第 ' + latest.weekNo + ' 周' : '尚未录入') + '</strong><small>' +
+      (latest ? esc(latest.date) + (latest.score !== null ? ' · 努力打分 ' + latest.score + '/10' : '') : '') + '</small>' +
+      studentSourceButton('weekly', latest ? latest.id : '', latest ? '查看自评' : '录入周自评') + '</div></div></section>';
+    h += '<section class="student-card"><header><h2>英语基础与学习目标</h2>' + studentSourceButton('info', '', '完整信息表') + '</header>';
+    var keys = ['gaokao_english', 'self_drive', 'english_history', 'why_oral', 'college_plan', 'breakthrough'];
+    var fields = DB.PROFILE_FIELDS.filter(function (f) { return keys.indexOf(f.key) >= 0 && d.profile[f.key]; });
+    if (!fields.length) h += '<p class="student-empty">还没有英语基础与学习目标资料。</p>';
+    fields.forEach(function (f) {
+      h += '<div class="student-background"><span>' + esc(f.label) + '</span><div>' + fieldRow(f, d.profile[f.key], false) + '</div></div>';
+    });
+    h += '</section><section class="student-card"><header><h2>最近记录</h2></header>';
+    var recent = weeklies.map(function (w) {
+      return { tab: 'weekly', id: w.id, date: w.date, title: '第 ' + w.weekNo + ' 周自评',
+        body: w.fields.progress || w.fields.harvest || w.fields.heart || '' };
+    }).concat(voices.concat(chats).map(function (r) {
+      return { tab: r.type === 'voice' || r.type === 'consult' ? 'voice' : 'chat', id: r.id,
+        date: r.date, title: r.title || r.typeName, body: r.body || '' };
+    })).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 4);
+    if (!recent.length) h += '<p class="student-empty">还没有周自评、录音或聊天记录。</p>';
+    recent.forEach(function (r) {
+      h += '<article class="student-recent"><div><span class="small muted">' + esc(r.date) + '</span><h3>' + esc(r.title) + '</h3></div><p>' +
+        esc(r.body.slice(0, 120)) + (r.body.length > 120 ? '…' : '') + '</p>' +
+        studentSourceButton(r.tab, r.id, r.tab === 'weekly' ? '周自评表' : (r.tab === 'voice' ? '录音信息表' : '聊天记录')) + '</article>';
+    });
+    return h + '</section></div>';
+  }
+
   async function renderStudent(studentId) {
+    var renderVersion = (S.studentRenderVersion || 0) + 1;
+    S.studentRenderVersion = renderVersion;
     var d = await DB.getStudent(studentId);
     if (!d) { go('#/'); return; }
     var logs = await DB.listLogs(studentId);
@@ -693,7 +782,7 @@
     var voices = recs.filter(function (r) { return r.type === 'voice' || r.type === 'consult'; });
     var chats = recs.filter(function (r) { return r.type === 'chat' || r.type === 'other'; });
     var editing = S.editingProfile;
-    var tab = S.tab || 'info';
+    var tab = S.tab || 'overview';
 
     /* 课堂考勤：应到/到课/缺勤 + 明细，KPI 和考勤页签共用一份 */
     var attStat = await DB.studentAttendance(studentId);
@@ -711,7 +800,7 @@
     h += '<div class="crumb"><a href="#/" data-nav="#/">← 首页</a> · <a href="#/class/' + d.classId + '" data-nav="#/class/' + d.classId + '">' + esc(d.className) + '</a></div>';
 
     /* 顶部四件套（FR-2.4 / FR-S-1，第一屏可见） */
-    h += '<div class="phead">';
+    h += '<div class="phead student-header">';
     h += '<h1>' + esc(d.name) + (d.enName ? '<em>' + esc(d.enName) + '</em>' : '') + '</h1>';
     h += stTags(d);
     /* 结课去向：只读展示。档案页的状态面板是「点一下立刻写库」的另一条路径，
@@ -730,61 +819,36 @@
     h += '<span class="tag">' + headTags.join(' · ') + '</span>';
     if (d.crossClass) h += '<span class="revtag">业绩归属 <b>' + esc(d.revenueClassName) + '</b></span>';
     h += '<span class="sp"></span>';
-    h += '<button class="btn-primary" data-status-panel="1">改状态</button>';
+    h += '<div class="student-head-actions"><button class="btn-primary" data-status-panel="1">改状态</button>';
     if (tab === 'info') {
       h += '<button class="btn-ghost" data-editpf="1">' + (editing ? '退出编辑' : '编辑资料') + '</button>';
     }
     h += '<button class="btn-ghost danger" data-delstu="' + d.id + '" title="删除这个学生">删除</button>';
-    h += '</div>';
+    h += '</div></div>';
 
-    /* 指标行：只留 4 个「每周都会看」的数。
-     * 已报级别挪到页头那行文字里，当前状态上方已有状态标签 —— 两个都不重复占格子。 */
+    /* 资料完整度放在信息表入口，学习指标放在概览。 */
     var pfAll = DB.PROFILE_FIELDS.filter(function (f) { return f.group !== 'sensitive'; });
     var pfFilled = pfAll.filter(function (f) { return d.profile[f.key]; }).length;
     var pfTotal = pfAll.length;
 
-    h += '<div class="kpis kpis-pf">';
-    h += '<div class="kpi"><div class="k">周自评</div><div class="v num"' +
-         (weeklies.length ? '' : ' style="color:var(--ink-4)"') + '>' + weeklies.length + '<small> 周</small></div></div>';
-    var hwRate = hwStat.rate;
-    h += '<div class="kpi"><div class="k">近 4 周作业</div><div class="v num" style="' +
-         (hwRate === null ? 'font-size:18px;color:var(--ink-3)' :
-          'color:' + (hwRate < 0.7 ? 'var(--danger)' : (hwRate < 0.9 ? 'var(--warn)' : 'var(--ok)'))) + '">' +
-         (hwRate === null ? '—' : pctNum(hwRate) + '<small>%</small>') + '</div></div>';
-    /* 课堂出勤：出勤率做主角，分子分母放在标签行里 —— 只看「缺 3 次」
-     * 没法判断严重程度，不同开课频率的班不可比。
-     * 分母用「应到 − 请假」：请假不计入出勤率，否则百分比和标签对不上。 */
     var attBase = attStat.total - attStat.leave;
-    var attTone = attStat.rate === null ? 'font-size:18px;color:var(--ink-3)'
-      : 'color:' + (attStat.rate < 0.8 ? 'var(--danger)' : (attStat.rate < 0.9 ? 'var(--warn)' : 'var(--ok)'));
-    var attTitle = '到课 ' + attStat.attended + ' 次 · 请假 ' + attStat.leave + ' 次 · 缺勤 ' + attStat.absent + ' 次';
-    if (attStat.leave) {
-      attTitle += '\n出勤率 = 到课 ÷（应到 ' + attStat.total + ' − 请假 ' + attStat.leave + '），请假不参加计算';
-    }
-    if (attStat.otherAbsent) {
-      attTitle += '\n另有 ' + attStat.otherAbsent + ' 次缺勤在此前的班（不计入这个率）';
-    }
-    h += '<div class="kpi"' + (attStat.total ? ' title="' + attTitle + '"' : '') + '>' +
-         '<div class="k">课堂出勤 <span class="num muted">' +
-         (attStat.total ? attStat.attended + '/' + attBase : '—') + '</span></div>' +
-         '<div class="v num" style="' + attTone + '">' +
-         (attStat.rate === null ? '—' : pctNum(attStat.rate) + '<small>%</small>') + '</div></div>';
-    h += '<div class="kpi"><div class="k">资料</div><div class="v num" style="' +
-         (pfFilled >= pfTotal ? 'color:var(--ok)' : '') + '">' + pfFilled + '<small>/' + pfTotal + ' 项</small></div></div>';
-    h += '</div>';
 
-    /* 四个表 + 时间线 */
-    h += '<div class="tabs">';
+    h += '<div class="tabs student-tabs">';
+    h += '<button class="tab' + (tab === 'overview' ? ' on' : '') + '" data-tab="overview">学生概览</button>';
     h += '<button class="tab' + (tab === 'info' ? ' on' : '') + '" data-tab="info">信息表<i>' + pfFilled + '/' + pfTotal + '</i></button>';
     h += '<button class="tab' + (tab === 'weekly' ? ' on' : '') + '" data-tab="weekly">周自评表<i>' + weeklies.length + '</i></button>';
     h += '<button class="tab' + (tab === 'voice' ? ' on' : '') + '" data-tab="voice">录音信息表<i>' + voices.length + '</i></button>';
+    h += '<button class="tab' + (tab === 'handoff' ? ' on' : '') + '" data-tab="handoff">学生对接表<i>' +
+         (tab === 'handoff' ? handoffFilled(ho) + '/13' : '13 项') + '</i></button>';
+    var extraTab = ['chat', 'atten', 'timeline'].indexOf(tab) >= 0;
+    var extraLabel = { chat: '聊天记录', atten: '课堂考勤', timeline: '状态时间线' };
+    h += '<details class="student-more"><summary class="tab' + (extraTab ? ' on' : '') + '">' +
+      (extraTab ? extraLabel[tab] : '更多记录') + ' ▾</summary><div class="student-more-menu">';
     h += '<button class="tab' + (tab === 'chat' ? ' on' : '') + '" data-tab="chat">聊天记录<i>' + chats.length + '</i></button>';
     h += '<button class="tab' + (tab === 'atten' ? ' on' : '') + '" data-tab="atten">课堂考勤<i>' +
          (attStat.total ? attStat.attended + '/' + attBase : '0') + '</i></button>';
     h += '<button class="tab' + (tab === 'timeline' ? ' on' : '') + '" data-tab="timeline">状态时间线<i>' + logs.length + '</i></button>';
-    h += '<button class="tab' + (tab === 'handoff' ? ' on' : '') + '" data-tab="handoff">学生对接表<i>' +
-         (tab === 'handoff' ? handoffFilled(ho) + '/13' : '13 项') + '</i></button>';
-    h += '</div>';
+    h += '</div></details></div>';
 
     /* 状态切换面板：阶段按四组排，标记单独一行 */
     if (S.statusPanel) {
@@ -860,8 +924,11 @@
            '<button class="save" data-savepf="1">保存</button></div>';
     }
 
-    h += '<div class="pane"' + (tab === 'handoff' ? ' id="hoPane"' : '') + '>';
-    if (tab === 'info') h += renderInfoPane(d, editing);
+    var autoFillState = S.studentAutoFill && S.studentAutoFill[studentId];
+    h += '<div class="student-autofill small muted" data-autofill-status>' + esc(studentAutoFillMessage(autoFillState)) + '</div>';
+    h += '<div class="pane student-pane"' + (tab === 'handoff' ? ' id="hoPane"' : '') + '>';
+    if (tab === 'overview') h += renderStudentOverview(d, weeklies, voices, chats, hwStat, attStat);
+    else if (tab === 'info') h += renderInfoPane(d, editing);
     else if (tab === 'weekly') h += renderWeeklyPane(weeklies);
     else if (tab === 'atten') h += renderAttendPane(attStat);
     else if (tab === 'voice') h += renderLogPane(voices, 'voice');
@@ -870,7 +937,12 @@
     else h += renderTimelinePane(logs);
     h += '</div>';
 
+    if (S.studentRenderVersion !== renderVersion || S.currentHash !== '#/student/' + studentId) return;
     document.getElementById('view').innerHTML = h;
+    if (S.studentAutoFillId !== studentId) {
+      S.studentAutoFillId = studentId;
+      DB.autoFillStudent(studentId);
+    }
 
     /* 拖拽是 document 级委托，只需绑一次；重绘不影响 */
     bindLogDrop();
